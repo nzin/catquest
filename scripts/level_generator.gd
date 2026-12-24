@@ -3,10 +3,16 @@ class_name LevelGenerator
 ## the base floor and respects what the cat can do (climb 1.5 tiles, cross a 2
 ## tile gap), so each level can be finished.
 
-enum Chunk { FLAT, TERRACE, WATER, ISLAND, CRATE, CRATES, HIGH, SKYWAY, STONES, CROSSING }
+enum Chunk { FLAT, TERRACE, WATER, ISLAND, CRATE, CRATES, HIGH, SKYWAY, STONES, CROSSING,
+	STAIRS }
 
 const LEVEL_COUNT := 3
 const BASE := 0    # elevation of the base floor
+const SKY := 7.5   # elevation of the floating islands, above the screen
+const SKY_LEVEL := 3       # the level with routes through the sky
+const STAIRS_LENGTH := 14
+## Room a sky route needs: the stairs and at least three islands.
+const ROUTE_LENGTH := 38
 
 ## The chunks each level is made of (listed twice: twice as likely). Only
 ## TERRACE adds ground on top of the base floor; the others add floating floors.
@@ -41,9 +47,16 @@ static func generate(seed_value: int, level := 1) -> LevelPlan:
 		plan.coins.append(Vector2(19 + i, BASE + 0.5))
 
 	var middle_end: int = ground.size() + MIDDLE_LENGTH[level]
+	# The column after which the next stairs to the sky are built. -1: none.
+	var next_stairs := -1
+	if level == SKY_LEVEL:
+		next_stairs = ground.size() + random.randi_range(0, 15)
+
 	while ground.size() < middle_end:
-		var chunk := _pick(random, CHUNKS[level], previous)
 		var start := ground.size()
+		var chunk := Chunk.STAIRS
+		if next_stairs < 0 or start < next_stairs or start + ROUTE_LENGTH > middle_end:
+			chunk = _pick(random, CHUNKS[level], previous)
 
 		match chunk:
 			Chunk.FLAT:
@@ -100,6 +113,15 @@ static func generate(seed_value: int, level := 1) -> LevelPlan:
 				_add_stone(plan, random)
 				_fill(ground, 2, LevelPlan.GAP)
 				_fill(ground, 4, BASE)
+			Chunk.STAIRS:
+				# Small floating rocks lead up to a chain of islands. It runs over
+				# whatever comes next: an optional route above the ground.
+				_fill(ground, STAIRS_LENGTH, BASE)
+				for step in 4:
+					_add_island(plan, start + 2 + step * 3, 1.5 * (step + 1), 2,
+						random.randi_range(1, 3))
+				var route_end := _add_islands(plan, random, start + STAIRS_LENGTH, middle_end)
+				next_stairs = route_end + random.randi_range(10, 25)
 
 		previous = chunk
 
@@ -121,6 +143,33 @@ static func _add_platform(plan: LevelPlan, column: int, elevation: float, width:
 	plan.platforms.append({"column": column, "elevation": elevation, "width": width})
 	for i in width:
 		plan.coins.append(Vector2(column + i, elevation + 0.5))
+
+
+# Three to five islands in a row, ending before `last_column`. Each can be reached
+# from the one before: at most half a tile up over 2 tiles, or level over 3.
+# Returns the column where the chain ends.
+static func _add_islands(plan: LevelPlan, random: RandomNumberGenerator, first_column: int,
+		last_column: int) -> int:
+	var column := first_column
+	var elevation := SKY
+	var end := column
+	for i in random.randi_range(3, 5):
+		var width := random.randi_range(4, 6)
+		if column + width > last_column:
+			break
+		_add_island(plan, column, elevation, width, random.randi_range(1, 3))
+		end = column + width
+		var next := clampf(elevation + 0.5 * random.randi_range(-1, 1), SKY - 0.5, SKY + 0.5)
+		column = end + (2 if next > elevation else random.randi_range(2, 3))
+		elevation = next
+	return end
+
+
+# A floating island with coins on it. `art` picks the picture (1 to 3).
+static func _add_island(plan: LevelPlan, column: int, elevation: float, width: int, art: int) -> void:
+	plan.sky_islands.append({"column": column, "elevation": elevation, "width": width, "art": art})
+	for i in maxi(1, width - 2):
+		plan.coins.append(Vector2(column + (0.5 if width == 2 else 1.0 + i), elevation + 0.6))
 
 
 static func _add_crate(plan: LevelPlan, column: int) -> void:

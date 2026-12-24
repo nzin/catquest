@@ -3,6 +3,11 @@ extends Node2D
 
 const DEATH_FREEZE_SECONDS := 1.0
 
+const VIEW_Y := 360.0         # camera height on the ground
+const HIGH_FLOOR := 288.0     # floors above this screen Y lift the view
+const VIEW_LIFT := 1.4        # pixels of view per pixel of climbing
+const LOWEST_CAT := 300.0     # under the middle of the screen, when falling
+
 # Kept across scene reloads. -1 and 0: nothing chosen yet.
 static var _next_seed := -1
 static var _level := 0
@@ -15,6 +20,8 @@ var _message: Label
 var _help: Label
 var _menu: GameMenu
 var _checkpoint: Vector2
+var _view_target := VIEW_Y
+var _view_y := VIEW_Y
 var _coins := 0
 var _finished := false
 
@@ -32,7 +39,7 @@ func _ready() -> void:
 		_level = _starting_level()
 	_plan = LevelGenerator.generate(level_seed, _level)
 
-	Background.build(self)
+	Background.build(self, not _plan.sky_islands.is_empty())
 	LevelBuilder.build(self, _plan, _on_coin, _on_chest)
 
 	_cat = load("res://scenes/Cat.tscn").instantiate()
@@ -57,7 +64,7 @@ func _ready() -> void:
 	Sound.start_music()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	# Below ground level there is only water: freeze, then come back.
 	if _cat.position.y > Art.GROUND_Y + 60:
 		Sound.play("splash")
@@ -65,6 +72,7 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	_remember_safe_spot()
+	_move_view(delta)
 	_follow_cat()
 
 	if Input.is_action_just_pressed("new_level"):
@@ -95,13 +103,25 @@ func _back_to_start() -> void:
 # On the last safe spot; collected coins are kept.
 func _respawn() -> void:
 	_cat.respawn(_checkpoint)
+	_view_target = VIEW_Y    # checkpoints are all on the ground
+	_view_y = VIEW_Y
 	_follow_cat()
 	_camera.reset_physics_interpolation()
 
 
-# The cat is always in the middle of the screen: the world scrolls around it.
+# Up in the sky, the view rises with the floor the cat lands on. It does not move
+# during a jump.
+func _move_view(delta: float) -> void:
+	if _cat.is_on_floor():
+		_view_target = minf(VIEW_Y, VIEW_Y - (HIGH_FLOOR - _cat.position.y) * VIEW_LIFT)
+	_view_y = lerpf(_view_y, _view_target, 1.0 - exp(-6.0 * delta))
+	# A long fall must not leave the screen.
+	_view_y = maxf(_view_y, minf(VIEW_Y, _cat.position.y - LOWEST_CAT))
+
+
+# Sideways the cat is always in the middle of the screen: the world scrolls.
 func _follow_cat() -> void:
-	_camera.position = Vector2(_cat.position.x, 360)
+	_camera.position = Vector2(_cat.position.x, _view_y)
 	_camera.force_update_scroll()
 
 

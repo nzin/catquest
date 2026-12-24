@@ -19,7 +19,10 @@ Finishing a level leads to the next; level 3 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
-3. Longer again, with more of those paths and a double water crossing.
+3. Longer again, with more of those paths and a double water crossing. It also
+   has optional routes through the sky: climb the small floating rocks to reach a
+   chain of islands. A missed jump only drops you back to the ground (or into the
+   water, if there is some below).
 
 To start at a given level:
 

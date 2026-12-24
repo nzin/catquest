@@ -4,6 +4,11 @@ class_name LevelBuilder
 const ROWS_BELOW_GROUND := 3
 const FLOOR_THICKNESS := 20.0
 
+# In the floating island pictures (art/sky/): where the cat's paws go, and how
+# much of each side is grass tufts rather than floor.
+const ISLAND_SURFACE := [33.0, 33.0, 22.0]    # pixels from the top
+const ISLAND_MARGIN := 0.04                   # of the width
+
 
 static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
 	_build_water(parent, plan)
@@ -13,6 +18,10 @@ static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: 
 
 	for platform in plan.platforms:
 		_build_platform(parent, platform.column, platform.elevation, platform.width)
+
+	for island in plan.sky_islands:
+		_build_sky_island(parent, island.column, island.elevation, island.width, island.art)
+	_decorate_islands(parent, plan)
 
 	for crate in plan.crates:
 		_build_crate(parent, crate.x, crate.y)
@@ -126,6 +135,48 @@ static func _build_platform(parent: Node2D, column: int, elevation: float, width
 			tile = "island-right-end"
 		_add_tile(parent, "tiles/purple/%s" % tile, column + i, surface - 4, -5)
 	_add_box(parent, Rect2(column * Art.TILE, surface, width * Art.TILE, FLOOR_THICKNESS), true)
+
+
+# A floating island: like a platform, it can be jumped onto through its rock
+# and left with the Down key.
+static func _build_sky_island(parent: Node2D, column: int, elevation: float, width: int, art: int) -> void:
+	var surface := Art.surface_y(elevation)
+	var sprite := Sprite2D.new()
+	sprite.texture = Art.tex("sky/island_%d" % art)
+	sprite.centered = false
+	var floor_width := width * Art.TILE
+	var size := floor_width / (sprite.texture.get_width() * (1.0 - 2.0 * ISLAND_MARGIN))
+	sprite.scale = Vector2(size, size)
+	sprite.position = Vector2(column * Art.TILE - sprite.texture.get_width() * ISLAND_MARGIN * size,
+		surface - ISLAND_SURFACE[art - 1] * size)
+	sprite.z_index = -6
+	parent.add_child(sprite)
+	_add_box(parent, Rect2(column * Art.TILE, surface, floor_width, FLOOR_THICKNESS), true)
+
+
+# Trees, plants and rocks on the islands (not on the small stepping rocks). All
+# behind the cat; the trees also behind the island, whose grass hides their foot.
+static func _decorate_islands(parent: Node2D, plan: LevelPlan) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = plan.seed_value ^ 0x5ca1e
+	# name, number of pictures, scale
+	var plants := [["bush", 3, 0.4], ["grass", 3, 0.4], ["rock", 2, 0.6], ["flower", 3, 0.45]]
+
+	for island in plan.sky_islands:
+		if island.width < 4:
+			continue
+		var surface := Art.surface_y(island.elevation)
+		if random.randi_range(0, 3) != 0:
+			var x: float = (island.column + random.randf_range(1.0, island.width - 1.0)) * Art.TILE
+			parent.add_child(Art.standing("sky/tree_%d" % random.randi_range(1, 6),
+				Vector2(x, surface + 4), 0.55, -7))
+		for i in range(1, island.width):
+			if random.randi_range(0, 2) != 0:
+				continue
+			var plant: Array = plants[random.randi_range(0, plants.size() - 1)]
+			var x: float = (island.column + i + random.randf_range(-0.3, 0.3)) * Art.TILE
+			parent.add_child(Art.standing("sky/%s_%d" % [plant[0], random.randi_range(1, plant[1])],
+				Vector2(x, surface + 6), plant[2], -5))
 
 
 static func _build_crate(parent: Node2D, column: int, elevation: int) -> void:
