@@ -3,8 +3,9 @@ extends Node2D
 
 const DEATH_FREEZE_SECONDS := 1.0
 
-# Kept across scene reloads, so "next level" can choose the seed. -1: none yet.
+# Kept across scene reloads. -1 and 0: nothing chosen yet.
 static var _next_seed := -1
+static var _level := 0
 
 var _plan: LevelPlan
 var _cat: Cat
@@ -27,7 +28,9 @@ func _ready() -> void:
 		level_seed = _seed_from_command_line()
 	if level_seed < 0:
 		level_seed = _new_seed()
-	_plan = LevelGenerator.generate(level_seed)
+	if _level == 0:
+		_level = _starting_level()
+	_plan = LevelGenerator.generate(level_seed, _level)
 
 	Background.build(self)
 	LevelBuilder.build(self, _plan, _on_coin, _on_chest)
@@ -49,7 +52,7 @@ func _ready() -> void:
 	_build_hud()
 	_menu = GameMenu.new()
 	_menu.cat_changed.connect(_cat.load_color)
-	_menu.abandoned.connect(_new_level)
+	_menu.abandoned.connect(_back_to_start)
 	add_child(_menu)
 	Sound.start_music()
 
@@ -64,9 +67,12 @@ func _physics_process(_delta: float) -> void:
 	_remember_safe_spot()
 	_follow_cat()
 
-	if Input.is_action_just_pressed("new_level") \
-			or (_finished and Input.is_action_just_pressed("next_level")):
-		_new_level()
+	if Input.is_action_just_pressed("new_level"):
+		_new_map()
+	elif _finished and Input.is_action_just_pressed("next_level"):
+		# The last level goes on with new maps.
+		_level = mini(_level + 1, LevelGenerator.LEVEL_COUNT)
+		_new_map()
 
 
 # Godot sends this to every node when the language changes.
@@ -75,9 +81,15 @@ func _notification(what: int) -> void:
 		_show_texts()
 
 
-func _new_level() -> void:
+func _new_map() -> void:
 	_next_seed = _new_seed()
 	get_tree().reload_current_scene()
+
+
+# A game started from the main menu begins at the first level again.
+func _back_to_start() -> void:
+	_level = 0
+	_new_map()
 
 
 # On the last safe spot; collected coins are kept.
@@ -156,8 +168,11 @@ func _build_hud() -> void:
 
 
 func _show_texts() -> void:
-	_help.text = "%s      %s" % [tr("HELP"), tr("LEVEL").format([_plan.seed_value])]
-	_message.text = tr("WIN").format([_coins, _plan.coins.size()]) if _finished else ""
+	_help.text = "%s      %s" % [tr("HELP"), tr("LEVEL").format([_plan.level, _plan.seed_value])]
+	_message.text = ""
+	if _finished:
+		var key := "WIN_NEXT" if _plan.level < LevelGenerator.LEVEL_COUNT else "WIN"
+		_message.text = tr(key).format([_coins, _plan.coins.size(), _plan.level + 1])
 
 
 func _update_coin_label() -> void:
@@ -177,7 +192,18 @@ static func _new_seed() -> int:
 	return randi_range(1, 99999)
 
 
-# Replay a given level with:  godot --path . -- --seed=1234
+# Start at another level with:  START_LEVEL=2 make run
+static func _starting_level() -> int:
+	var text := OS.get_environment("START_LEVEL").strip_edges()
+	if text.is_empty():
+		return 1
+	if text.is_valid_int() and text.to_int() >= 1 and text.to_int() <= LevelGenerator.LEVEL_COUNT:
+		return text.to_int()
+	push_warning("START_LEVEL=%s ignored: levels go from 1 to %d" % [text, LevelGenerator.LEVEL_COUNT])
+	return 1
+
+
+# Replay a given map with:  godot --path . -- --seed=1234
 static func _seed_from_command_line() -> int:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--seed="):

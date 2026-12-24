@@ -5,7 +5,8 @@
 GODOT ?= /Applications/Godot.app/Contents/MacOS/Godot
 PYTHON ?= python3
 
-# make run SEED=1234     replays a level
+# make run SEED=1234     replays a map
+# make run START_LEVEL=2 starts at level 2 (the environment variable works too)
 # make serve PORT=9000   serves the web version on another port
 SEED ?=
 PORT ?= 8000
@@ -18,7 +19,7 @@ RESOURCES := $(shell find art audio i18n scenes scripts -type f ! -name '*.impor
 .PHONY: help import run editor web serve audio art clean check-godot
 
 help:
-	@echo "make run      start the game  (SEED=1234 to replay a level)"
+	@echo "make run      start the game  (START_LEVEL=2, SEED=1234 to replay a map)"
 	@echo "make web      build the web version (WebAssembly) into $(WEB_DIR)/"
 	@echo "make serve    build it and serve it on http://localhost:$(PORT)"
 	@echo "make editor   open the project in the Godot editor"

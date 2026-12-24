@@ -10,8 +10,25 @@ run `make clean` after switching between them.
 make run
 ```
 
-`make` alone lists the other targets. `make run SEED=1234` replays a level.
+`make` alone lists the other targets. `make run SEED=1234` replays a map.
 Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/it`.
+
+## Levels
+
+Finishing a level leads to the next; level 3 then goes on with new maps.
+
+1. Short and gentle, with a few floating floors.
+2. Longer, with paths of floating floors and platforms to hop on over the water.
+3. Longer again, with more of those paths and a double water crossing.
+
+To start at a given level:
+
+```bash
+START_LEVEL=2 make run
+```
+
+A new game from the main menu starts at that level too. The web version has no
+environment variables, so it always starts at level 1.
 
 ## Web version
 
@@ -30,7 +47,7 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
-Esc: menu (continue, back to the main menu, or exit). R: new level. Enter: next level. M: music on/off.
+Esc: menu (continue, back to the main menu, or exit). R: new map. Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, cat color, music volume, language
 (English or French) or exit (left / right change a value). Choices are remembered. Falling in the water
@@ -42,7 +59,7 @@ safe spot and blinks for 1 more second.
 | What | Where |
 | --- | --- |
 | Speed, jump, gravity, sleep time | `Cat` node in `scenes/Cat.tscn` (inspector) |
-| Level length and chunk types | `scripts/level_generator.gd` |
+| Levels: length and chunk types | `scripts/level_generator.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |

@@ -163,6 +163,12 @@ static func _decorate(parent: Node2D, plan: LevelPlan) -> void:
 		return options[random.randi_range(0, options.size() - 1)]
 	var feet_at := func(column: int, dx: float) -> Vector2:
 		return Vector2((column + dx) * Art.TILE, Art.surface_y(plan.elevation_at(column)) + 4)
+	var add_tree := func(feet: Vector2, size: float) -> void:
+		var color: String = any.call(greens)
+		var shape := random.randi_range(1, 3)
+		parent.add_child(Art.standing("env/tree_trunk_01", feet, 0.3 * size, -13))
+		parent.add_child(Art.standing("env/tree_top_0%d_%s" % [shape, color],
+			feet - Vector2(0, 260 * size), 0.26 * size, -12))
 
 	for column in range(1, plan.width() - 1):
 		var elevation := plan.elevation_at(column)
@@ -173,12 +179,7 @@ static func _decorate(parent: Node2D, plan: LevelPlan) -> void:
 			continue
 
 		if column % 7 == 3 and random.randi_range(0, 2) != 0:
-			var color: String = any.call(greens)
-			var shape := random.randi_range(1, 3)
-			var feet: Vector2 = feet_at.call(column, 0.5)
-			parent.add_child(Art.standing("env/tree_trunk_01", feet, 0.3, -13))
-			parent.add_child(Art.standing("env/tree_top_0%d_%s" % [shape, color],
-				feet - Vector2(0, 260), 0.26, -12))
+			add_tree.call(feet_at.call(column, 0.5), 1.0)
 
 		var roll := random.randf()
 		var spot: Vector2 = feet_at.call(column, random.randf())
@@ -194,6 +195,10 @@ static func _decorate(parent: Node2D, plan: LevelPlan) -> void:
 			parent.add_child(Art.standing(rock, spot, 0.2, -3))
 		elif roll < 0.60:
 			parent.add_child(Art.standing("env/fiddle_head_large_green_01", spot, 0.25, -4))
+
+	# Smaller trees on the high platforms.
+	for spot in plan.trees:
+		add_tree.call(Vector2(spot.x * Art.TILE, Art.surface_y(spot.y) + 4), 0.6)
 
 	parent.add_child(Art.standing("props/sign_post_light_with_paper",
 		feet_at.call(plan.spawn_column + 2, 0.5), 0.22, -2))

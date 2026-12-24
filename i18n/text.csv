@@ -9,13 +9,18 @@ MUSIC,Music: {0},Musique : {0}
 PERCENT,{0}%,{0} %
 OFF,off,coupée
 LANGUAGE,Language: English,Langue : Français
-HELP,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   R: new level   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   R : nouveau niveau   M : musique
-LEVEL,level #{0},niveau n° {0}
+HELP,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   R: new map   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   R : nouvelle carte   M : musique
+LEVEL,level {0} - map #{1},niveau {0} - carte n° {1}
 WIN,"Level complete!
 {0} / {1} coins
-Press Enter for a new level","Niveau terminé !
+Press Enter for a new map","Niveau terminé !
 {0} / {1} pièces
-Entrée : nouveau niveau"
+Entrée : nouvelle carte"
+WIN_NEXT,"Level complete!
+{0} / {1} coins
+Press Enter for level {2}","Niveau terminé !
+{0} / {1} pièces
+Entrée : niveau {2}"
 CAT_WHITE,White,Blanc
 CAT_ORANGE,Orange,Roux
 CAT_PATCHES,Orange patches,Taches rousses
