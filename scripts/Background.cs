@@ -7,13 +7,14 @@ public static class Background
     {
         // The sky never moves.
         var sky = new CanvasLayer { Layer = -10 };
-        sky.AddChild(new TextureRect
+        var gradient = new TextureRect
         {
             Texture = Art.Load("bg/sky_stripe"),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale,
-            Size = new Vector2(1280, 720),
-        });
+        };
+        gradient.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        sky.AddChild(gradient);
         parent.AddChild(sky);
 
         var clouds = Layer(parent, 0.1f, 2000, -103);

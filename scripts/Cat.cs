@@ -1,9 +1,13 @@
+using System.Collections.Generic;
 using Godot;
 
-/// <summary>The player: sleeps, wakes up, runs, jumps and sits down at the end.</summary>
+/// <summary>The player: sleeps, wakes up, runs, jumps, drops and sits down at the end.</summary>
 public partial class Cat : CharacterBody2D
 {
     public enum Mood { Sleeping, Waking, Playing, Celebrating }
+
+    /// <summary>Physics group of the floors the Down key can drop through.</summary>
+    public const string DroppableGroup = "droppable";
 
     // Tune these in the inspector (Cat.tscn) to change how the game feels.
     [Export] public float RunSpeed = 380f;
@@ -11,6 +15,7 @@ public partial class Cat : CharacterBody2D
     [Export] public float Gravity = 2400f;
     [Export] public float JumpSpeed = 950f;     // reaches about 2 tiles high
     [Export] public float SleepSeconds = 3f;
+    [Export] public float BlinkSeconds = 1f;    // after coming back from a fall
 
     private const float MaxFallSpeed = 1200f;
     private const float CoyoteTime = 0.1f;      // jump still works just after a ledge
@@ -22,25 +27,35 @@ public partial class Cat : CharacterBody2D
     private float _sleepLeft;
     private float _coyoteLeft;
     private float _bufferLeft;
+    private float _blinkLeft;
+    // Floors being dropped through, with the height they were left from.
+    private readonly List<(PhysicsBody2D Floor, float Y)> _dropped = new();
 
     public override void _Ready()
     {
         _sprite = GetNode<AnimatedSprite2D>("Sprite");
 
-        var frames = new SpriteFrames();
-        Art.AddAnimation(frames, "sleeping", "cat/sleeping_", 16, 8, true);
-        Art.AddAnimation(frames, "wake", "cat/wake_", 10, 9, false);
-        Art.AddAnimation(frames, "idle", "cat/idle_", 20, 12, true);
-        Art.AddAnimation(frames, "run", "cat/run_", 8, 14, true);
-        Art.AddAnimation(frames, "jump", "cat/jump_", 12, 12, false);
-        Art.AddAnimation(frames, "sit_down", "cat/sit_down_", 5, 10, false);
-        Art.AddAnimation(frames, "sitting", "cat/sitting_", 20, 10, true);
-        _sprite.SpriteFrames = frames;
+        LoadColor();
         _sprite.AnimationFinished += OnAnimationFinished;
         _sprite.FlipH = true;   // the artwork faces left, the level goes right
         _sprite.Play("sleeping");
 
         _sleepLeft = SleepSeconds;
+    }
+
+    /// <summary>Loads the artwork of the color picked in the settings.</summary>
+    public void LoadColor()
+    {
+        string folder = $"cat/{Settings.CatFolder}";
+        var frames = new SpriteFrames();
+        Art.AddAnimation(frames, "sleeping", $"{folder}/sleeping_", 16, 8, true);
+        Art.AddAnimation(frames, "wake", $"{folder}/wake_", 10, 9, false);
+        Art.AddAnimation(frames, "idle", $"{folder}/idle_", 20, 12, true);
+        Art.AddAnimation(frames, "run", $"{folder}/run_", 8, 14, true);
+        Art.AddAnimation(frames, "jump", $"{folder}/jump_", 12, 12, false);
+        Art.AddAnimation(frames, "sit_down", $"{folder}/sit_down_", 5, 10, false);
+        Art.AddAnimation(frames, "sitting", $"{folder}/sitting_", 20, 10, true);
+        _sprite.SpriteFrames = frames;
     }
 
     public void Celebrate()
@@ -49,11 +64,18 @@ public partial class Cat : CharacterBody2D
         _sprite.FlipH = true;
     }
 
-    public void TeleportTo(Vector2 position)
+    /// <summary>Back on solid ground, blinking for a moment.</summary>
+    public void Respawn(Vector2 position)
     {
+        RestoreFloors(all: true);
         Position = position;
         Velocity = Vector2.Zero;
         ResetPhysicsInterpolation();
+
+        _blinkLeft = BlinkSeconds;
+        _coyoteLeft = _bufferLeft = 0;
+        _sprite.FlipH = true;
+        _sprite.Play("idle");
     }
 
     public override void _PhysicsProcess(double delta)
@@ -74,6 +96,9 @@ public partial class Cat : CharacterBody2D
                 Sound.Play("meow");
             }
         }
+
+        if (_blinkLeft > 0)
+            Blink(dt);
 
         float direction = playing ? Input.GetAxis("move_left", "move_right") : 0f;
 
@@ -96,18 +121,66 @@ public partial class Cat : CharacterBody2D
         if (Input.IsActionJustReleased("jump") && velocity.Y < -JumpSpeed * 0.45f)
             velocity.Y = -JumpSpeed * 0.45f;
 
+        if (playing && IsOnFloor() && Input.IsActionJustPressed("move_down") && DropDown())
+            velocity.Y = Mathf.Max(velocity.Y, 100);
+
         Velocity = velocity;
         bool wasAirborne = !IsOnFloor();
         float fallSpeed = velocity.Y;
         MoveAndSlide();
         if (wasAirborne && IsOnFloor() && fallSpeed > 300)
             Sound.Play("land", -3f);
+        RestoreFloors(all: false);
 
         if (playing)
             Animate(direction);
         else if (State == Mood.Celebrating && IsOnFloor()
                  && _sprite.Animation != "sit_down" && _sprite.Animation != "sitting")
             _sprite.Play("sit_down");   // wait for the landing before sitting
+    }
+
+    /// <summary>One moment of the blinking, given how long it still lasts.</summary>
+    public void ShowBlink(float timeLeft)
+    {
+        bool faded = timeLeft > 0 && (int)(timeLeft / 0.125f) % 2 == 1;
+        _sprite.Modulate = new Color(1, 1, 1, faded ? 0.2f : 1f);
+    }
+
+    private void Blink(float dt)
+    {
+        _blinkLeft -= dt;
+        ShowBlink(_blinkLeft);
+    }
+
+    // Stops colliding with the floor under the paws. False on the base ground.
+    private bool DropDown()
+    {
+        bool dropped = false;
+        for (int i = 0; i < GetSlideCollisionCount(); i++)
+        {
+            if (GetSlideCollision(i).GetCollider() is PhysicsBody2D floor
+                && floor.IsInGroup(DroppableGroup))
+            {
+                AddCollisionExceptionWith(floor);
+                _dropped.Add((floor, Position.Y));
+                dropped = true;
+            }
+        }
+        if (dropped)
+            _coyoteLeft = 0;    // no jumping out of thin air
+        return dropped;
+    }
+
+    // A floor is solid again once the whole cat is below it.
+    private void RestoreFloors(bool all)
+    {
+        for (int i = _dropped.Count - 1; i >= 0; i--)
+        {
+            if (!all && Position.Y < _dropped[i].Y + 93)
+                continue;
+            RemoveCollisionExceptionWith(_dropped[i].Floor);
+            _dropped.RemoveAt(i);
+        }
     }
 
     private void Animate(float direction)

@@ -1,0 +1,27 @@
+keys,en,fr
+START,Start game,Jouer
+EXIT,Exit game,Quitter le jeu
+PAUSED,Paused,Pause
+CONTINUE,Continue,Continuer
+MAIN_MENU,Main menu,Menu principal
+CAT,Cat: {0},Chat : {0}
+MUSIC,Music: {0},Musique : {0}
+PERCENT,{0}%,{0} %
+OFF,off,coupée
+LANGUAGE,Language: English,Langue : Français
+HELP,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   R: new level   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   R : nouveau niveau   M : musique
+LEVEL,level #{0},niveau n° {0}
+WIN,"Level complete!
+{0} / {1} coins
+Press Enter for a new level","Niveau terminé !
+{0} / {1} pièces
+Entrée : nouveau niveau"
+CAT_WHITE,White,Blanc
+CAT_ORANGE,Orange,Roux
+CAT_PATCHES,Orange patches,Taches rousses
+CAT_BLACK,Black,Noir
+CAT_BLACK_YELLOW,"Black, yellow eyes","Noir, yeux jaunes"
+CAT_BLACK_WHITE,Black and white,Noir et blanc
+CAT_GREY,Grey,Gris
+CAT_SANDY,Sandy,Sable
+CAT_TAN,Tan,Brun

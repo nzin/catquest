@@ -51,11 +51,11 @@ public static class LevelGenerator
         }
 
         // Quiet start: the cat sleeps here.
-        Fill(17, height);
-        plan.LeftWallColumn = 7;
-        plan.SpawnColumn = 11;
+        Fill(22, height);
+        plan.LeftWallColumn = 12;
+        plan.SpawnColumn = 16;
         for (int i = 0; i < 3; i++)
-            plan.Coins.Add((14 + i, height + 0.5f));
+            plan.Coins.Add((19 + i, height + 0.5f));
 
         int middleEnd = ground.Count + MiddleLength;
         while (ground.Count < middleEnd)
@@ -117,9 +117,9 @@ public static class LevelGenerator
             previous = chunk;
         }
 
-        // Quiet end with the chest.
+        // Quiet end with the chest, on the base floor: it cannot be walked under.
         int end = ground.Count;
-        Fill(19, height);
+        Fill(19, 0);
         plan.ChestColumn = end + 6;
         plan.RightWallColumn = end + 10;
 

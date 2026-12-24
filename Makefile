@@ -1,4 +1,4 @@
-# CatQuest. "make" shows the targets, "make run" builds and starts the game.
+# Cat Quest. "make" shows the targets, "make run" builds and starts the game.
 
 # The .NET build of Godot 4.8 (the standard build cannot run C#).
 # Override with: make run GODOT=/path/to/godot
@@ -7,12 +7,10 @@ DOTNET ?= dotnet
 PYTHON ?= python3
 
 # make run SEED=1234   replays a level
-# make art CAT=orange_cat   changes the cat
 SEED ?=
-CAT ?= white_cat
 
 IMPORT_STAMP := .godot/imported.stamp
-RESOURCES := $(shell find art audio -type f ! -name '*.import' 2>/dev/null)
+RESOURCES := $(shell find art audio i18n -type f ! -name '*.import' ! -name '*.translation' 2>/dev/null)
 
 .DEFAULT_GOAL := help
 .PHONY: help build import run editor audio art clean check-godot
@@ -22,7 +20,7 @@ help:
 	@echo "make build    compile the C# code"
 	@echo "make editor   open the project in the Godot editor"
 	@echo "make audio    regenerate music and sound effects"
-	@echo "make art      copy the artwork again  (CAT=orange_cat for another cat)"
+	@echo "make art      copy the artwork again from assets/"
 	@echo "make clean    remove build output and the import cache"
 
 check-godot:
@@ -49,7 +47,7 @@ audio:
 	$(PYTHON) tools/make_audio.py
 
 art:
-	tools/import_art.sh $(CAT)
+	tools/import_art.sh
 
 clean:
 	rm -rf .godot
