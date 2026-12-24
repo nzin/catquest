@@ -3,7 +3,7 @@ class_name Art
 
 const TILE := 96.0            # one grid cell on screen
 const TILE_SCALE := 0.375     # 256 px source tile -> 96 px
-const GROUND_Y := 528.0       # screen Y of elevation 0
+const GROUND_Y := 624.0       # screen Y of elevation 0
 
 
 static func surface_y(elevation: float) -> float:

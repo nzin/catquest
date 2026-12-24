@@ -20,13 +20,13 @@ static func build(parent: Node) -> void:
 	_place(clouds, "bg/cloud_02", Vector2(1600, 90), 0.4)
 
 	var mountains := _layer(parent, 0.2, 1356, -102)
-	_place(mountains, "bg/background_mountains", Vector2(678, 450), 0.6)
+	_place(mountains, "bg/background_mountains", Vector2(678, Art.GROUND_Y - 78), 0.6)
 
 	var hills := _layer(parent, 0.4, 2200, -101)
-	_place(hills, "bg/foreground_hill_03_light_pink", Vector2(250, 620), 0.3)
-	_place(hills, "bg/foreground_hill_01_light_green", Vector2(820, 720), 0.28)
-	_place(hills, "bg/foreground_hill_02_light_purple", Vector2(1350, 680), 0.27)
-	_place(hills, "bg/foreground_hill_01_light_green", Vector2(1850, 820), 0.33)
+	_place(hills, "bg/foreground_hill_03_light_pink", Vector2(250, Art.GROUND_Y + 92), 0.3)
+	_place(hills, "bg/foreground_hill_01_light_green", Vector2(820, Art.GROUND_Y + 192), 0.28)
+	_place(hills, "bg/foreground_hill_02_light_purple", Vector2(1350, Art.GROUND_Y + 152), 0.27)
+	_place(hills, "bg/foreground_hill_01_light_green", Vector2(1850, Art.GROUND_Y + 292), 0.33)
 
 
 static func _layer(parent: Node, speed: float, repeat_width: float, z: int) -> Parallax2D:
