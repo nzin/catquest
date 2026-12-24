@@ -1,0 +1,7 @@
+.godot/
+.DS_Store
+*.translation
+
+# Third-party asset packs stay local; only the marker that hides them from Godot is kept.
+assets/*
+!assets/.gdignore
