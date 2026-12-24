@@ -4,7 +4,8 @@ using Godot;
 /// <summary>Turns a <see cref="LevelPlan"/> into nodes: terrain, props and decoration.</summary>
 public static class LevelBuilder
 {
-    private const int RowsBelowGround = 2;
+    private const int RowsBelowGround = 3;
+    private const float FloorThickness = 20;
 
     public static void Build(Node2D parent, LevelPlan plan, Action onCoin, Action onChest)
     {
@@ -87,23 +88,31 @@ public static class LevelBuilder
         });
     }
 
+    // The base ground is solid. Every floor above it can be jumped through from
+    // below and left with the Down key, so the cat can also walk underneath.
     private static void BuildColliders(Node2D parent, LevelPlan plan)
     {
-        // One box per run of equal height, so the cat never snags on tile seams.
-        int start = 0;
-        for (int column = 1; column <= plan.Width; column++)
+        for (int layer = 0; layer <= 2; layer++)
         {
-            if (column < plan.Width && plan.Ground[column] == plan.Ground[start])
-                continue;
-
-            if (plan.Ground[start] != LevelPlan.Gap)
+            // One box per run of columns, so the cat never snags on tile seams.
+            int start = -1;
+            for (int column = 0; column <= plan.Width; column++)
             {
-                float top = Art.SurfaceY(plan.Ground[start]);
-                float bottom = Art.GroundY + 3 * Art.Tile;
+                if (column < plan.Width && plan.Ground[column] >= layer)
+                {
+                    if (start < 0)
+                        start = column;
+                    continue;
+                }
+                if (start < 0)
+                    continue;
+
+                float top = Art.SurfaceY(layer);
+                float height = layer == 0 ? 3 * Art.Tile : FloorThickness;
                 AddBox(parent, new Rect2(start * Art.Tile, top,
-                    (column - start) * Art.Tile, bottom - top));
+                    (column - start) * Art.Tile, height), floating: layer > 0);
+                start = -1;
             }
-            start = column;
         }
 
         // Invisible walls at both ends.
@@ -111,14 +120,16 @@ public static class LevelBuilder
             AddBox(parent, new Rect2(column * Art.Tile - 10, -600, 20, 1400));
     }
 
-    private static void AddBox(Node2D parent, Rect2 rect, bool oneWay = false)
+    private static void AddBox(Node2D parent, Rect2 rect, bool floating = false)
     {
         var body = new StaticBody2D { Position = rect.GetCenter() };
         body.AddChild(new CollisionShape2D
         {
             Shape = new RectangleShape2D { Size = rect.Size },
-            OneWayCollision = oneWay,
+            OneWayCollision = floating,
         });
+        if (floating)
+            body.AddToGroup(Cat.DroppableGroup);
         parent.AddChild(body);
     }
 
@@ -132,8 +143,8 @@ public static class LevelBuilder
                 : "island-center-repeating";
             AddTile(parent, $"tiles/purple/{tile}", column + i, surface - 4, -5);
         }
-        // One way: the cat can jump up through it and land on top.
-        AddBox(parent, new Rect2(column * Art.Tile, surface, width * Art.Tile, 20), oneWay: true);
+        AddBox(parent, new Rect2(column * Art.Tile, surface, width * Art.Tile, FloorThickness),
+            floating: true);
     }
 
     private static void BuildCrate(Node2D parent, int column, int elevation)
@@ -162,7 +173,8 @@ public static class LevelBuilder
                 Autoplay = "flow",
             };
             parent.AddChild(water);
-            AddTile(parent, "water/fill", column, Art.GroundY + 50 + Art.Tile - 2, -16);
+            for (int row = 1; row <= 2; row++)
+                AddTile(parent, "water/fill", column, Art.GroundY + 50 + row * Art.Tile - 2, -16);
         }
     }
 

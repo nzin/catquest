@@ -4,6 +4,8 @@ using Godot;
 /// <summary>Creates a level, keeps the cat centred and shows the score.</summary>
 public partial class Main : Node2D
 {
+    private const float DeathFreezeSeconds = 1f;
+
     // Kept across scene reloads, so "next level" can choose the seed.
     private static int? _nextSeed;
 
@@ -12,10 +14,11 @@ public partial class Main : Node2D
     private Camera2D _camera;
     private Label _coinLabel;
     private Label _message;
+    private Label _help;
     private Vector2 _checkpoint;
     private int _coins;
     private bool _finished;
-    private bool _splashed;
+    private GameMenu _menu;
 
     public override void _Ready()
     {
@@ -39,25 +42,20 @@ public partial class Main : Node2D
         _camera.ResetPhysicsInterpolation();
 
         BuildHud();
+        _menu = new GameMenu();
+        _menu.CatChanged += _cat.LoadColor;
+        _menu.Abandoned += NewLevel;
+        AddChild(_menu);
         Sound.StartMusic();
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        // Below ground level there is only water.
-        if (!_splashed && _cat.Position.Y > Art.GroundY + 60)
+        // Below ground level there is only water: freeze, then come back.
+        if (_cat.Position.Y > Art.GroundY + 60)
         {
-            _splashed = true;
             Sound.Play("splash");
-        }
-
-        if (_cat.Position.Y > Art.GroundY + 260)
-        {
-            // Splash: back to the last safe spot, coins are kept.
-            _cat.TeleportTo(_checkpoint);
-            _splashed = false;
-            FollowCat();
-            _camera.ResetPhysicsInterpolation();
+            _menu.Freeze(DeathFreezeSeconds, _cat.ShowBlink, Respawn);
             return;
         }
 
@@ -66,9 +64,22 @@ public partial class Main : Node2D
 
         if (Input.IsActionJustPressed("new_level") || (_finished && Input.IsActionJustPressed("next_level")))
         {
-            _nextSeed = NewSeed();
-            GetTree().ReloadCurrentScene();
+            NewLevel();
         }
+    }
+
+    private void NewLevel()
+    {
+        _nextSeed = NewSeed();
+        GetTree().ReloadCurrentScene();
+    }
+
+    // On the last safe spot; collected coins are kept.
+    private void Respawn()
+    {
+        _cat.Respawn(_checkpoint);
+        FollowCat();
+        _camera.ResetPhysicsInterpolation();
     }
 
     // The cat is always in the middle of the screen: the world scrolls around it.
@@ -78,19 +89,25 @@ public partial class Main : Node2D
         _camera.ForceUpdateScroll();
     }
 
+    // The last place with floor on both sides, on whichever floor the cat is.
     private void RememberSafeSpot()
     {
         if (!_cat.IsOnFloor())
             return;
 
         int column = Mathf.FloorToInt(_cat.Position.X / Art.Tile);
-        int elevation = _plan.ElevationAt(column);
-        bool flat = elevation != LevelPlan.Gap
-            && _plan.ElevationAt(column - 1) == elevation
-            && _plan.ElevationAt(column + 1) == elevation
-            && Mathf.IsEqualApprox(_cat.Position.Y, Art.SurfaceY(elevation), 2f);
-        if (flat)
-            _checkpoint = new Vector2((column + 0.5f) * Art.Tile, Art.SurfaceY(elevation));
+        for (int floor = 0; floor <= 2; floor++)
+        {
+            if (!Mathf.IsEqualApprox(_cat.Position.Y, Art.SurfaceY(floor), 2f))
+                continue;
+
+            bool wide = _plan.ElevationAt(column - 1) >= floor
+                && _plan.ElevationAt(column) >= floor
+                && _plan.ElevationAt(column + 1) >= floor;
+            bool crate = _plan.Crates.Exists(c => c.Elevation == floor && Math.Abs(c.Column - column) <= 1);
+            if (wide && !crate)
+                _checkpoint = new Vector2((column + 0.5f) * Art.Tile, Art.SurfaceY(floor));
+        }
     }
 
     private void OnCoin()
@@ -104,7 +121,7 @@ public partial class Main : Node2D
         _finished = true;
         _cat.Celebrate();
         Sound.Victory();
-        _message.Text = $"Level complete!\n{_coins} / {_plan.Coins.Count} coins\nPress Enter for a new level";
+        ShowTexts();
     }
 
     private void BuildHud()
@@ -124,16 +141,34 @@ public partial class Main : Node2D
         hud.AddChild(_coinLabel);
         UpdateCoinLabel();
 
-        var help = MakeLabel(18);
-        help.Text = $"Arrows: move   Space: jump   R: new level   M: music      level #{_plan.Seed}";
-        help.Position = new Vector2(20, 686);
-        hud.AddChild(help);
+        _help = MakeLabel(18);
+        _help.AnchorTop = _help.AnchorBottom = 1;    // bottom of any screen
+        _help.OffsetLeft = 20;
+        _help.OffsetTop = -34;
+        hud.AddChild(_help);
 
         _message = MakeLabel(36);
         _message.HorizontalAlignment = HorizontalAlignment.Center;
-        _message.Position = new Vector2(0, 40);
-        _message.Size = new Vector2(1280, 200);
+        _message.AnchorRight = 1;                  // as wide as the screen
+        _message.OffsetTop = 40;
+        _message.OffsetBottom = 240;
         hud.AddChild(_message);
+        ShowTexts();
+    }
+
+    // Godot sends this to every node when the language changes.
+    public override void _Notification(int what)
+    {
+        if (what == NotificationTranslationChanged && _message != null)
+            ShowTexts();
+    }
+
+    private void ShowTexts()
+    {
+        _help.Text = $"{Tr("HELP")}      {string.Format(Tr("LEVEL"), _plan.Seed)}";
+        _message.Text = _finished
+            ? string.Format(Tr("WIN"), _coins, _plan.Coins.Count)
+            : "";
     }
 
     private static Label MakeLabel(int size)

@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="CatQuest"
+config/name="Cat Quest"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 
@@ -14,7 +14,9 @@ Sound="*res://scripts/Sound.cs"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode=3
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [dotnet]
 
@@ -26,6 +28,10 @@ texture={
 "mipmaps/generate": true
 }
 
+[internationalization]
+
+locale/fallback="en"
+
 [input]
 
 move_left={
@@ -35,6 +41,14 @@ move_left={
 move_right={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":4194321)]
+}
+move_down={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194322)]
+}
+pause={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"keycode":4194305)]
 }
 jump={
 "deadzone": 0.2,

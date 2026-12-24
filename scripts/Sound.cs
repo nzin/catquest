@@ -7,7 +7,7 @@ using Godot;
 /// </summary>
 public partial class Sound : Node
 {
-    private const float MusicVolumeDb = -9f;
+    private const float LoudestMusicDb = -4.6f;    // the 60% default is -9 dB
     private const int Voices = 8;   // effects that can overlap
 
     private static Sound _instance;
@@ -22,13 +22,16 @@ public partial class Sound : Node
     public override void _Ready()
     {
         _instance = this;
+        Settings.Load();
+        ProcessMode = ProcessModeEnum.Always;   // the music goes on in the menu
 
         var theme = GD.Load<AudioStreamWav>("res://audio/music.wav");
         theme.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
         theme.LoopBegin = 0;
         theme.LoopEnd = Mathf.RoundToInt(theme.GetLength() * theme.MixRate);
-        _music = AddPlayer(theme, MusicVolumeDb);
-        _fanfare = AddPlayer(GD.Load<AudioStream>("res://audio/victory.wav"), -4f);
+        _music = AddPlayer(theme, 0f);
+        _fanfare = AddPlayer(GD.Load<AudioStream>("res://audio/victory.wav"), 0f);
+        ApplyMusicVolume();
 
         foreach (string name in new[] { "jump", "land", "coin", "meow", "splash", "chest" })
             _effects[name] = GD.Load<AudioStream>($"res://audio/{name}.wav");
@@ -53,8 +56,7 @@ public partial class Sound : Node
         if (input.IsActionPressed("toggle_music"))
         {
             _musicOff = !_musicOff;
-            // Muted rather than stopped, so it can come back at any time.
-            _music.VolumeDb = _musicOff ? -80f : MusicVolumeDb;
+            ApplyMusicVolume();
         }
     }
 
@@ -65,6 +67,22 @@ public partial class Sound : Node
         player.Stream = _instance._effects[effect];
         player.VolumeDb = volumeDb;
         player.Play();
+    }
+
+    /// <summary>The volume was picked in the menu: it also ends a mute.</summary>
+    public static void MusicLevelChanged()
+    {
+        _instance._musicOff = false;
+        _instance.ApplyMusicVolume();
+    }
+
+    // Muted rather than stopped, so the music can come back at any time.
+    private void ApplyMusicVolume()
+    {
+        float level = _musicOff ? 0 : Settings.MusicPercent / 100f;
+        float db = level > 0 ? LoudestMusicDb + Mathf.LinearToDb(level) : -80f;
+        _music.VolumeDb = db;
+        _fanfare.VolumeDb = level > 0 ? db + 5 : -80f;
     }
 
     /// <summary>Called when a level starts. Does nothing if already playing.</summary>
