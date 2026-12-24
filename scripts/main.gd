@@ -16,6 +16,7 @@ var _plan: LevelPlan
 var _cat: Cat
 var _camera: Camera2D
 var _coin_label: Label
+var _level_label: Label
 var _message: Label
 var _help: Label
 var _menu: GameMenu
@@ -171,6 +172,15 @@ func _build_hud() -> void:
 	hud.add_child(_coin_label)
 	_update_coin_label()
 
+	_level_label = _make_label(32)
+	_level_label.anchor_left = 1.0    # top right of any screen
+	_level_label.anchor_right = 1.0
+	_level_label.offset_left = -24
+	_level_label.offset_right = -24
+	_level_label.offset_top = 20
+	_level_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	hud.add_child(_level_label)
+
 	_help = _make_label(18)
 	_help.anchor_top = 1.0    # bottom of any screen
 	_help.anchor_bottom = 1.0
@@ -188,7 +198,8 @@ func _build_hud() -> void:
 
 
 func _show_texts() -> void:
-	_help.text = "%s      %s" % [tr("HELP"), tr("LEVEL").format([_plan.level, _plan.seed_value])]
+	_level_label.text = tr("LEVEL").format([_plan.level])
+	_help.text = "%s      %s" % [tr("HELP"), tr("MAP").format([_plan.seed_value])]
 	_message.text = ""
 	if _finished:
 		var key := "WIN_NEXT" if _plan.level < LevelGenerator.LEVEL_COUNT else "WIN"

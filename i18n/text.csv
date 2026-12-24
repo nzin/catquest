@@ -10,7 +10,8 @@ PERCENT,{0}%,{0} %
 OFF,off,coupée
 LANGUAGE,Language: English,Langue : Français
 HELP,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   R: new map   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   R : nouvelle carte   M : musique
-LEVEL,level {0} - map #{1},niveau {0} - carte n° {1}
+LEVEL,Level {0},Niveau {0}
+MAP,map #{0},carte n° {0}
 WIN,"Level complete!
 {0} / {1} coins
 Press Enter for a new map","Niveau terminé !
