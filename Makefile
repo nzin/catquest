@@ -34,7 +34,9 @@ check-godot:
 import: $(IMPORT_STAMP)
 
 $(IMPORT_STAMP): $(RESOURCES) project.godot | check-godot
-	"$(GODOT)" --headless --path . --import
+	@# Godot 4.8 can crash now and then while importing: try a second time.
+	"$(GODOT)" --headless --path . --import || \
+		{ echo "Import failed, trying once more..."; "$(GODOT)" --headless --path . --import; }
 	@touch $@
 
 run: check-godot import
