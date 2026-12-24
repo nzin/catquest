@@ -1,0 +1,187 @@
+extends Node2D
+## Creates a level, keeps the cat centred and shows the score.
+
+const DEATH_FREEZE_SECONDS := 1.0
+
+# Kept across scene reloads, so "next level" can choose the seed. -1: none yet.
+static var _next_seed := -1
+
+var _plan: LevelPlan
+var _cat: Cat
+var _camera: Camera2D
+var _coin_label: Label
+var _message: Label
+var _help: Label
+var _menu: GameMenu
+var _checkpoint: Vector2
+var _coins := 0
+var _finished := false
+
+
+func _ready() -> void:
+	# Run after the cat has moved, so the camera is never one frame late.
+	process_physics_priority = 10
+
+	var level_seed := _next_seed
+	if level_seed < 0:
+		level_seed = _seed_from_command_line()
+	if level_seed < 0:
+		level_seed = _new_seed()
+	_plan = LevelGenerator.generate(level_seed)
+
+	Background.build(self)
+	LevelBuilder.build(self, _plan, _on_coin, _on_chest)
+
+	_cat = load("res://scenes/Cat.tscn").instantiate()
+	_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
+		Art.surface_y(_plan.elevation_at(_plan.spawn_column)))
+	_cat.position = _checkpoint
+	add_child(_cat)
+
+	_camera = Camera2D.new()
+	_camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
+	add_child(_camera)
+	_follow_cat()
+	_camera.reset_physics_interpolation()
+	# Coming from the pause menu, nothing moves until Start: place the view now.
+	_camera.force_update_scroll()
+
+	_build_hud()
+	_menu = GameMenu.new()
+	_menu.cat_changed.connect(_cat.load_color)
+	_menu.abandoned.connect(_new_level)
+	add_child(_menu)
+	Sound.start_music()
+
+
+func _physics_process(_delta: float) -> void:
+	# Below ground level there is only water: freeze, then come back.
+	if _cat.position.y > Art.GROUND_Y + 60:
+		Sound.play("splash")
+		_menu.freeze(DEATH_FREEZE_SECONDS, _cat.show_blink, _respawn)
+		return
+
+	_remember_safe_spot()
+	_follow_cat()
+
+	if Input.is_action_just_pressed("new_level") \
+			or (_finished and Input.is_action_just_pressed("next_level")):
+		_new_level()
+
+
+# Godot sends this to every node when the language changes.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _message != null:
+		_show_texts()
+
+
+func _new_level() -> void:
+	_next_seed = _new_seed()
+	get_tree().reload_current_scene()
+
+
+# On the last safe spot; collected coins are kept.
+func _respawn() -> void:
+	_cat.respawn(_checkpoint)
+	_follow_cat()
+	_camera.reset_physics_interpolation()
+
+
+# The cat is always in the middle of the screen: the world scrolls around it.
+func _follow_cat() -> void:
+	_camera.position = Vector2(_cat.position.x, 360)
+	_camera.force_update_scroll()
+
+
+# The last place with floor on both sides, on whichever floor the cat is.
+func _remember_safe_spot() -> void:
+	if not _cat.is_on_floor():
+		return
+
+	var column := floori(_cat.position.x / Art.TILE)
+	for level in 3:
+		if absf(_cat.position.y - Art.surface_y(level)) > 2:
+			continue
+
+		var wide := _plan.elevation_at(column - 1) >= level \
+			and _plan.elevation_at(column) >= level \
+			and _plan.elevation_at(column + 1) >= level
+		var crate := _plan.crates.any(func(c: Vector2i) -> bool:
+			return c.y == level and absi(c.x - column) <= 1)
+		if wide and not crate:
+			_checkpoint = Vector2((column + 0.5) * Art.TILE, Art.surface_y(level))
+
+
+func _on_coin() -> void:
+	_coins += 1
+	_update_coin_label()
+
+
+func _on_chest() -> void:
+	_finished = true
+	_cat.celebrate()
+	Sound.victory()
+	_show_texts()
+
+
+func _build_hud() -> void:
+	var hud := CanvasLayer.new()
+	add_child(hud)
+
+	var icon := Sprite2D.new()
+	icon.texture = Art.tex("props/gold_coin_01")
+	icon.scale = Vector2(0.16, 0.16)
+	icon.position = Vector2(44, 44)
+	hud.add_child(icon)
+
+	_coin_label = _make_label(32)
+	_coin_label.position = Vector2(74, 20)
+	hud.add_child(_coin_label)
+	_update_coin_label()
+
+	_help = _make_label(18)
+	_help.anchor_top = 1.0    # bottom of any screen
+	_help.anchor_bottom = 1.0
+	_help.offset_left = 20
+	_help.offset_top = -34
+	hud.add_child(_help)
+
+	_message = _make_label(36)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.anchor_right = 1.0    # as wide as the screen
+	_message.offset_top = 40
+	_message.offset_bottom = 240
+	hud.add_child(_message)
+	_show_texts()
+
+
+func _show_texts() -> void:
+	_help.text = "%s      %s" % [tr("HELP"), tr("LEVEL").format([_plan.seed_value])]
+	_message.text = tr("WIN").format([_coins, _plan.coins.size()]) if _finished else ""
+
+
+func _update_coin_label() -> void:
+	_coin_label.text = "%d / %d" % [_coins, _plan.coins.size()]
+
+
+static func _make_label(size: int) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_color_override("font_outline_color", Color("2a1638"))
+	label.add_theme_constant_override("outline_size", size / 4)
+	return label
+
+
+static func _new_seed() -> int:
+	return randi_range(1, 99999)
+
+
+# Replay a given level with:  godot --path . -- --seed=1234
+static func _seed_from_command_line() -> int:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--seed="):
+			var text := argument.trim_prefix("--seed=")
+			if text.is_valid_int():
+				return text.to_int()
+	return -1

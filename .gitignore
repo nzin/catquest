@@ -5,3 +5,6 @@
 # Third-party asset packs stay local; only the marker that hides them from Godot is kept.
 assets/*
 !assets/.gdignore
+
+# Web build output
+build/

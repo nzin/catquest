@@ -1,0 +1,83 @@
+class_name Settings
+## The choices made in the start menu, remembered between launches.
+
+const FILE_PATH := "user://settings.cfg"
+
+## Folder names under art/cat/, with the text key of their name.
+const CATS := [
+	["white_cat", "CAT_WHITE"],
+	["orange_cat", "CAT_ORANGE"],
+	["orange_patch", "CAT_PATCHES"],
+	["black_cat", "CAT_BLACK"],
+	["black_cat_yellow_eyes", "CAT_BLACK_YELLOW"],
+	["black_and_white_cat", "CAT_BLACK_WHITE"],
+	["grey_cat", "CAT_GREY"],
+	["sandy_cat", "CAT_SANDY"],
+	["tan_cat", "CAT_TAN"],
+]
+
+## Music loudness in percent. 0 is off.
+const MUSIC_LEVELS := [0, 20, 40, 60, 80, 100]
+
+## The columns of i18n/text.csv.
+const LANGUAGES := ["en", "fr"]
+
+static var language := 0    # index in LANGUAGES, English first
+static var cat := 0         # index in CATS, white first
+static var music := 3       # index in MUSIC_LEVELS
+
+
+static func cat_folder() -> String:
+	return CATS[cat][0]
+
+
+static func cat_name_key() -> String:
+	return CATS[cat][1]
+
+
+static func music_percent() -> int:
+	return MUSIC_LEVELS[music]
+
+
+static func load_file() -> void:
+	# Loaded here rather than listed in project.godot, which would report
+	# missing files the first time the project is imported.
+	for code in LANGUAGES:
+		TranslationServer.add_translation(load("res://i18n/text.%s.translation" % code))
+
+	var file := ConfigFile.new()
+	if file.load(FILE_PATH) == OK:
+		language = maxi(0, LANGUAGES.find(file.get_value("game", "language", LANGUAGES[language])))
+		var folder: String = file.get_value("game", "cat", cat_folder())
+		for i in CATS.size():
+			if CATS[i][0] == folder:
+				cat = i
+		var level := MUSIC_LEVELS.find(int(file.get_value("game", "music", music_percent())))
+		if level >= 0:
+			music = level
+	TranslationServer.set_locale(LANGUAGES[language])
+
+
+## Next (+1) or previous (-1) color, going round.
+static func step_cat(step: int) -> void:
+	cat = posmod(cat + step, CATS.size())
+	_save()
+
+
+static func step_music(step: int) -> void:
+	music = posmod(music + step, MUSIC_LEVELS.size())
+	_save()
+
+
+static func step_language(step: int) -> void:
+	language = posmod(language + step, LANGUAGES.size())
+	TranslationServer.set_locale(LANGUAGES[language])
+	_save()
+
+
+static func _save() -> void:
+	var file := ConfigFile.new()
+	file.set_value("game", "cat", cat_folder())
+	file.set_value("game", "music", music_percent())
+	file.set_value("game", "language", LANGUAGES[language])
+	file.save(FILE_PATH)

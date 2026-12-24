@@ -1,0 +1,199 @@
+class_name LevelBuilder
+## Turns a LevelPlan into nodes: terrain, props and decoration.
+
+const ROWS_BELOW_GROUND := 3
+const FLOOR_THICKNESS := 20.0
+
+
+static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
+	_build_water(parent, plan)
+	_build_terrain(parent, plan)
+	_build_colliders(parent, plan)
+	_decorate(parent, plan)
+
+	for platform in plan.platforms:
+		_build_platform(parent, platform.column, platform.elevation, platform.width)
+
+	for crate in plan.crates:
+		_build_crate(parent, crate.x, crate.y)
+
+	for spot in plan.coins:
+		var coin := Coin.new()
+		coin.position = Vector2((spot.x + 0.5) * Art.TILE, Art.surface_y(spot.y))
+		coin.collected.connect(on_coin)
+		parent.add_child(coin)
+
+	var chest := Chest.new()
+	chest.position = Vector2((plan.chest_column + 0.5) * Art.TILE,
+		Art.surface_y(plan.elevation_at(plan.chest_column)))
+	chest.opened.connect(on_chest)
+	parent.add_child(chest)
+
+
+# Like the pack's example picture, raised ground is a block sitting on the
+# ground below it, with the colour alternating between levels.
+static func _build_terrain(parent: Node2D, plan: LevelPlan) -> void:
+	for layer in 3:
+		var color := "pink" if layer == 1 else "purple"
+
+		for column in plan.width():
+			if plan.elevation_at(column) < layer:
+				continue
+
+			var left := plan.elevation_at(column - 1) >= layer
+			var right := plan.elevation_at(column + 1) >= layer
+
+			var top := "block-top-with-platform-horizontal-repeating"
+			if not left:
+				top = "block-outer-corner-with-platform-top-left"
+			elif not right:
+				top = "block-outer-corner-with-platform-top-right"
+
+			var surface := Art.surface_y(layer)
+			# Raised blocks are stretched a little so they overlap the grass below.
+			var height := Art.TILE if layer == 0 else Art.TILE + 10
+			_add_tile(parent, "tiles/%s/%s" % [color, top], column, surface - 4, -10 + layer, height)
+
+			if layer > 0:
+				continue
+
+			var body := "fill-texture"
+			if not left:
+				body = "block-left-edge-vertical"
+			elif not right:
+				body = "block-right-edge-vertical"
+			for row in range(1, ROWS_BELOW_GROUND + 1):
+				_add_tile(parent, "tiles/%s/%s" % [color, body], column,
+					surface - 4 + row * Art.TILE, -10)
+
+
+static func _add_tile(parent: Node2D, path: String, column: int, top: float, z: int,
+		height := Art.TILE) -> void:
+	var tile := Sprite2D.new()
+	tile.texture = Art.tex(path)
+	tile.centered = false
+	tile.position = Vector2(column * Art.TILE, top)
+	tile.scale = Vector2(Art.TILE_SCALE, height / 256.0)
+	tile.z_index = z
+	parent.add_child(tile)
+
+
+# The base ground is solid. Every floor above it can be jumped through from
+# below and left with the Down key, so the cat can also walk underneath.
+static func _build_colliders(parent: Node2D, plan: LevelPlan) -> void:
+	for layer in 3:
+		# One box per run of columns, so the cat never snags on tile seams.
+		var start := -1
+		for column in plan.width() + 1:
+			if column < plan.width() and plan.ground[column] >= layer:
+				if start < 0:
+					start = column
+				continue
+			if start < 0:
+				continue
+
+			var height := 3 * Art.TILE if layer == 0 else FLOOR_THICKNESS
+			_add_box(parent, Rect2(start * Art.TILE, Art.surface_y(layer),
+				(column - start) * Art.TILE, height), layer > 0)
+			start = -1
+
+	# Invisible walls at both ends.
+	for column in [plan.left_wall_column, plan.right_wall_column]:
+		_add_box(parent, Rect2(column * Art.TILE - 10, -600, 20, 1400))
+
+
+static func _add_box(parent: Node2D, rect: Rect2, floating := false) -> void:
+	var body := StaticBody2D.new()
+	body.position = rect.get_center()
+	var shape := RectangleShape2D.new()
+	shape.size = rect.size
+	var collision := CollisionShape2D.new()
+	collision.shape = shape
+	collision.one_way_collision = floating
+	body.add_child(collision)
+	if floating:
+		body.add_to_group(Cat.DROPPABLE_GROUP)
+	parent.add_child(body)
+
+
+static func _build_platform(parent: Node2D, column: int, elevation: float, width: int) -> void:
+	var surface := Art.surface_y(elevation)
+	for i in width:
+		var tile := "island-center-repeating"
+		if i == 0:
+			tile = "island-left-end"
+		elif i == width - 1:
+			tile = "island-right-end"
+		_add_tile(parent, "tiles/purple/%s" % tile, column + i, surface - 4, -5)
+	_add_box(parent, Rect2(column * Art.TILE, surface, width * Art.TILE, FLOOR_THICKNESS), true)
+
+
+static func _build_crate(parent: Node2D, column: int, elevation: int) -> void:
+	var feet := Vector2((column + 0.5) * Art.TILE, Art.surface_y(elevation))
+	parent.add_child(Art.standing("props/crate_01", feet, 0.24, -1))
+	_add_box(parent, Rect2(feet.x - 42, feet.y - 80, 84, 80))
+
+
+static func _build_water(parent: Node2D, plan: LevelPlan) -> void:
+	var frames := SpriteFrames.new()
+	Art.add_animation(frames, "flow", "water/water_tile_frame_", 10, 10, true, 1, 2)
+
+	for column in plan.width():
+		var water := AnimatedSprite2D.new()
+		water.sprite_frames = frames
+		water.animation = "flow"
+		water.centered = false
+		water.position = Vector2(column * Art.TILE, Art.GROUND_Y + 50)
+		water.scale = Vector2(Art.TILE_SCALE, Art.TILE_SCALE)
+		water.z_index = -15
+		water.autoplay = "flow"
+		parent.add_child(water)
+		for row in range(1, 3):
+			_add_tile(parent, "water/fill", column, Art.GROUND_Y + 50 + row * Art.TILE - 2, -16)
+
+
+static func _decorate(parent: Node2D, plan: LevelPlan) -> void:
+	# Separate random stream: changing decoration never changes the layout.
+	var random := RandomNumberGenerator.new()
+	random.seed = plan.seed_value ^ 0x5eed
+	var greens := ["dark_green", "light_green", "pink"]
+	var flowers := ["tulip_red", "tulip_yellow", "tulip_white", "snowdrop_pink", "dogwood_blue"]
+
+	var any := func(options: Array) -> String:
+		return options[random.randi_range(0, options.size() - 1)]
+	var feet_at := func(column: int, dx: float) -> Vector2:
+		return Vector2((column + dx) * Art.TILE, Art.surface_y(plan.elevation_at(column)) + 4)
+
+	for column in range(1, plan.width() - 1):
+		var elevation := plan.elevation_at(column)
+		var solid := elevation != LevelPlan.GAP \
+			and plan.elevation_at(column - 1) == elevation \
+			and plan.elevation_at(column + 1) == elevation
+		if not solid or column == plan.chest_column:
+			continue
+
+		if column % 7 == 3 and random.randi_range(0, 2) != 0:
+			var color: String = any.call(greens)
+			var shape := random.randi_range(1, 3)
+			var feet: Vector2 = feet_at.call(column, 0.5)
+			parent.add_child(Art.standing("env/tree_trunk_01", feet, 0.3, -13))
+			parent.add_child(Art.standing("env/tree_top_0%d_%s" % [shape, color],
+				feet - Vector2(0, 260), 0.26, -12))
+
+		var roll := random.randf()
+		var spot: Vector2 = feet_at.call(column, random.randf())
+		if roll < 0.15:
+			var bush := random.randi_range(1, 3)
+			parent.add_child(Art.standing("env/bush_0%d_%s" % [bush, any.call(greens)], spot, 0.2, -4))
+		elif roll < 0.35:
+			parent.add_child(Art.standing("env/grass_green_0%d" % random.randi_range(1, 2), spot, 0.25, -3))
+		elif roll < 0.50:
+			parent.add_child(Art.standing("env/%s" % any.call(flowers), spot, 0.18, -3))
+		elif roll < 0.55:
+			var rock := "env/rock_bare" if random.randi_range(0, 1) == 0 else "env/rock_grass_top"
+			parent.add_child(Art.standing(rock, spot, 0.2, -3))
+		elif roll < 0.60:
+			parent.add_child(Art.standing("env/fiddle_head_large_green_01", spot, 0.25, -4))
+
+	parent.add_child(Art.standing("props/sign_post_light_with_paper",
+		feet_at.call(plan.spawn_column + 2, 0.5), 0.22, -2))

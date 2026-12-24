@@ -1,0 +1,23 @@
+class_name LevelPlan
+## Plain data describing a level, in tile units. "Elevation" counts tiles above
+## the base ground: 0 is the lowest ground, 2 the highest.
+
+const GAP := -1
+
+var seed_value: int
+var ground: Array[int] = []
+var platforms: Array[Dictionary] = []   # {column, elevation, width}
+var coins: Array[Vector2] = []          # x: column, y: elevation
+var crates: Array[Vector2i] = []        # x: column, y: elevation
+var spawn_column: int
+var chest_column: int
+var left_wall_column: int
+var right_wall_column: int
+
+
+func width() -> int:
+	return ground.size()
+
+
+func elevation_at(column: int) -> int:
+	return GAP if column < 0 or column >= width() else ground[column]

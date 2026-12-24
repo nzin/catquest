@@ -1,0 +1,184 @@
+class_name Cat
+extends CharacterBody2D
+## The player: sleeps, wakes up, runs, jumps, drops and sits down at the end.
+
+enum Mood { SLEEPING, WAKING, PLAYING, CELEBRATING }
+
+## Physics group of the floors the Down key can drop through.
+const DROPPABLE_GROUP := "droppable"
+
+const MAX_FALL_SPEED := 1200.0
+const COYOTE_TIME := 0.1     # jump still works just after a ledge
+const JUMP_BUFFER := 0.12    # jump pressed just before landing
+
+# Tune these in the inspector (Cat.tscn) to change how the game feels.
+@export var run_speed := 380.0
+@export var acceleration := 2600.0
+@export var gravity := 2400.0
+@export var jump_speed := 950.0     # reaches about 2 tiles high
+@export var sleep_seconds := 3.0
+@export var blink_seconds := 1.0    # after coming back from a fall
+
+var state := Mood.SLEEPING
+
+var _sleep_left := 0.0
+var _coyote_left := 0.0
+var _buffer_left := 0.0
+var _blink_left := 0.0
+var _dropped: Array = []     # floors being dropped through: [floor, height left from]
+
+@onready var _sprite: AnimatedSprite2D = $Sprite
+
+
+func _ready() -> void:
+	load_color()
+	_sprite.animation_finished.connect(_on_animation_finished)
+	_sprite.flip_h = true    # the artwork faces left, the level goes right
+	_sprite.play("sleeping")
+	_sleep_left = sleep_seconds
+
+
+## Loads the artwork of the color picked in the settings.
+func load_color() -> void:
+	var folder := "cat/%s" % Settings.cat_folder()
+	var frames := SpriteFrames.new()
+	Art.add_animation(frames, "sleeping", folder + "/sleeping_", 16, 8, true)
+	Art.add_animation(frames, "wake", folder + "/wake_", 10, 9, false)
+	Art.add_animation(frames, "idle", folder + "/idle_", 20, 12, true)
+	Art.add_animation(frames, "run", folder + "/run_", 8, 14, true)
+	Art.add_animation(frames, "jump", folder + "/jump_", 12, 12, false)
+	Art.add_animation(frames, "sit_down", folder + "/sit_down_", 5, 10, false)
+	Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
+	var animation := _sprite.animation
+	_sprite.sprite_frames = frames
+	if frames.has_animation(animation):
+		_sprite.play(animation)
+
+
+func celebrate() -> void:
+	state = Mood.CELEBRATING
+	_sprite.flip_h = true
+
+
+## Back on solid ground, blinking for a moment.
+func respawn(at: Vector2) -> void:
+	_restore_floors(true)
+	position = at
+	velocity = Vector2.ZERO
+	reset_physics_interpolation()
+
+	_blink_left = blink_seconds
+	_coyote_left = 0.0
+	_buffer_left = 0.0
+	_sprite.flip_h = true
+	_sprite.play("idle")
+
+
+## One moment of the blinking, given how long it still lasts.
+func show_blink(time_left: float) -> void:
+	var faded := time_left > 0 and int(time_left / 0.125) % 2 == 1
+	_sprite.modulate = Color(1, 1, 1, 0.2 if faded else 1.0)
+
+
+func _physics_process(delta: float) -> void:
+	var playing := state == Mood.PLAYING
+
+	if state == Mood.SLEEPING:
+		_sleep_left -= delta
+		var poked := Input.is_action_just_pressed("jump") \
+			or Input.is_action_just_pressed("move_left") \
+			or Input.is_action_just_pressed("move_right")
+		if _sleep_left <= 0 or poked:
+			state = Mood.WAKING
+			_sprite.play("wake")
+			Sound.play("meow")
+
+	if _blink_left > 0:
+		_blink_left -= delta
+		show_blink(_blink_left)
+
+	var direction := Input.get_axis("move_left", "move_right") if playing else 0.0
+
+	velocity.x = move_toward(velocity.x, direction * run_speed, acceleration * delta)
+	velocity.y = minf(velocity.y + gravity * delta, MAX_FALL_SPEED)
+
+	_coyote_left = COYOTE_TIME if is_on_floor() else _coyote_left - delta
+	_buffer_left = JUMP_BUFFER if playing and Input.is_action_just_pressed("jump") \
+		else _buffer_left - delta
+
+	if playing and _buffer_left > 0 and _coyote_left > 0:
+		velocity.y = -jump_speed
+		_buffer_left = 0.0
+		_coyote_left = 0.0
+		Sound.play("jump", -4)
+
+	# Short tap = small hop, long press = full jump.
+	if Input.is_action_just_released("jump") and velocity.y < -jump_speed * 0.45:
+		velocity.y = -jump_speed * 0.45
+
+	if playing and is_on_floor() and Input.is_action_just_pressed("move_down") and _drop_down():
+		velocity.y = maxf(velocity.y, 100.0)
+
+	var was_airborne := not is_on_floor()
+	var fall_speed := velocity.y
+	move_and_slide()
+	if was_airborne and is_on_floor() and fall_speed > 300:
+		Sound.play("land", -3)
+	_restore_floors(false)
+
+	if playing:
+		_animate(direction)
+	elif state == Mood.CELEBRATING and is_on_floor() \
+			and _sprite.animation != &"sit_down" and _sprite.animation != &"sitting":
+		_sprite.play("sit_down")    # wait for the landing before sitting
+
+
+# Stops colliding with the floor under the paws. False on the base ground.
+func _drop_down() -> bool:
+	var dropped := false
+	for i in get_slide_collision_count():
+		var floor_body := get_slide_collision(i).get_collider() as PhysicsBody2D
+		if floor_body != null and floor_body.is_in_group(DROPPABLE_GROUP):
+			add_collision_exception_with(floor_body)
+			_dropped.append([floor_body, position.y])
+			dropped = true
+	if dropped:
+		_coyote_left = 0.0    # no jumping out of thin air
+	return dropped
+
+
+# A floor is solid again once the whole cat is below it.
+func _restore_floors(all: bool) -> void:
+	for i in range(_dropped.size() - 1, -1, -1):
+		if not all and position.y < _dropped[i][1] + 93:
+			continue
+		remove_collision_exception_with(_dropped[i][0])
+		_dropped.remove_at(i)
+
+
+func _animate(direction: float) -> void:
+	if direction != 0:
+		_sprite.flip_h = direction > 0
+
+	if not is_on_floor():
+		# Pick the jump pose from the vertical speed rather than from time.
+		_sprite.animation = &"jump"
+		_sprite.pause()
+		if velocity.y < -400:
+			_sprite.frame = 5
+		elif velocity.y < 100:
+			_sprite.frame = 6
+		elif velocity.y < 500:
+			_sprite.frame = 8
+		else:
+			_sprite.frame = 9
+	else:
+		_sprite.play("run" if absf(velocity.x) > 20 else "idle")
+
+
+func _on_animation_finished() -> void:
+	if _sprite.animation == &"wake":
+		state = Mood.PLAYING
+		_sprite.play("idle")
+	elif _sprite.animation == &"sit_down":
+		_sprite.play("sitting")

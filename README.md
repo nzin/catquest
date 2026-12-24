@@ -1,6 +1,8 @@
 # Cat Quest
 
-A small side-scrolling platformer prototype: Godot 4.8 (**.NET build**) and C#.
+A small side-scrolling platformer prototype: Godot 4.8 (**standard build**) and
+GDScript, so it can be built for the web. The C# version is on the other branches;
+run `make clean` after switching between them.
 
 ## Run
 
@@ -9,8 +11,21 @@ make run
 ```
 
 `make` alone lists the other targets. `make run SEED=1234` replays a level.
-You need the .NET version of Godot 4.8 (the standard build cannot run C#). If it
-is not in `~/Downloads/godot-4.8-dotnet/`, pass `GODOT=/path/to/it`.
+Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/it`.
+
+## Web version
+
+```bash
+make serve
+```
+
+builds the WebAssembly version into `build/web/` and serves it on
+http://localhost:8000. It needs the Godot 4.8 web export templates
+(Editor > Manage Export Templates). `make web` only builds; the folder can be put
+on any static web host.
+
+In a browser: full screen starts with **Start game**, the first Esc only leaves
+full screen (press it again for the menu), and there is no "Exit game".
 
 ## Controls
 
@@ -27,9 +42,9 @@ safe spot and blinks for 1 more second.
 | What | Where |
 | --- | --- |
 | Speed, jump, gravity, sleep time | `Cat` node in `scenes/Cat.tscn` (inspector) |
-| Level length and chunk types | `scripts/LevelGenerator.cs` |
-| Terrain, props, decoration | `scripts/LevelBuilder.cs` |
-| Cat colors and volume steps | `scripts/Settings.cs` |
+| Level length and chunk types | `scripts/level_generator.gd` |
+| Terrain, props, decoration | `scripts/level_builder.gd` |
+| Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
