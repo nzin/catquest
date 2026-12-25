@@ -21,6 +21,8 @@ var _message: Label
 var _help: Label
 var _menu: GameMenu
 var _checkpoint: Vector2
+var _spiders: Array[Spider] = []
+var _biter: Spider
 var _view_target := VIEW_Y
 var _view_y := VIEW_Y
 var _coins := 0
@@ -41,7 +43,7 @@ func _ready() -> void:
 	_plan = LevelGenerator.generate(level_seed, _level)
 
 	Background.build(self, not _plan.sky_islands.is_empty())
-	LevelBuilder.build(self, _plan, _on_coin, _on_chest)
+	_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
 
 	_cat = load("res://scenes/Cat.tscn").instantiate()
 	_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
@@ -71,6 +73,15 @@ func _physics_process(delta: float) -> void:
 		Sound.play("splash")
 		_menu.freeze(DEATH_FREEZE_SECONDS, _cat.show_blink, _respawn)
 		return
+
+	var body := Rect2(_cat.position - Vector2(28, 72), Vector2(56, 72))    # as in Cat.tscn
+	for spider in _spiders:
+		if spider.touches(body):
+			Sound.play("bite")
+			spider.bite(_cat.position.x)
+			_biter = spider
+			_menu.freeze(DEATH_FREEZE_SECONDS, _cat.show_blink, _respawn)
+			return
 
 	_remember_safe_spot()
 	_move_view(delta)
@@ -103,7 +114,10 @@ func _back_to_start() -> void:
 
 # On the last safe spot; collected coins are kept.
 func _respawn() -> void:
-	_cat.respawn(_checkpoint)
+	_cat.respawn(_checkpoint)    # on the ground, where no spider goes (see below)
+	if _biter != null:
+		_biter.calm()
+		_biter = null
 	_view_target = VIEW_Y    # checkpoints are all on the ground
 	_view_y = VIEW_Y
 	_follow_cat()
@@ -126,12 +140,15 @@ func _follow_cat() -> void:
 	_camera.force_update_scroll()
 
 
-# The last place with floor on both sides, on whichever floor the cat is.
+# The last place with floor on both sides, on whichever floor the cat is, and out
+# of the spiders' reach.
 func _remember_safe_spot() -> void:
 	if not _cat.is_on_floor():
 		return
 
 	var column := floori(_cat.position.x / Art.TILE)
+	var near_spider := _plan.spiders.any(func(s: Dictionary) -> bool:
+		return column >= s.column - 1 and column <= s.column + s.width)
 	for level in 3:
 		if absf(_cat.position.y - Art.surface_y(level)) > 2:
 			continue
@@ -141,7 +158,7 @@ func _remember_safe_spot() -> void:
 			and _plan.elevation_at(column + 1) >= level
 		var crate := _plan.crates.any(func(c: Vector2i) -> bool:
 			return c.y == level and absi(c.x - column) <= 1)
-		if wide and not crate:
+		if wide and not crate and not (level == LevelGenerator.BASE and near_spider):
 			_checkpoint = Vector2((column + 0.5) * Art.TILE, Art.surface_y(level))
 
 

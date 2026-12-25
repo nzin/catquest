@@ -4,15 +4,16 @@ class_name LevelGenerator
 ## tile gap), so each level can be finished.
 
 enum Chunk { FLAT, TERRACE, WATER, ISLAND, CRATE, CRATES, HIGH, SKYWAY, STONES, CROSSING,
-	STAIRS }
+	STAIRS, NEST }
 
-const LEVEL_COUNT := 3
+const LEVEL_COUNT := 4
 const BASE := 0    # elevation of the base floor
-const SKY := 7.5   # elevation of the floating islands, above the screen
-const SKY_LEVEL := 3       # the level with routes through the sky
-const STAIRS_LENGTH := 14
-## Room a sky route needs: the stairs and at least three islands.
-const ROUTE_LENGTH := 38
+## The levels with routes through the sky, and the elevation of their islands.
+## Level 4's are higher, clear of its tall stacks of floors.
+const SKY := {3: 7.5, 4: 9.0}
+## The level with spiders: every other chunk is a NEST, where they live.
+const SPIDER_LEVEL := 4
+const SPIDER_COUNT := 8
 
 ## The chunks each level is made of (listed twice: twice as likely). Only
 ## TERRACE adds ground on top of the base floor; the others add floating floors.
@@ -23,9 +24,10 @@ const CHUNKS := {
 		Chunk.SKYWAY, Chunk.WATER, Chunk.STONES],
 	3: [Chunk.TERRACE, Chunk.CRATES, Chunk.HIGH, Chunk.SKYWAY, Chunk.SKYWAY, Chunk.SKYWAY,
 		Chunk.WATER, Chunk.STONES, Chunk.CROSSING],
+	4: [Chunk.TERRACE, Chunk.CRATES, Chunk.SKYWAY, Chunk.WATER, Chunk.STONES, Chunk.CROSSING],
 }
 ## How long the middle part of each level is, in tiles.
-const MIDDLE_LENGTH := {1: 80, 2: 110, 3: 130}
+const MIDDLE_LENGTH := {1: 80, 2: 110, 3: 130, 4: 150}
 ## Never two of these in a row.
 const WATER_CHUNKS := [Chunk.WATER, Chunk.STONES, Chunk.CROSSING]
 
@@ -49,14 +51,23 @@ static func generate(seed_value: int, level := 1) -> LevelPlan:
 	var middle_end: int = ground.size() + MIDDLE_LENGTH[level]
 	# The column after which the next stairs to the sky are built. -1: none.
 	var next_stairs := -1
-	if level == SKY_LEVEL:
+	var sky: float = SKY.get(level, 0.0)
+	# Stairs climb 1.5 tiles a step; a route also holds at least three islands.
+	var steps := int(sky / 1.5) - 1
+	var stairs_length := 2 + 3 * steps
+	if sky > 0:
 		next_stairs = ground.size() + random.randi_range(0, 15)
+	# The low floors of the nests: a spider can walk under any of them.
+	var nests: Array[Dictionary] = []
 
 	while ground.size() < middle_end:
 		var start := ground.size()
 		var chunk := Chunk.STAIRS
-		if next_stairs < 0 or start < next_stairs or start + ROUTE_LENGTH > middle_end:
-			chunk = _pick(random, CHUNKS[level], previous)
+		if next_stairs < 0 or start < next_stairs or start + stairs_length + 24 > middle_end:
+			if level == SPIDER_LEVEL and previous != Chunk.NEST:
+				chunk = Chunk.NEST
+			else:
+				chunk = _pick(random, CHUNKS[level], previous)
 
 		match chunk:
 			Chunk.FLAT:
@@ -116,14 +127,18 @@ static func generate(seed_value: int, level := 1) -> LevelPlan:
 			Chunk.STAIRS:
 				# Small floating rocks lead up to a chain of islands. It runs over
 				# whatever comes next: an optional route above the ground.
-				_fill(ground, STAIRS_LENGTH, BASE)
-				for step in 4:
+				_fill(ground, stairs_length, BASE)
+				for step in steps:
 					_add_island(plan, start + 2 + step * 3, 1.5 * (step + 1), 2,
 						random.randi_range(1, 3))
-				var route_end := _add_islands(plan, random, start + STAIRS_LENGTH, middle_end)
+				var route_end := _add_islands(plan, random, sky, start + stairs_length, middle_end)
 				next_stairs = route_end + random.randi_range(10, 25)
+			Chunk.NEST:
+				_add_nest(plan, random, nests)
 
 		previous = chunk
+
+	_add_spiders(plan, nests)
 
 	# Quiet end with the chest.
 	var end := ground.size()
@@ -148,10 +163,10 @@ static func _add_platform(plan: LevelPlan, column: int, elevation: float, width:
 # Three to five islands in a row, ending before `last_column`. Each can be reached
 # from the one before: at most half a tile up over 2 tiles, or level over 3.
 # Returns the column where the chain ends.
-static func _add_islands(plan: LevelPlan, random: RandomNumberGenerator, first_column: int,
-		last_column: int) -> int:
+static func _add_islands(plan: LevelPlan, random: RandomNumberGenerator, sky: float,
+		first_column: int, last_column: int) -> int:
 	var column := first_column
-	var elevation := SKY
+	var elevation := sky
 	var end := column
 	for i in random.randi_range(3, 5):
 		var width := random.randi_range(4, 6)
@@ -159,7 +174,7 @@ static func _add_islands(plan: LevelPlan, random: RandomNumberGenerator, first_c
 			break
 		_add_island(plan, column, elevation, width, random.randi_range(1, 3))
 		end = column + width
-		var next := clampf(elevation + 0.5 * random.randi_range(-1, 1), SKY - 0.5, SKY + 0.5)
+		var next := clampf(elevation + 0.5 * random.randi_range(-1, 1), sky - 0.5, sky + 0.5)
 		column = end + (2 if next > elevation else random.randi_range(2, 3))
 		elevation = next
 	return end
@@ -170,6 +185,41 @@ static func _add_island(plan: LevelPlan, column: int, elevation: float, width: i
 	plan.sky_islands.append({"column": column, "elevation": elevation, "width": width, "art": art})
 	for i in maxi(1, width - 2):
 		plan.coins.append(Vector2(column + (0.5 if width == 2 else 1.0 + i), elevation + 0.6))
+
+
+# Floors above floors, up to three high, each 4 tiles or more.
+static func _add_nest(plan: LevelPlan, random: RandomNumberGenerator,
+		nests: Array[Dictionary]) -> void:
+	var start := plan.width()
+	var low := random.randi_range(4, 5)
+	var middle := random.randi_range(4, 6)
+	var middle_end := start + low + middle    # the middle floor starts over the low one
+	var after := random.randi_range(4, 5)
+	# Ground past the last floor: walking off it must not end in water.
+	_fill(plan.ground, middle_end + after + 4 - start, BASE)
+
+	var floors := [[start + 1, 1.5, low], [start + low, 3.0, middle], [middle_end + 1, 1.5, after]]
+	if random.randi_range(0, 3) != 0:
+		floors.append([middle_end - 1, 4.5, random.randi_range(4, 5)])
+	for f in floors:
+		_add_platform(plan, f[0], BASE + f[1], f[2])
+		# A spider may walk under a floor the cat can jump to from the ground: the
+		# floor is then the way over it.
+		if f[1] == 1.5:
+			nests.append(plan.platforms.back())
+
+	var highest: Array = floors.back() if floors.size() > 3 else floors[1]
+	plan.trees.append(Vector2(highest[0] + 2, BASE + highest[1]))
+
+
+# Spread over the level, on the ground in the shade of the low floors. No coins
+# down there: they are all up on the floors.
+static func _add_spiders(plan: LevelPlan, nests: Array[Dictionary]) -> void:
+	nests.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.column < b.column)
+	var count := mini(SPIDER_COUNT, nests.size())
+	for i in count:
+		var roof := nests[i * nests.size() / count]
+		plan.spiders.append({"column": roof.column, "width": roof.width})
 
 
 static func _add_crate(plan: LevelPlan, column: int) -> void:

@@ -66,4 +66,12 @@ shrink 1080 clouds/sky_color_repeating sky
 shrink 345 premade_islands/premade_island_far_off_1 far_island_1
 shrink 453 premade_islands/premade_island_far_off_2 far_island_2
 
+# The spider of level 4, shrunk too.
+spider="assets/Enemyblackwidowspidergameasset_zkxnremZrP/keyframes"
+mkdir -p art/spider
+for file in "$spider"/__black_black_widow_{move,idle,bite}_[0-9][0-9][0-9].png; do
+  name="${file##*__black_black_widow_}"
+  sips -Z 384 "$file" --out "art/spider/$name" >/dev/null
+done
+
 echo "Art imported."

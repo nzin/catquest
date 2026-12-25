@@ -344,6 +344,15 @@ def splash():
     mix.save("splash", peak=0.65)
 
 
+def bite():
+    """Two quick crunches and a falling note."""
+    mix = Mix(0.55)
+    for at in (0.0, 0.09):
+        mix.add(at, noise(0.06, 0.025, lowpass=0.5, highpass=0.2), 0.9)
+    mix.add(0.16, tone("pulse25", freq("E4"), 0.34, sustain=0.6, slide_to=freq("E2")), 0.45)
+    mix.save("bite", peak=0.65)
+
+
 def chest():
     mix = Mix(0.8)
     mix.add(0, tone("saw", 90, 0.22, attack=0.03, sustain=0.6, vibrato=0.02, slide_to=170), 0.35)
@@ -376,5 +385,5 @@ def victory():
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
-    for make in (music, jump, land, coin, meow, splash, chest, victory):
+    for make in (music, jump, land, coin, meow, splash, chest, victory, bite):
         make()

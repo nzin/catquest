@@ -10,6 +10,7 @@ var ground: Array[int] = []
 var platforms: Array[Dictionary] = []   # {column, elevation, width}
 var trees: Array[Vector2] = []          # on platforms. x: column edge, y: elevation
 var sky_islands: Array[Dictionary] = [] # {column, elevation, width, art}
+var spiders: Array[Dictionary] = []     # ground each walks, under a floor: {column, width}
 var coins: Array[Vector2] = []          # x: column, y: elevation
 var crates: Array[Vector2i] = []        # x: column, y: elevation
 var spawn_column: int

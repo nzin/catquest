@@ -1,0 +1,82 @@
+class_name Spider
+extends Node2D
+## A black widow that walks up and down its floor. Touching it is deadly: Main
+## asks `touches`. The node is at its feet.
+
+const SPEED := 60.0          # pixels per second: the cat runs at 380
+const TURN_PAUSE := 0.8      # it stops for a moment at each end of its floor
+const HALF_WIDTH := 72.0     # of the drawing, to stay on the floor
+## What kills, from its feet. Smaller than the drawing, to be fair.
+const BODY := Rect2(-48, -54, 96, 54)
+
+var _left := 0.0
+var _right := 0.0
+var _direction := 1.0
+var _pause_left := 0.0
+var _sprite := AnimatedSprite2D.new()
+
+
+## A spider on the floor going from `left` to `right`. `start` is from 0 to 1.
+static func create(left: float, right: float, surface: float, start: float,
+		direction: float) -> Spider:
+	var spider := Spider.new()
+	spider._left = left + HALF_WIDTH
+	spider._right = right - HALF_WIDTH
+	spider._direction = direction
+	spider.position = Vector2(lerpf(spider._left, spider._right, start), surface)
+	return spider
+
+
+func _ready() -> void:
+	var frames := SpriteFrames.new()
+	Art.add_animation(frames, "move", "spider/move_", 8, 10, true)
+	Art.add_animation(frames, "idle", "spider/idle_", 20, 12, true)
+	Art.add_animation(frames, "bite", "spider/bite_", 7, 12, false)
+	_sprite.sprite_frames = frames
+	_sprite.scale = Vector2(0.42, 0.42)
+	add_child(_sprite)
+	z_index = 1    # in front of the coins; the cat is added later, so still on top
+	_face(_direction)
+	_sprite.play("move")
+	reset_physics_interpolation()
+
+
+func _physics_process(delta: float) -> void:
+	if _pause_left > 0:
+		_pause_left -= delta
+		if _pause_left <= 0:
+			_face(_direction)
+			_sprite.play("move")
+		return
+
+	position.x += _direction * SPEED * delta
+	if position.x <= _left or position.x >= _right:
+		position.x = clampf(position.x, _left, _right)
+		_direction = -_direction
+		_pause_left = TURN_PAUSE
+		_sprite.play("idle")
+
+
+func touches(body: Rect2) -> bool:
+	return Rect2(position + BODY.position, BODY.size).intersects(body)
+
+
+## Turns to the cat and bites, even while the game is frozen.
+func bite(cat_x: float) -> void:
+	_face(1.0 if cat_x >= position.x else -1.0)
+	_sprite.process_mode = Node.PROCESS_MODE_ALWAYS
+	_sprite.play("bite")
+
+
+## Back to walking.
+func calm() -> void:
+	_sprite.process_mode = Node.PROCESS_MODE_INHERIT
+	_face(_direction)
+	_sprite.play("idle" if _pause_left > 0 else "move")
+
+
+# The artwork faces right, its body a little off the middle of the picture, and
+# its feet near the bottom.
+func _face(direction: float) -> void:
+	_sprite.flip_h = direction < 0
+	_sprite.offset = Vector2(-15 * direction, -113)

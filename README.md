@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 3 then goes on with new maps.
+Finishing a level leads to the next; level 4 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -23,6 +23,9 @@ Finishing a level leads to the next; level 3 then goes on with new maps.
    has optional routes through the sky: climb the small floating rocks to reach a
    chain of islands. A missed jump only drops you back to the ground (or into the
    water, if there is some below).
+4. Like level 3, with stacks of floors up to three high. Black widows walk slowly
+   on the ground underneath some of them: take the floors to get over them.
+   Touching one is deadly. The coins are all up on the floors.
 
 To start at a given level:
 
@@ -55,14 +58,15 @@ Esc: menu (continue, back to the main menu, or exit). R: new map. Enter: go on a
 The game starts in full screen, on a menu: start, cat color, music volume, language
 (English or French) or exit (left / right change a value). Choices are remembered. Falling in the water
 freezes the game for 1 second while the cat blinks, then it comes back on the last
-safe spot and blinks for 1 more second.
+safe spot and blinks for 1 more second. A spider bite does the same.
 
 ## Where to change things
 
 | What | Where |
 | --- | --- |
 | Speed, jump, gravity, sleep time | `Cat` node in `scenes/Cat.tscn` (inspector) |
-| Levels: length and chunk types | `scripts/level_generator.gd` |
+| Levels: length, chunk types, number of spiders | `scripts/level_generator.gd` |
+| Spider speed and what counts as a touch | `scripts/spider.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |

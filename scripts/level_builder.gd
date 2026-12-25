@@ -10,7 +10,7 @@ const ISLAND_SURFACE := [33.0, 33.0, 22.0]    # pixels from the top
 const ISLAND_MARGIN := 0.04                   # of the width
 
 
-static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
+static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Array[Spider]:
 	_build_water(parent, plan)
 	_build_terrain(parent, plan)
 	_build_colliders(parent, plan)
@@ -22,6 +22,7 @@ static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: 
 	for island in plan.sky_islands:
 		_build_sky_island(parent, island.column, island.elevation, island.width, island.art)
 	_decorate_islands(parent, plan)
+	var spiders := _build_spiders(parent, plan)
 
 	for crate in plan.crates:
 		_build_crate(parent, crate.x, crate.y)
@@ -37,6 +38,7 @@ static func build(parent: Node2D, plan: LevelPlan, on_coin: Callable, on_chest: 
 		Art.surface_y(plan.elevation_at(plan.chest_column)))
 	chest.opened.connect(on_chest)
 	parent.add_child(chest)
+	return spiders
 
 
 # Like the pack's example picture, raised ground is a block sitting on the
@@ -135,6 +137,18 @@ static func _build_platform(parent: Node2D, column: int, elevation: float, width
 			tile = "island-right-end"
 		_add_tile(parent, "tiles/purple/%s" % tile, column + i, surface - 4, -5)
 	_add_box(parent, Rect2(column * Art.TILE, surface, width * Art.TILE, FLOOR_THICKNESS), true)
+
+
+static func _build_spiders(parent: Node2D, plan: LevelPlan) -> Array[Spider]:
+	var random := RandomNumberGenerator.new()
+	random.seed = plan.seed_value ^ 0x5b1d
+	var spiders: Array[Spider] = []
+	for home in plan.spiders:
+		var spider := Spider.create(home.column * Art.TILE, (home.column + home.width) * Art.TILE,
+			Art.surface_y(LevelGenerator.BASE), random.randf(), 1.0 if random.randi_range(0, 1) else -1.0)
+		parent.add_child(spider)
+		spiders.append(spider)
+	return spiders
 
 
 # A floating island: like a platform, it can be jumped onto through its rock
