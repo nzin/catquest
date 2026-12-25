@@ -16,6 +16,9 @@ NEXT_LIFE,Next life: {0} / {1} coins,Vie suivante : {0} / {1} pièces
 MAX_LIVES,Lives full,Vies au maximum
 TIME_UP,Time up!,Temps écoulé !
 GAME_OVER,Game over,Partie terminée
+HELP_CAVE,Up: lever,Haut : levier
+LEVER_HINT,Up: pull the lever,Haut : tirer le levier
+DOOR_LOCKED,Locked: find the key,Fermée : trouvez la clé
 HELP,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   R: new map   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   R : nouvelle carte   M : musique
 HELP_MEDIUM,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   M : musique
 LEVEL,Level {0},Niveau {0}

@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 
 const VIEW_Y := 360.0         # camera height on the ground
@@ -22,6 +22,7 @@ static var _lives := START_LIVES
 static var _life_coins := 0    # towards the next life
 
 var _plan: LevelPlan
+var _cave: Cave              # the Ice Caverns, or null outdoors
 var _cat: Cat
 var _camera: Camera2D
 var _coin_label: Label
@@ -59,14 +60,24 @@ func _ready() -> void:
 	_plan = LevelGenerator.generate(level_seed, _level)
 	_time_left = TIME_LIMITS[_plan.level]
 
-	Background.build(self, not _plan.sky_islands.is_empty())
-	_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
+	if _plan.cave.is_empty():
+		Background.build(self, not _plan.sky_islands.is_empty())
+		_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
+	else:
+		_cave = Cave.create(_plan, _on_coin, _on_chest)
+		add_child(_cave)
+		_spiders = _cave.spiders
 
 	_cat = load("res://scenes/Cat.tscn").instantiate()
-	_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
-		Art.surface_y(_plan.elevation_at(_plan.spawn_column)))
+	if _cave == null:
+		_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
+			Art.surface_y(_plan.elevation_at(_plan.spawn_column)))
+	else:
+		_checkpoint = _cave.spawn
+		_cave.cat = _cat
 	_cat.position = _checkpoint
 	add_child(_cat)
+	_reset_view()
 
 	_camera = Camera2D.new()
 	_camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
@@ -89,7 +100,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	# Below ground level there is only water: freeze, then come back.
-	if _cat.position.y > Art.GROUND_Y + 60:
+	if _cave == null and _cat.position.y > Art.GROUND_Y + 60:
 		Sound.play("splash")
 		_die()
 		return
@@ -102,6 +113,11 @@ func _physics_process(delta: float) -> void:
 			_biter = spider
 			_die()
 			return
+
+	if _cave != null and _cave.hurts(body):
+		Sound.play("meow")
+		_die()
+		return
 
 	# The clock runs from the moment the cat is awake until the chest.
 	if Settings.is_medium() and _cat.state == Cat.Mood.PLAYING and not _finished:
@@ -161,6 +177,8 @@ func _die() -> void:
 # On the last safe spot; collected coins are kept.
 func _respawn() -> void:
 	_cat.respawn(_checkpoint)    # on the ground, where no spider goes (see below)
+	if _cave != null:
+		_cave.reset()
 	if _biter != null:
 		_biter.calm()
 		_biter = null
@@ -169,15 +187,34 @@ func _respawn() -> void:
 		_time_left = TIME_LIMITS[_plan.level]    # a full clock for the next try
 		_update_time_label()
 		_show_texts()
-	_view_target = VIEW_Y    # checkpoints are all on the ground
-	_view_y = VIEW_Y
+	_reset_view()
 	_follow_cat()
 	_camera.reset_physics_interpolation()
+
+
+# Checkpoints are all on a ground floor.
+func _reset_view() -> void:
+	_view_target = VIEW_Y if _cave == null else _cave_view(_checkpoint.y - 100)
+	_view_y = _view_target
+
+
+# In the caverns the view follows up and down, and stays inside the map.
+func _cave_view(y: float) -> float:
+	var half := get_viewport_rect().size.y / 2.0
+	return clampf(y, half, _cave.height - half)
 
 
 # Up in the sky, the view rises with the floor the cat lands on. It does not move
 # during a jump.
 func _move_view(delta: float) -> void:
+	if _cave != null:
+		if _cat.is_on_floor():
+			_view_target = _cat.position.y - 100
+		_view_y = lerpf(_view_y, _cave_view(_view_target), 1.0 - exp(-6.0 * delta))
+		# A long fall or a high jump must not leave the screen.
+		_view_y = clampf(_view_y, _cat.position.y - 260, _cat.position.y + 220)
+		return
+
 	if _cat.is_on_floor():
 		_view_target = minf(VIEW_Y, VIEW_Y - (HIGH_FLOOR - _cat.position.y) * VIEW_LIFT)
 	_view_y = lerpf(_view_y, _view_target, 1.0 - exp(-6.0 * delta))
@@ -195,6 +232,9 @@ func _follow_cat() -> void:
 # of the spiders' reach.
 func _remember_safe_spot() -> void:
 	if not _cat.is_on_floor():
+		return
+	if _cave != null:
+		_checkpoint = _cave.entrance(_cat.position.x)    # of the room
 		return
 
 	var column := floori(_cat.position.x / Art.TILE)
@@ -329,6 +369,8 @@ func _update_time_label() -> void:
 func _show_texts() -> void:
 	_level_label.text = tr("LEVEL").format([_plan.level])
 	var help := tr("HELP_MEDIUM" if Settings.is_medium() else "HELP")
+	if _cave != null:
+		help += "   " + tr("HELP_CAVE")
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
 	_update_medium_hud()
 	_message.text = tr("TIME_UP") if _time_up else ""

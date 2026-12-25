@@ -14,7 +14,7 @@ for color in white_cat orange_cat orange_patch black_cat black_cat_yellow_eyes \
   mkdir -p "art/cat/$color"
   # game name : name in the pack ("tranistion" is the pack's own spelling)
   for pair in idle:idle run:run jump:jump sleeping:sleeping wake:sleep_transition_from \
-              sit_down:sit_tranistion_to sitting:sitting; do
+              sit_down:sit_tranistion_to sitting:sitting scratch:scratch; do
     name="${pair%%:*}"; source="${pair##*:}"
     for file in "$cat_src/__${color}_${source}"_[0-9][0-9][0-9].png; do
       number="${file##*_}"
@@ -73,5 +73,8 @@ for file in "$spider"/__black_black_widow_{move,idle,bite}_[0-9][0-9][0-9].png; 
   name="${file##*__black_black_widow_}"
   sips -Z 384 "$file" --out "art/spider/$name" >/dev/null
 done
+
+# The Ice Caverns of level 5.
+tools/import_cave_art.sh
 
 echo "Art imported."

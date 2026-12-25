@@ -13,6 +13,10 @@ var sky_islands: Array[Dictionary] = [] # {column, elevation, width, art}
 var spiders: Array[Dictionary] = []     # ground each walks, under a floor: {column, width}
 var coins: Array[Vector2] = []          # x: column, y: elevation
 var crates: Array[Vector2i] = []        # x: column, y: elevation
+# The Ice Caverns use these instead: rows of CaveRooms characters, top first,
+# and the first column of each room. Their coins are (column, row).
+var cave := PackedStringArray()
+var rooms: Array[int] = []
 var spawn_column: int
 var chest_column: int
 var left_wall_column: int

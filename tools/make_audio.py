@@ -391,8 +391,46 @@ def life():
     mix.save("life", peak=0.65)
 
 
+def lever():
+    mix = Mix(0.2)
+    mix.add(0, noise(0.04, 0.008, lowpass=0.5), 1.0)
+    mix.add(0.05, tone("triangle", 190, 0.1, sustain=0.4, slide_to=110), 0.9)
+    mix.save("lever", peak=0.6)
+
+
+def gate():
+    """Ice grinding against stone."""
+    mix = Mix(0.4)
+    mix.add(0, noise(0.34, 0.2, lowpass=0.18), 1.0)
+    mix.add(0, tone("saw", 70, 0.3, attack=0.03, sustain=0.5, vibrato=0.05, slide_to=95), 0.3)
+    mix.save("gate", peak=0.55)
+
+
+def key():
+    mix = Mix(0.6)
+    for i, note in enumerate(["E6", "B6", "G#6", "E7"]):
+        mix.add(i * 0.08, fm(freq(note), 0.3, 3.5, 1.3, 0.08), 0.6)
+    mix.save("key", peak=0.6)
+
+
+def crumble():
+    mix = Mix(0.45)
+    for i in range(5):
+        mix.add(i * 0.06, noise(0.12, 0.03, lowpass=0.25), 1.0 - i * 0.12)
+    mix.save("crumble", peak=0.6)
+
+
+def shatter():
+    mix = Mix(0.35)
+    mix.add(0, noise(0.25, 0.05, highpass=0.8), 0.8)
+    for i, note in enumerate(["D7", "A6", "F7"]):
+        mix.add(i * 0.02, fm(freq(note), 0.2, 2.7, 2.0, 0.04), 0.4)
+    mix.save("shatter", peak=0.55)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
-    for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life):
+    for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life,
+                 lever, gate, key, crumble, shatter):
         make()

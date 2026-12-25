@@ -6,7 +6,9 @@ class_name LevelGenerator
 enum Chunk { FLAT, TERRACE, WATER, ISLAND, CRATE, CRATES, HIGH, SKYWAY, STONES, CROSSING,
 	STAIRS, NEST }
 
-const LEVEL_COUNT := 4
+const LEVEL_COUNT := 5
+## The level made of hand drawn rooms (cave_generator.gd) instead of chunks.
+const CAVE_LEVEL := 5
 const BASE := 0    # elevation of the base floor
 ## The levels with routes through the sky, and the elevation of their islands.
 ## Level 4's are higher, clear of its tall stacks of floors.
@@ -33,6 +35,9 @@ const WATER_CHUNKS := [Chunk.WATER, Chunk.STONES, Chunk.CROSSING]
 
 
 static func generate(seed_value: int, level := 1) -> LevelPlan:
+	if level == CAVE_LEVEL:
+		return CaveGenerator.generate(seed_value)
+
 	var random := RandomNumberGenerator.new()
 	random.seed = seed_value
 	var plan := LevelPlan.new()

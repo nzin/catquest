@@ -25,6 +25,7 @@ var _sleep_left := 0.0
 var _coyote_left := 0.0
 var _buffer_left := 0.0
 var _blink_left := 0.0
+var _scratch_left := 0.0
 var _dropped: Array = []     # floors being dropped through: [floor, height left from]
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
@@ -47,6 +48,7 @@ func load_color() -> void:
 	Art.add_animation(frames, "idle", folder + "/idle_", 20, 12, true)
 	Art.add_animation(frames, "run", folder + "/run_", 8, 14, true)
 	Art.add_animation(frames, "jump", folder + "/jump_", 12, 12, false)
+	Art.add_animation(frames, "scratch", folder + "/scratch_", 10, 18, false)
 	Art.add_animation(frames, "sit_down", folder + "/sit_down_", 5, 10, false)
 	Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
 	var animation := _sprite.animation
@@ -60,6 +62,14 @@ func celebrate() -> void:
 	_sprite.flip_h = true
 
 
+## Claws at something, such as a lever, standing still for a moment.
+func scratch(at_x: float) -> void:
+	_scratch_left = 0.55
+	velocity.x = 0.0
+	_sprite.flip_h = at_x >= position.x
+	_sprite.play("scratch")
+
+
 ## Back on solid ground, blinking for a moment.
 func respawn(at: Vector2) -> void:
 	_restore_floors(true)
@@ -68,6 +78,7 @@ func respawn(at: Vector2) -> void:
 	reset_physics_interpolation()
 
 	_blink_left = blink_seconds
+	_scratch_left = 0.0
 	_coyote_left = 0.0
 	_buffer_left = 0.0
 	_sprite.flip_h = true
@@ -81,7 +92,8 @@ func show_blink(time_left: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var playing := state == Mood.PLAYING
+	_scratch_left -= delta
+	var playing := state == Mood.PLAYING and _scratch_left <= 0
 
 	if state == Mood.SLEEPING:
 		_sleep_left -= delta

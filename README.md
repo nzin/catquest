@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 4 then goes on with new maps.
+Finishing a level leads to the next; level 5 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -26,6 +26,11 @@ Finishing a level leads to the next; level 4 then goes on with new maps.
 4. Like level 3, with stacks of floors up to three high. Black widows walk slowly
    on the ground underneath some of them: take the floors to get over them.
    Touching one is deadly. The coins are all up on the floors.
+5. The Ice Caverns: rooms to cross in an order that changes with the map. Pull
+   levers and step on pressure plates to open gates, find the key, open the door,
+   reach the chest. Watch for spikes, falling icicles, crumbling ledges, spiders
+   and bats (a short tap on Space passes under them). A death brings the cat back
+   to the entrance of the room; the key and the pulled levers are kept.
 
 To start at a given level:
 
@@ -41,8 +46,8 @@ environment variables, so it always starts at level 1.
 Picked in the start menu.
 
 - **Easy** (default): no limit on lives or time.
-- **Medium**: 3 lives, and a time limit for each level (1:30, 2:00, 2:30, 3:00).
-  Water, a spider or the clock reaching zero costs a life; after a time-out the
+- **Medium**: 3 lives, and a time limit for each level (1:30, 2:00, 2:30, 3:00,
+  4:00). Water, a trap, an enemy or the clock reaching zero costs a life; after a time-out the
   clock is full again. Every 100 coins, counted over all the levels, give one more
   life, up to 6. No life left is game over: back to the main menu. R (new map) is
   off.
@@ -64,12 +69,13 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
+Up: pull a lever (level 5).
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, difficulty, cat color, music
 volume, language (English or French) or exit (left / right change a value). Choices are remembered. Falling in the water
 freezes the game for 1 second while the cat blinks, then it comes back on the last
-safe spot and blinks for 1 more second. A spider bite does the same.
+safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 
 ## Where to change things
 
@@ -78,6 +84,8 @@ safe spot and blinks for 1 more second. A spider bite does the same.
 | Speed, jump, gravity, sleep time | `Cat` node in `scenes/Cat.tscn` (inspector) |
 | Levels: length, chunk types, number of spiders | `scripts/level_generator.gd` |
 | Spider speed and what counts as a touch | `scripts/spider.gd` |
+| Ice Caverns: the rooms, drawn in text | `scripts/cave_rooms.gd` |
+| Ice Caverns: traps, gates, bats, look | `scripts/cave.gd` |
 | Lives, coins per life, time limits | top of `scripts/main.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |
 | Cat colors and volume steps | `scripts/settings.gd` |
@@ -86,4 +94,5 @@ safe spot and blinks for 1 more second. A spider bite does the same.
 
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
-The game only uses the copies in `art/`, made by `tools/import_art.sh`.
+The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
+`tools/import_cave_art.sh` for level 5).
