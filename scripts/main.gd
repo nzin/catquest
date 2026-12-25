@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 
 const VIEW_Y := 360.0         # camera height on the ground

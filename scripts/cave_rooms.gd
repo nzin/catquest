@@ -7,7 +7,8 @@ class_name CaveRooms
 ##   #  rock                 =  ledge (jump through, Down to drop)
 ##   -  crumbling ledge      ^  spikes           ~  spikes that come and go
 ##   i  icicle that falls    s  where a spider walks
-##   o  coin                 K  key              D  locked door (2 high)
+##   o  coin                 K  yellow key       D  door it opens (2 high)
+##                           J  blue key         E  door it opens
 ##   L  lever (Up)           P  pressure plate   G  gate, opened by L or P
 ##   b  where a bat flies    C  chest
 ##   @  where the cat starts
@@ -96,7 +97,8 @@ const BATS := [
 	"####################",
 ]
 
-## A plate holds the gate open for a few seconds: run, and jump the pits.
+## A plate holds the gate open for a few seconds: run, and jump the pits. The
+## second plate is for the way back.
 const PLATE := [
 	"########################",
 	"########################",
@@ -107,7 +109,7 @@ const PLATE := [
 	"#..................#####",
 	"#..................#####",
 	"........oo.....oo...G...",
-	"..P.................G...",
+	"..P.................G.P.",
 	"########..#####..#######",
 	"########^^#####^^#######",
 	"########################",
@@ -127,6 +129,41 @@ const KEY := [
 	"...==.........~.......",
 	"######################",
 	"######################",
+	"######################",
+]
+
+## Level 6, halfway: nothing goes further without the yellow key.
+const FIRST_DOOR := [
+	"############",
+	"############",
+	"############",
+	"############",
+	"############",
+	"############",
+	"#....#.....#",
+	"#....#.....#",
+	".o...D....o.",
+	".....D......",
+	"############",
+	"############",
+	"############",
+]
+
+## Level 6: ledges over a long bed of spikes, with the blue key at the top and a
+## bat flying above it. The way across is the lower ledges, in either direction.
+const BLUE_KEY := [
+	"######################",
+	"#....................#",
+	"#....................#",
+	"#....bbbbbbbbbbbb....#",
+	"#.........J..........#",
+	"#........===.........#",
+	"#.........o...--.....#",
+	"#.........==..o......#",
+	"........==..==........",
+	".....==........==.....",
+	"####..............####",
+	"####^^^^^^^^^^^^^^####",
 	"######################",
 ]
 

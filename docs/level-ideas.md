@@ -10,12 +10,17 @@ the player does.
 | **The Tower** | Climb while freezing water rises | Vertical level, rising water, crumbling ledges | Medium |
 | **Lights Out** | Cross a dark cave with only a circle of light | Darkness, glowing eyes; could be a twist on Ice Caverns | Small to medium |
 
-## Ice Caverns (level 5)
+## Ice Caverns (levels 5 and 6)
 
 In the spirit of the classic trap-and-puzzle platformers, with our own rooms.
 The cat still cannot use ladders: it climbs from ledge to ledge.
 
 **Goal:** find the key, open the locked door, reach the chest.
+
+- **Level 5:** one key, and nothing that moves on a timer (no icicles, no spikes
+  that come and go).
+- **Level 6:** those hazards, plus two keys: a yellow one for a door halfway, a
+  blue one for the last door.
 
 **Structure:** rooms drawn by hand (`scripts/cave_rooms.gd`). The first and last
 ones are fixed, the ones between are shuffled from the map number. Every room is
@@ -34,16 +39,18 @@ entered on the left and left on the right, at the same height, so any order work
   (`scripts/ice_rock.gdshader`); only the pressure plate and the cracks of the
   crumbling ledges are drawn in code
 - [x] Bats: two of them in one room, at the height of a full jump
+- [x] Level 6 with two keys, a first door and a second key climb
+- [x] A plate on each side of the plate gate, so that one can walk back
 
 ### Stage 2: more variety
 
-- [ ] 4 to 6 more rooms, so that two maps differ more
+- [ ] 3 to 5 more rooms, so that two maps differ more
 - [ ] A cave music theme
 
 ### Stage 3: a real maze
 
 - [ ] Rooms on a grid, with doors up and down and dead ends
-- [ ] Two or three keys, and a small map
+- [ ] A small map
 - [ ] Ledge grab (needs a "hanging" picture, which the cat pack does not have)
 
 ## Opponents

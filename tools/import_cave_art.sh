@@ -40,6 +40,7 @@ shrink 256 "$cave/crystals/blue/shard-3.png" shard_2
 shrink 384 "$door/PNGS/door_side.png" door_side
 shrink 384 "$door/PNGS/door_open.png" door_open
 cp "$door/PNGS/key_02.png" art/cave/key.png
+cp "$door/PNGS/key_01.png" art/cave/key_blue.png
 
 # Hidden, showing its tip, and out.
 cp "$spikes/keyframes/long_metal/long_metal_spike_01.png" art/cave/spike_1.png

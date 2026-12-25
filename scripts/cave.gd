@@ -9,7 +9,13 @@ extends Node2D
 
 const T := Art.TILE
 const FLOOR_ROW := 10
-const PLATE_SECONDS := 5.5    # the gate stays open that long after the plate
+const PLATE_SECONDS := 5.5    # the gate stays open that long after a plate
+# The two keys, "K" yellow and "J" blue: their picture and what a door says.
+const KEYS := {
+	"K": {"art": "cave/key", "locked": "DOOR_LOCKED_YELLOW"},
+	"J": {"art": "cave/key_blue", "locked": "DOOR_LOCKED_BLUE"},
+}
+const DOORS := {"D": "K", "E": "J"}    # the key that opens each door letter
 # The empty border around the art of the edge tiles, in pixels of the 256.
 const SIDE_MARGIN := 56.0
 const BOTTOM_MARGIN := 30.0
@@ -24,12 +30,12 @@ const FRAGILE := [Color("2b4f7d"), Color("86b6dc"), Color("effaff")]
 var cat: Cat                        # set by Main once the cat exists
 var spawn: Vector2
 var spiders: Array[Spider] = []
-var has_key := false
+var keys := {}                      # letters of the keys the cat holds
 var height := 0.0                   # of the whole map, in pixels
 
 var _plan: LevelPlan
 var _pieces: Array[Piece] = []
-var _key_icon: Sprite2D
+var _key_icons := {}                # one in the HUD for each key
 var _looks := {}                    # one material for each set of blues
 var _random := RandomNumberGenerator.new()
 
@@ -53,7 +59,15 @@ func _physics_process(delta: float) -> void:
 		return
 	for piece in _pieces:
 		piece.step(delta, cat)
-	_key_icon.visible = has_key
+	# The gates of a room with plates are open while any of them says so.
+	var pressed := {}
+	for piece in _pieces:
+		if piece is Plate:
+			pressed[piece.room] = pressed.get(piece.room, false) or piece.is_open()
+	for room: int in pressed:
+		set_gates(room, pressed[room])
+	for key: String in _key_icons:
+		_key_icons[key].visible = keys.has(key)
 
 
 ## Is this box, the cat, on a spike, a bat or under a falling icicle?
@@ -362,13 +376,13 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 						floor_row += 1
 					var home := Vector2((column + 0.5) * T, row * T)
 					_add_piece(Icicle.new(home, floor_row * T), home, column)
-				"K":
-					_add_piece(CaveKey.new(self), middle, column)
+				"K", "J":
+					_add_piece(CaveKey.new(self, _plan.cave[row][column]), middle, column)
 				"L":
 					_add_piece(Lever.new(self), feet, column)
 				"P":
-					_add_piece(Plate.new(self), feet, column)
-				"G", "D":
+					_add_piece(Plate.new(), feet, column)
+				"G", "D", "E":
 					var letter: String = _plan.cave[row][column]
 					if _at(column, row - 1) == letter:
 						continue    # one piece for the whole height
@@ -378,7 +392,7 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 					if letter == "G":
 						_add_piece(Gate.new(rows * T), Vector2(column * T, row * T), column)
 					else:
-						_add_piece(Door.new(self, rows * T),
+						_add_piece(Door.new(self, rows * T, DOORS[letter]),
 							Vector2((column + 0.5) * T, (row + rows) * T), column)
 
 
@@ -399,12 +413,16 @@ func set_gates(room: int, open: bool) -> void:
 func _build_key_icon() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
-	_key_icon = Sprite2D.new()
-	_key_icon.texture = Art.tex("cave/key")
-	_key_icon.scale = Vector2(0.45, 0.45)
-	_key_icon.position = Vector2(44, 180)    # under the lives
-	_key_icon.visible = false
-	hud.add_child(_key_icon)
+	var x := 44.0
+	for key: String in KEYS:
+		var icon := Sprite2D.new()
+		icon.texture = Art.tex(KEYS[key].art)
+		icon.scale = Vector2(0.45, 0.45)
+		icon.position = Vector2(x, 180)    # under the lives
+		icon.visible = false
+		hud.add_child(icon)
+		_key_icons[key] = icon
+		x += 36
 
 
 # A short text above a lever or the door. It is a translation key.
@@ -729,12 +747,8 @@ class Lever extends Piece:
 
 
 class Plate extends Piece:
-	var _cave: Cave
 	var _left := 0.0        # seconds the gate stays open
 	var _down := false
-
-	func _init(cave: Cave) -> void:
-		_cave = cave
 
 	func step(delta: float, cat: Cat) -> void:
 		var down := absf(cat.position.x - position.x) < 56 and absf(cat.position.y - position.y) < 6
@@ -744,11 +758,12 @@ class Plate extends Piece:
 			_down = down
 			queue_redraw()
 		_left = PLATE_SECONDS if down else maxf(0.0, _left - delta)
-		_cave.set_gates(room, _left > 0)
+
+	func is_open() -> bool:
+		return _left > 0
 
 	func reset() -> void:
 		_left = 0.0
-		_cave.set_gates(room, false)
 
 	func _draw() -> void:
 		var high := 5.0 if _down else 14.0
@@ -759,14 +774,17 @@ class Plate extends Piece:
 class Door extends Piece:
 	var _cave: Cave
 	var _height: float
+	var _key: String
+	var _badge := Node2D.new()
 	var _open := false
 	var _sprite: Sprite2D
 	var _shape: CollisionShape2D
 	var _label: Label
 
-	func _init(cave: Cave, height: float) -> void:
+	func _init(cave: Cave, height: float, key: String) -> void:
 		_cave = cave
 		_height = height
+		_key = key
 
 	func _ready() -> void:
 		_sprite = Art.standing("cave/door_side", Vector2.ZERO, 1.0, 0)
@@ -775,7 +793,22 @@ class Door extends Piece:
 		var body := Cave._solid(Rect2(-30, -_height, 60, _height))
 		_shape = body.get_child(0)
 		add_child(body)
-		_label = Cave._hint("DOOR_LOCKED", _height + 40)
+		# The picture of the key it takes, on a dark disc.
+		var disc := Polygon2D.new()
+		var points := PackedVector2Array()
+		for i in 24:
+			points.append(Vector2.from_angle(i * TAU / 24) * 28)
+		disc.polygon = points
+		disc.color = OUTLINE
+		_badge.add_child(disc)
+		var icon := Sprite2D.new()
+		icon.texture = Art.tex(KEYS[_key].art)
+		icon.scale = Vector2(0.4, 0.4)
+		_badge.add_child(icon)
+		_badge.position.y = -_height / 2.0
+		_badge.z_index = 1
+		add_child(_badge)
+		_label = Cave._hint(KEYS[_key].locked, _height + 40)
 		add_child(_label)
 
 	# The pictures of the door are as high as the passage, standing on the floor.
@@ -787,9 +820,10 @@ class Door extends Piece:
 	func step(_delta: float, cat: Cat) -> void:
 		var near := not _open and absf(cat.position.x - position.x) < 140 \
 			and absf(cat.position.y - position.y) < 100
-		_label.visible = near and not _cave.has_key
-		if near and _cave.has_key:
+		_label.visible = near and not _cave.keys.has(_key)
+		if near and _cave.keys.has(_key):
 			_open = true
+			_badge.visible = false
 			_shape.set_deferred("disabled", true)
 			Sound.play("gate")
 			# Swung open against the back wall, behind the cat.
@@ -803,13 +837,15 @@ class Door extends Piece:
 class CaveKey extends Piece:
 	var _cave: Cave
 	var _time := 0.0
+	var _key: String
 	var _sprite := Sprite2D.new()
 
-	func _init(cave: Cave) -> void:
+	func _init(cave: Cave, key: String) -> void:
 		_cave = cave
+		_key = key
 
 	func _ready() -> void:
-		_sprite.texture = Art.tex("cave/key")
+		_sprite.texture = Art.tex(KEYS[_key].art)
 		_sprite.scale = Vector2(0.55, 0.55)
 		add_child(_sprite)
 
@@ -820,5 +856,5 @@ class CaveKey extends Piece:
 		_sprite.position.y = sin(_time * 3.0) * 6.0
 		if (cat.position + Vector2(0, -36)).distance_to(position) < 60:
 			visible = false
-			_cave.has_key = true
+			_cave.keys[_key] = true
 			Sound.play("key")
