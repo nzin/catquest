@@ -24,12 +24,12 @@ WIN,"Level complete!
 {0} / {1} coins
 Press Enter for a new map","Niveau terminé !
 {0} / {1} pièces
-Entrée : nouvelle carte"
+Appuyez sur Entrée pour une nouvelle carte"
 WIN_NEXT,"Level complete!
 {0} / {1} coins
 Press Enter for level {2}","Niveau terminé !
 {0} / {1} pièces
-Entrée : niveau {2}"
+Appuyez sur Entrée pour le niveau {2}"
 CAT_WHITE,White,Blanc
 CAT_ORANGE,Orange,Roux
 CAT_PATCHES,Orange patches,Taches rousses
