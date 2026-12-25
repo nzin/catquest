@@ -26,7 +26,7 @@ func _ready() -> void:
 	_fanfare = _add_player(load("res://audio/victory.wav"))
 	_apply_music_volume()
 
-	for effect in ["jump", "land", "coin", "meow", "splash", "chest", "bite"]:
+	for effect in ["jump", "land", "coin", "meow", "splash", "chest", "bite", "life"]:
 		_effects[effect] = load("res://audio/%s.wav" % effect)
 	for i in VOICES:
 		_voices.append(_add_player(null))

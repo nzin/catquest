@@ -3,6 +3,13 @@ extends Node2D
 
 const DEATH_FREEZE_SECONDS := 1.0
 
+# Medium difficulty only.
+const START_LIVES := 3
+const MAX_LIVES := 6
+const COINS_PER_LIFE := 100    # counted over all the levels
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180}    # seconds, for each level
+const LAST_SECONDS := 15       # the timer turns red
+
 const VIEW_Y := 360.0         # camera height on the ground
 const HIGH_FLOOR := 288.0     # floors above this screen Y lift the view
 const VIEW_LIFT := 1.4        # pixels of view per pixel of climbing
@@ -11,12 +18,21 @@ const LOWEST_CAT := 300.0     # under the middle of the screen, when falling
 # Kept across scene reloads. -1 and 0: nothing chosen yet.
 static var _next_seed := -1
 static var _level := 0
+static var _lives := START_LIVES
+static var _life_coins := 0    # towards the next life
 
 var _plan: LevelPlan
 var _cat: Cat
 var _camera: Camera2D
 var _coin_label: Label
 var _level_label: Label
+var _medium_hud: Control      # lives and timer
+var _lives_icon: Sprite2D
+var _lives_label: Label
+var _next_life_label: Label
+var _time_label: Label
+var _time_left := 0.0
+var _time_up := false
 var _message: Label
 var _help: Label
 var _menu: GameMenu
@@ -41,6 +57,7 @@ func _ready() -> void:
 	if _level == 0:
 		_level = _starting_level()
 	_plan = LevelGenerator.generate(level_seed, _level)
+	_time_left = TIME_LIMITS[_plan.level]
 
 	Background.build(self, not _plan.sky_islands.is_empty())
 	_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
@@ -62,6 +79,9 @@ func _ready() -> void:
 	_build_hud()
 	_menu = GameMenu.new()
 	_menu.cat_changed.connect(_cat.load_color)
+	_menu.cat_changed.connect(_update_medium_hud)
+	_menu.difficulty_changed.connect(_update_medium_hud)
+	_menu.difficulty_changed.connect(_show_texts)
 	_menu.abandoned.connect(_back_to_start)
 	add_child(_menu)
 	Sound.start_music()
@@ -71,7 +91,7 @@ func _physics_process(delta: float) -> void:
 	# Below ground level there is only water: freeze, then come back.
 	if _cat.position.y > Art.GROUND_Y + 60:
 		Sound.play("splash")
-		_menu.freeze(DEATH_FREEZE_SECONDS, _cat.show_blink, _respawn)
+		_die()
 		return
 
 	var body := Rect2(_cat.position - Vector2(28, 72), Vector2(56, 72))    # as in Cat.tscn
@@ -80,14 +100,26 @@ func _physics_process(delta: float) -> void:
 			Sound.play("bite")
 			spider.bite(_cat.position.x)
 			_biter = spider
-			_menu.freeze(DEATH_FREEZE_SECONDS, _cat.show_blink, _respawn)
+			_die()
+			return
+
+	# The clock runs from the moment the cat is awake until the chest.
+	if Settings.is_medium() and _cat.state == Cat.Mood.PLAYING and not _finished:
+		_time_left -= delta
+		_update_time_label()
+		if _time_left <= 0:
+			_time_up = true
+			_show_texts()
+			Sound.play("meow")
+			_die()
 			return
 
 	_remember_safe_spot()
 	_move_view(delta)
 	_follow_cat()
 
-	if Input.is_action_just_pressed("new_level"):
+	# A new map at will would refill the timer and the coins: easy only.
+	if Input.is_action_just_pressed("new_level") and not Settings.is_medium():
 		_new_map()
 	elif _finished and Input.is_action_just_pressed("next_level"):
 		# The last level goes on with new maps.
@@ -109,7 +141,21 @@ func _new_map() -> void:
 # A game started from the main menu begins at the first level again.
 func _back_to_start() -> void:
 	_level = 0
+	_lives = START_LIVES
+	_life_coins = 0
 	_new_map()
+
+
+# Water, a spider or the clock. In medium it costs a life, and the last one ends
+# the game.
+func _die() -> void:
+	if Settings.is_medium():
+		_lives -= 1
+		_update_medium_hud()
+	var then := _respawn
+	if _lives <= 0:
+		then = _menu.show_game_over
+	_menu.freeze(DEATH_FREEZE_SECONDS, _cat.show_blink, then)
 
 
 # On the last safe spot; collected coins are kept.
@@ -118,6 +164,11 @@ func _respawn() -> void:
 	if _biter != null:
 		_biter.calm()
 		_biter = null
+	if _time_up:
+		_time_up = false
+		_time_left = TIME_LIMITS[_plan.level]    # a full clock for the next try
+		_update_time_label()
+		_show_texts()
 	_view_target = VIEW_Y    # checkpoints are all on the ground
 	_view_y = VIEW_Y
 	_follow_cat()
@@ -165,6 +216,16 @@ func _remember_safe_spot() -> void:
 func _on_coin() -> void:
 	_coins += 1
 	_update_coin_label()
+	if not Settings.is_medium():
+		return
+
+	_life_coins += 1
+	if _life_coins >= COINS_PER_LIFE:
+		_life_coins = 0
+		if _lives < MAX_LIVES:
+			_lives += 1
+			Sound.play("life")
+	_update_medium_hud()
 
 
 func _on_chest() -> void:
@@ -189,14 +250,9 @@ func _build_hud() -> void:
 	hud.add_child(_coin_label)
 	_update_coin_label()
 
-	_level_label = _make_label(32)
-	_level_label.anchor_left = 1.0    # top right of any screen
-	_level_label.anchor_right = 1.0
-	_level_label.offset_left = -24
-	_level_label.offset_right = -24
-	_level_label.offset_top = 20
-	_level_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_level_label = _make_top_right_label(20)
 	hud.add_child(_level_label)
+	_build_medium_hud(hud)
 
 	_help = _make_label(18)
 	_help.anchor_top = 1.0    # bottom of any screen
@@ -214,10 +270,68 @@ func _build_hud() -> void:
 	_show_texts()
 
 
+func _build_medium_hud(hud: CanvasLayer) -> void:
+	_medium_hud = Control.new()
+	_medium_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_medium_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_medium_hud)
+
+	_lives_icon = Sprite2D.new()
+	_lives_icon.scale = Vector2(0.11, 0.11)
+	_lives_icon.flip_h = true
+	_lives_icon.position = Vector2(44, 96)
+	_medium_hud.add_child(_lives_icon)
+
+	_lives_label = _make_label(32)
+	_lives_label.position = Vector2(74, 74)
+	_medium_hud.add_child(_lives_label)
+
+	_next_life_label = _make_label(18)
+	_next_life_label.position = Vector2(24, 124)
+	_medium_hud.add_child(_next_life_label)
+
+	_time_label = _make_top_right_label(64)    # under the level
+	_medium_hud.add_child(_time_label)
+
+
+static func _make_top_right_label(top: int) -> Label:
+	var label := _make_label(32)
+	label.anchor_left = 1.0    # top right of any screen
+	label.anchor_right = 1.0
+	label.offset_left = -24
+	label.offset_right = -24
+	label.offset_top = top
+	label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	return label
+
+
+func _update_medium_hud() -> void:
+	_medium_hud.visible = Settings.is_medium()
+
+	var head := AtlasTexture.new()
+	head.atlas = Art.tex("cat/%s/idle_000" % Settings.cat_folder())
+	head.region = Rect2(90, 140, 480, 395)    # the cat without the empty margin
+	_lives_icon.texture = head
+
+	_lives_label.text = "× %d" % _lives
+	_next_life_label.text = tr("NEXT_LIFE").format([_life_coins, COINS_PER_LIFE])
+	if _lives >= MAX_LIVES:
+		_next_life_label.text = tr("MAX_LIVES")
+	_update_time_label()
+
+
+func _update_time_label() -> void:
+	var seconds := maxi(0, ceili(_time_left))
+	_time_label.text = "%d:%02d" % [seconds / 60, seconds % 60]
+	_time_label.modulate = Color("ff6b6b") if seconds <= LAST_SECONDS else Color.WHITE
+
+
 func _show_texts() -> void:
 	_level_label.text = tr("LEVEL").format([_plan.level])
-	_help.text = "%s      %s" % [tr("HELP"), tr("MAP").format([_plan.seed_value])]
-	_message.text = ""
+	var help := tr("HELP_MEDIUM" if Settings.is_medium() else "HELP")
+	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
+	_update_medium_hud()
+	_message.text = tr("TIME_UP") if _time_up else ""
 	if _finished:
 		var key := "WIN_NEXT" if _plan.level < LevelGenerator.LEVEL_COUNT else "WIN"
 		_message.text = tr(key).format([_coins, _plan.coins.size(), _plan.level + 1])

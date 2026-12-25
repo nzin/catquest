@@ -9,7 +9,15 @@ MUSIC,Music: {0},Musique : {0}
 PERCENT,{0}%,{0} %
 OFF,off,coupée
 LANGUAGE,Language: English,Langue : Français
+DIFFICULTY,Difficulty: {0},Difficulté : {0}
+EASY,Easy,Facile
+MEDIUM,Medium,Moyen
+NEXT_LIFE,Next life: {0} / {1} coins,Vie suivante : {0} / {1} pièces
+MAX_LIVES,Lives full,Vies au maximum
+TIME_UP,Time up!,Temps écoulé !
+GAME_OVER,Game over,Partie terminée
 HELP,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   R: new map   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   R : nouvelle carte   M : musique
+HELP_MEDIUM,Arrows: move   Down: drop a floor   Space: jump   Esc: menu   M: music,Flèches : bouger   Bas : descendre   Espace : sauter   Échap : menu   M : musique
 LEVEL,Level {0},Niveau {0}
 MAP,map #{0},carte n° {0}
 WIN,"Level complete!

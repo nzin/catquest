@@ -19,12 +19,16 @@ const CATS := [
 ## Music loudness in percent. 0 is off.
 const MUSIC_LEVELS := [0, 20, 40, 60, 80, 100]
 
+## Saved name and text key. Easy: no limits. Medium: lives and a timer (main.gd).
+const DIFFICULTIES := [["easy", "EASY"], ["medium", "MEDIUM"]]
+
 ## The columns of i18n/text.csv.
 const LANGUAGES := ["en", "fr"]
 
 static var language := 0    # index in LANGUAGES, English first
 static var cat := 0         # index in CATS, white first
 static var music := 3       # index in MUSIC_LEVELS
+static var difficulty := 0  # index in DIFFICULTIES, easy first
 
 
 static func cat_folder() -> String:
@@ -37,6 +41,14 @@ static func cat_name_key() -> String:
 
 static func music_percent() -> int:
 	return MUSIC_LEVELS[music]
+
+
+static func difficulty_key() -> String:
+	return DIFFICULTIES[difficulty][1]
+
+
+static func is_medium() -> bool:
+	return DIFFICULTIES[difficulty][0] == "medium"
 
 
 static func load_file() -> void:
@@ -55,6 +67,10 @@ static func load_file() -> void:
 		var level := MUSIC_LEVELS.find(int(file.get_value("game", "music", music_percent())))
 		if level >= 0:
 			music = level
+		var wanted: String = file.get_value("game", "difficulty", DIFFICULTIES[difficulty][0])
+		for i in DIFFICULTIES.size():
+			if DIFFICULTIES[i][0] == wanted:
+				difficulty = i
 	TranslationServer.set_locale(LANGUAGES[language])
 
 
@@ -69,6 +85,11 @@ static func step_music(step: int) -> void:
 	_save()
 
 
+static func step_difficulty(step: int) -> void:
+	difficulty = posmod(difficulty + step, DIFFICULTIES.size())
+	_save()
+
+
 static func step_language(step: int) -> void:
 	language = posmod(language + step, LANGUAGES.size())
 	TranslationServer.set_locale(LANGUAGES[language])
@@ -80,4 +101,5 @@ static func _save() -> void:
 	file.set_value("game", "cat", cat_folder())
 	file.set_value("game", "music", music_percent())
 	file.set_value("game", "language", LANGUAGES[language])
+	file.set_value("game", "difficulty", DIFFICULTIES[difficulty][0])
 	file.save(FILE_PATH)

@@ -382,8 +382,17 @@ def victory():
     mix.save("victory", peak=0.75)
 
 
+def life():
+    """A new life: a quick rising run. It starts just after the coin's ring."""
+    mix = Mix(0.75)
+    for i, note in enumerate(["C5", "E5", "G5", "C6", "E6", "G6"]):
+        mix.add(0.12 + i * 0.07, tone("pulse25", freq(note), 0.16 if i < 5 else 0.3,
+                                       sustain=0.6), 0.5)
+    mix.save("life", peak=0.65)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
-    for make in (music, jump, land, coin, meow, splash, chest, victory, bite):
+    for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life):
         make()

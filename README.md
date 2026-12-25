@@ -36,6 +36,17 @@ START_LEVEL=2 make run
 A new game from the main menu starts at that level too. The web version has no
 environment variables, so it always starts at level 1.
 
+## Difficulty
+
+Picked in the start menu.
+
+- **Easy** (default): no limit on lives or time.
+- **Medium**: 3 lives, and a time limit for each level (1:30, 2:00, 2:30, 3:00).
+  Water, a spider or the clock reaching zero costs a life; after a time-out the
+  clock is full again. Every 100 coins, counted over all the levels, give one more
+  life, up to 6. No life left is game over: back to the main menu. R (new map) is
+  off.
+
 ## Web version
 
 ```bash
@@ -53,10 +64,10 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
-Esc: menu (continue, back to the main menu, or exit). R: new map. Enter: go on after the chest. M: music on/off.
+Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
-The game starts in full screen, on a menu: start, cat color, music volume, language
-(English or French) or exit (left / right change a value). Choices are remembered. Falling in the water
+The game starts in full screen, on a menu: start, difficulty, cat color, music
+volume, language (English or French) or exit (left / right change a value). Choices are remembered. Falling in the water
 freezes the game for 1 second while the cat blinks, then it comes back on the last
 safe spot and blinks for 1 more second. A spider bite does the same.
 
@@ -67,6 +78,7 @@ safe spot and blinks for 1 more second. A spider bite does the same.
 | Speed, jump, gravity, sleep time | `Cat` node in `scenes/Cat.tscn` (inspector) |
 | Levels: length, chunk types, number of spiders | `scripts/level_generator.gd` |
 | Spider speed and what counts as a touch | `scripts/spider.gd` |
+| Lives, coins per life, time limits | top of `scripts/main.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |

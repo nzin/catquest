@@ -4,6 +4,7 @@ extends CanvasLayer
 ## freeze when the cat dies.
 
 signal cat_changed
+signal difficulty_changed
 signal abandoned    # back to the main menu
 
 # Survives level reloads, so the start screen only shows at launch.
@@ -11,13 +12,15 @@ static var _started := false
 
 var _title: Label
 var _play: Button
+var _difficulty: Button
 var _quit: Button
 var _preview: TextureRect
 var _cat: Button
 var _music: Button
 var _language: Button
 var _main_menu: Button
-var _paused := false    # which of the two menus is showing
+var _paused := false    # which of the menus is showing
+var _over := false      # no lives left: only the way out remains
 var _freeze_left := 0.0
 var _during_freeze: Callable
 var _after_freeze: Callable
@@ -39,7 +42,7 @@ func _ready() -> void:
 	add_child(center)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 10)
 	center.add_child(column)
 
 	_title = Label.new()
@@ -50,12 +53,16 @@ func _ready() -> void:
 	_preview = TextureRect.new()
 	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_preview.custom_minimum_size = Vector2(320, 140)
+	_preview.custom_minimum_size = Vector2(320, 120)
 	_preview.flip_h = true
 	column.add_child(_preview)
 
 	_play = _add_button(column)
 	_play.pressed.connect(_on_play)
+	_difficulty = _add_choice(column, func(step: int) -> void:
+		Settings.step_difficulty(step)
+		_show_texts()
+		difficulty_changed.emit())
 	_cat = _add_choice(column, func(step: int) -> void:
 		Settings.step_cat(step)
 		_show_texts()
@@ -87,6 +94,12 @@ func freeze(seconds: float, during: Callable, then: Callable) -> void:
 	get_tree().paused = true
 
 
+## The last life is gone: the game cannot go on.
+func show_game_over() -> void:
+	_over = true
+	_open()
+
+
 func _process(delta: float) -> void:
 	# The freeze waits while the Esc menu is open.
 	if _freeze_left <= 0 or visible:
@@ -100,7 +113,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("pause") or not _started:
+	if not event.is_action_pressed("pause") or not _started or _over:
 		return
 	if visible:
 		_close()
@@ -109,18 +122,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-# The start screen at launch, the pause menu afterwards.
+# The start screen at launch, the pause menu afterwards, or game over.
 func _open() -> void:
 	_paused = _started
 	# The choices belong to the start screen only.
-	for choice: Control in [_preview, _cat, _music, _language]:
+	for choice: Control in [_preview, _difficulty, _cat, _music, _language]:
 		choice.visible = not _paused
+	_play.visible = not _over
 	_main_menu.visible = _paused
 	_quit.visible = not _web
 	_show_texts()
 	visible = true
 	get_tree().paused = true
-	_play.grab_focus()    # so arrows and Enter work without a mouse
+	# So arrows and Enter work without a mouse.
+	(_main_menu if _over else _play).grab_focus()
 
 
 func _on_play() -> void:
@@ -138,12 +153,15 @@ func _close() -> void:
 
 func _show_texts() -> void:
 	_title.text = tr("PAUSED") if _paused else "Cat Quest"    # the name is not translated
+	if _over:
+		_title.text = tr("GAME_OVER")
 	_play.text = tr("CONTINUE" if _paused else "START")
 	_main_menu.text = tr("MAIN_MENU")
 	_quit.text = tr("EXIT")
 
 	var music := tr("OFF") if Settings.music_percent() == 0 \
 		else tr("PERCENT").format([Settings.music_percent()])
+	_difficulty.text = "<  %s  >" % tr("DIFFICULTY").format([tr(Settings.difficulty_key())])
 	_cat.text = "<  %s  >" % tr("CAT").format([tr(Settings.cat_name_key())])
 	_music.text = "<  %s  >" % tr("MUSIC").format([music])
 	_language.text = "<  %s  >" % tr("LANGUAGE")
