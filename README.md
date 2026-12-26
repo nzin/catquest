@@ -112,8 +112,10 @@ Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below
 Up: pull a lever (levels 5, 6 and 8).
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
-The game starts in full screen, on a menu: start, difficulty, cat color, music
-volume, language (English or French) or exit (left / right change a value). Choices are remembered. Falling in the water
+The game starts in full screen, on a menu: start, how to play, difficulty, cat
+color, music volume, language (English or French) or exit (left / right change a
+value). Choices are remembered. "How to play" gives the goal and what each key
+does; it is in the pause menu too. Falling in the water
 freezes the game for 1 second while the cat blinks, then it comes back on the last
 safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 
@@ -136,6 +138,7 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Terrain, props, decoration | `scripts/level_builder.gd` |
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |
+| Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
 `assets/` holds the original packs. They are not in the repository (copy them there

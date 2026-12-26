@@ -1,11 +1,21 @@
 class_name GameMenu
 extends CanvasLayer
-## Everything that stops the game: the start screen, the Esc menu and the short
-## freeze when the cat dies.
+## Everything that stops the game: the start screen, the Esc menu, their
+## instructions and the short freeze when the cat dies.
 
 signal cat_changed
 signal difficulty_changed
 signal abandoned    # back to the main menu
+
+# The six keys of the instructions, with the text key of what each one does.
+const KEYS := [
+	[KeyIcon.Picture.UP, "KEY_UP"],
+	[KeyIcon.Picture.DOWN, "KEY_DOWN"],
+	[KeyIcon.Picture.LEFT, "KEY_LEFT"],
+	[KeyIcon.Picture.RIGHT, "KEY_RIGHT"],
+	[KeyIcon.Picture.SPACE, "KEY_SPACE"],
+	[KeyIcon.Picture.ENTER, "KEY_ENTER"],
+]
 
 # Survives level reloads, so the start screen only shows at launch.
 static var _started := false
@@ -19,6 +29,14 @@ var _cat: Button
 var _music: Button
 var _language: Button
 var _main_menu: Button
+var _how: Button
+var _column: VBoxContainer     # the menu itself
+var _help: PanelContainer      # the instructions, shown in its place
+var _help_title: Label
+var _goal: Label
+var _key_texts: Array[Label] = []
+var _other_keys: Label
+var _back: Button
 var _paused := false    # which of the menus is showing
 var _over := false      # no lives left: only the way out remains
 var _freeze_left := 0.0
@@ -44,6 +62,8 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	center.add_child(column)
+	_column = column
+	_build_help(center)
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -59,6 +79,8 @@ func _ready() -> void:
 
 	_play = _add_button(column)
 	_play.pressed.connect(_on_play)
+	_how = _add_button(column)
+	_how.pressed.connect(_show_help.bind(true))
 	_difficulty = _add_choice(column, func(step: int) -> void:
 		Settings.step_difficulty(step)
 		_show_texts()
@@ -113,6 +135,11 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc leaves the instructions first, from the start screen too.
+	if _help.visible and visible and event.is_action_pressed("pause"):
+		_show_help(false)
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed("pause") or not _started or _over:
 		return
 	if visible:
@@ -129,6 +156,9 @@ func _open() -> void:
 	for choice: Control in [_preview, _difficulty, _cat, _music, _language]:
 		choice.visible = not _paused
 	_play.visible = not _over
+	_how.visible = not _over
+	_help.visible = false
+	_column.visible = true
 	_main_menu.visible = _paused
 	_quit.visible = not _web
 	_show_texts()
@@ -157,6 +187,13 @@ func _show_texts() -> void:
 		_title.text = tr("GAME_OVER")
 	_play.text = tr("CONTINUE" if _paused else "START")
 	_main_menu.text = tr("MAIN_MENU")
+	_how.text = tr("HOW_TO_PLAY")
+	_help_title.text = tr("HOW_TO_PLAY")
+	_goal.text = tr("GOAL")
+	for i in KEYS.size():
+		_key_texts[i].text = tr(KEYS[i][1])
+	_other_keys.text = tr("OTHER_KEYS")
+	_back.text = tr("BACK")
 	_quit.text = tr("EXIT")
 
 	var music := tr("OFF") if Settings.music_percent() == 0 \
@@ -170,6 +207,58 @@ func _show_texts() -> void:
 	atlas.atlas = Art.tex("cat/%s/idle_000" % Settings.cat_folder())
 	atlas.region = Rect2(90, 140, 480, 395)    # the cat without the empty margin
 	_preview.texture = atlas
+
+
+# The goal of the game, then a line for each key: its picture and what it does.
+func _build_help(parent: Container) -> void:
+	_help = PanelContainer.new()
+	var back_panel := StyleBoxFlat.new()    # dark enough to read over any level
+	back_panel.bg_color = Color(0.1, 0.05, 0.15, 0.88)
+	back_panel.set_corner_radius_all(18)
+	back_panel.set_content_margin_all(24)
+	_help.add_theme_stylebox_override("panel", back_panel)
+	_help.visible = false
+	parent.add_child(_help)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	_help.add_child(column)
+
+	_help_title = _add_text(column, 44)
+	_goal = _add_text(column, 22)
+	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_goal.custom_minimum_size = Vector2(720, 0)
+
+	var table := GridContainer.new()
+	table.columns = 2
+	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	table.add_theme_constant_override("h_separation", 24)
+	table.add_theme_constant_override("v_separation", 8)
+	column.add_child(table)
+	for line: Array in KEYS:
+		table.add_child(KeyIcon.new(line[0]))
+		var text := _add_text(table, 24)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_key_texts.append(text)
+
+	_other_keys = _add_text(column, 18)
+	_back = _add_button(column)
+	_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_back.pressed.connect(_show_help.bind(false))
+
+
+func _show_help(shown: bool) -> void:
+	_help.visible = shown
+	_column.visible = not shown
+	(_back if shown else _how).grab_focus()
+
+
+func _add_text(parent: Container, size: int) -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size)
+	parent.add_child(label)
+	return label
 
 
 # Left and right pick a value. Enter or a click goes to the next one.

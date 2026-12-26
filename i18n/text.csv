@@ -9,6 +9,16 @@ MUSIC,Music: {0},Musique : {0}
 PERCENT,{0}%,{0} %
 OFF,off,coupée
 LANGUAGE,Language: English,Langue : Français
+HOW_TO_PLAY,How to play,Comment jouer
+BACK,Back,Retour
+GOAL,"Take the cat to the chest at the end of each level, and collect coins on the way. Water, spiders, bats, spikes and falling ice are deadly.","Menez le chat jusqu'au coffre au bout de chaque niveau, et ramassez des pièces en chemin. L'eau, les araignées, les chauves-souris, les piques et la glace qui tombe sont mortelles."
+KEY_UP,"Pull a lever, in the ice caverns","Tirer un levier, dans les grottes de glace"
+KEY_DOWN,Drop to the floor below,Descendre à l'étage du dessous
+KEY_LEFT,Walk to the left,Aller à gauche
+KEY_RIGHT,Walk to the right,Aller à droite
+KEY_SPACE,Jump (hold it to jump higher),Sauter (gardez la touche pour sauter plus haut)
+KEY_ENTER,"Go on after the chest, choose in the menus","Continuer après le coffre, valider dans les menus"
+OTHER_KEYS,Esc: menu      M: music on or off      R: new map (easy only),Échap : menu      M : musique      R : nouvelle carte (mode facile)
 DIFFICULTY,Difficulty: {0},Difficulté : {0}
 EASY,Easy,Facile
 MEDIUM,Medium,Moyen
