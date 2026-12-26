@@ -26,15 +26,15 @@ Finishing a level leads to the next; level 8 then goes on with new maps.
 4. Like level 3, with stacks of floors up to three high. Black widows walk slowly
    on the ground underneath some of them: take the floors to get over them.
    Touching one is deadly. The coins are all up on the floors.
-5. The Ice Caverns: rooms to cross in an order that changes with the map. Pull
-   levers and step on pressure plates to open gates, find the key, open the door,
-   reach the chest. Watch for spikes, crumbling ledges, spiders and bats (a short
-   tap on Space passes under them). A death brings the cat back to the entrance of
-   the room; keys and pulled levers are kept.
+5. The Ice Caverns, with their own music, up to level 8: rooms to cross in an
+   order that changes with the map. Pull levers and step on pressure plates to
+   open gates, find the key, open the door, reach the chest. Watch for spikes,
+   crumbling ledges, spiders and bats (a short tap on Space passes under them). A
+   death brings the cat back to the entrance of the room; keys and pulled levers
+   are kept.
 6. Deeper in the caverns, with two keys. The yellow key opens a door halfway;
    the blue one, further on, opens the last door. Icicles fall from the ceiling
-   and some spikes come and go. It has its own music. Between the lever and the
-   chest every room is built from rules: pits, bats, spiders, a plate run, a long
+   and some spikes come and go. Between the lever and the chest every room is built from rules: pits, bats, spiders, a plate run, a long
    chasm, a lever climb, icicles or timed spikes, four of these eight on each
    map, plus the two climbs to the keys.
 7. The maze: 24 rooms on a grid, with ways up and down and dead ends. The yellow

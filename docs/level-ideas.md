@@ -59,7 +59,7 @@ and it reaches the gate of a plate with time to spare.
 - [x] Generated room of pits and yellow key climb
 - [x] Generated bat crossing, spider passage, plate run and blue key climb
 - [x] Four more rooms: chasm, lever climb, icicles, timed spikes
-- [x] A cave music theme (level 6)
+- [x] A cave music theme, for all the cavern levels
 - [x] Rooms verified in advance, in the game
 
 ### Stage 3: a real maze
