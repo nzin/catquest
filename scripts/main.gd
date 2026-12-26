@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 
 const VIEW_Y := 360.0         # camera height on the ground
@@ -369,7 +369,8 @@ func _update_time_label() -> void:
 func _show_texts() -> void:
 	_level_label.text = tr("LEVEL").format([_plan.level])
 	var help := tr("HELP_MEDIUM" if Settings.is_medium() else "HELP")
-	if _cave != null and _plan.maze.is_empty():    # the maze has no lever
+	# The maze of level 7 has no lever.
+	if _cave != null and (_plan.maze.is_empty() or _plan.maze.has("levers")):
 		help += "   " + tr("HELP_CAVE")
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
 	_update_medium_hud()

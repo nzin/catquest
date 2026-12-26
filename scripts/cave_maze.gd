@@ -61,19 +61,19 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	return plan
 
 
-static func index_of(cell: Vector2i) -> int:
-	return cell.y * COLUMNS + cell.x
+static func index_of(cell: Vector2i, columns := COLUMNS) -> int:
+	return cell.y * columns + cell.x
 
 
-static func cell_of_index(index: int) -> Vector2i:
-	return Vector2i(index % COLUMNS, index / COLUMNS)
+static func cell_of_index(index: int, columns := COLUMNS) -> Vector2i:
+	return Vector2i(index % columns, index / columns)
 
 
 ## The room a cat with its feet here is in: a room goes down to the rock under
 ## its floor, so a cat falling into a pit is still in it.
-static func cell_of(at: Vector2) -> Vector2i:
-	return Vector2i(clampi(floori(at.x / (WIDE * Art.TILE)), 0, COLUMNS - 1),
-		clampi(floori(((at.y - 2.0) / Art.TILE - TOP) / HIGH), 0, ROWS - 1))
+static func cell_of(at: Vector2, size := Vector2i(COLUMNS, ROWS)) -> Vector2i:
+	return Vector2i(clampi(floori(at.x / (WIDE * Art.TILE)), 0, size.x - 1),
+		clampi(floori(((at.y - 2.0) / Art.TILE - TOP) / HIGH), 0, size.y - 1))
 
 
 ## Where to come back to in a room: on the floor, at one side, away from dangers.
@@ -148,7 +148,7 @@ static func _design(random: RandomNumberGenerator) -> Dictionary:
 		for i in picked.size():
 			dangers[picked[i]] = kinds[i % kinds.size()]
 
-		return {"links": links, "start": cell_of_index(start), "chest": cell_of_index(chest),
+		return {"size": Vector2i(COLUMNS, ROWS), "links": links, "start": cell_of_index(start), "chest": cell_of_index(chest),
 			"keys": {"K": cell_of_index(keys[0]), "J": cell_of_index(keys[1])},
 			"dangers": dangers}
 	return {}
@@ -185,7 +185,7 @@ static func _tree(random: RandomNumberGenerator) -> Array:
 
 
 # How many rooms away each room is from this one.
-static func _distances(links: Array, from: int) -> Array:
+static func _distances(links: Array, from: int, columns := COLUMNS) -> Array:
 	var far: Array = []
 	far.resize(links.size())
 	far.fill(-1)
@@ -196,7 +196,7 @@ static func _distances(links: Array, from: int) -> Array:
 		for way: int in STEPS:
 			if links[index] & way == 0:
 				continue
-			var other := index_of(cell_of_index(index) + STEPS[way])
+			var other := index_of(cell_of_index(index, columns) + STEPS[way], columns)
 			if far[other] < 0:
 				far[other] = far[index] + 1
 				next.append(other)

@@ -15,6 +15,8 @@ static var test_rooms: Array = []
 static func generate(seed_value: int, level: int) -> LevelPlan:
 	if level == LevelGenerator.MAZE_LEVEL:
 		return CaveMaze.generate(seed_value, level)
+	if level == LevelGenerator.BIG_MAZE_LEVEL:
+		return CaveBigMaze.generate(seed_value, level)
 
 	var random := RandomNumberGenerator.new()
 	random.seed = seed_value

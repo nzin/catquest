@@ -18,6 +18,7 @@ const KEY_KINDS := ["yellow key", "blue key"]
 const MAZE_KINDS := ["maze pits", "maze bridge", "maze bats", "maze spiders", "maze spikes",
 	"maze icicles"]
 const MAZE_WIDTH := 18
+const MAZE_PLATE := "maze plate"    # for the rooms of level 8 only
 
 
 ## A room of this kind (one of POOL or KEY_KINDS), from those CaveSeeds lists as
@@ -65,6 +66,8 @@ static func draw(kind: String, seed_value: int) -> Array:
 			return _draw_maze_spikes(random)
 		"maze icicles":
 			return _draw_maze_icicles(random)
+		"maze plate":
+			return _draw_maze_plate(random)
 	return []
 
 
@@ -497,6 +500,24 @@ static func _draw_maze_spiders(random: RandomNumberGenerator) -> Array:
 	_put(room, ledge + 1, 9, "s".repeat(length - 2))
 	for coin in range(ledge + 1, ledge + length - 1, 2):
 		_put(room, coin, 7, "o")
+	return room
+
+
+# A gate across the room, and a plate on each side of it.
+static func _draw_maze_plate(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var gate := random.randi_range(10, 12)
+	_gate(room, gate, 5)
+	var column := random.randi_range(4, 5)
+	for i in 2:
+		var width := random.randi_range(1, 2)
+		if column + width > gate - 1:
+			break
+		_pit(room, column, width)
+		_put(room, column, 8, "o".repeat(width))
+		column += width + random.randi_range(2, 3)
+	_put(room, 2, 9, "P")
+	_put(room, gate + 2, 9, "P")    # for the way back
 	return room
 
 

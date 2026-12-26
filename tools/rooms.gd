@@ -1,5 +1,5 @@
 extends SceneTree
-## Makes and verifies the list of generated rooms of levels 6 and 7
+## Makes and verifies the list of generated rooms of levels 6 to 8
 ## (scripts/cave_seeds.gd).
 ##
 ##   godot --headless --path . -s tools/rooms.gd -- build
@@ -50,9 +50,9 @@ func _initialize() -> void:
 func _build() -> void:
 	var text := "class_name CaveSeeds\n" \
 		+ "## Written by tools/rooms.gd (make rooms): do not edit. The numbers from which\n" \
-		+ "## CaveRoomMaker draws the rooms of levels 6 and 7, each one checked and played\n" \
+		+ "## CaveRoomMaker draws the rooms of levels 6 to 8, each one checked and played\n" \
 		+ "## through in the game.\n\nconst SEEDS := {\n"
-	for kind: String in Maker.POOL + Maker.KEY_KINDS + Maker.MAZE_KINDS:
+	for kind: String in Maker.POOL + Maker.KEY_KINDS + Maker.MAZE_KINDS + [Maker.MAZE_PLATE]:
 		var seeds: Array[int] = []
 		var seen := {}
 		var refused := 0

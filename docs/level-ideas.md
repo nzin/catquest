@@ -10,7 +10,7 @@ the player does.
 | **The Tower** | Climb while freezing water rises | Vertical level, rising water, crumbling ledges | Medium |
 | **Lights Out** | Cross a dark cave with only a circle of light | Darkness, glowing eyes; could be a twist on Ice Caverns | Small to medium |
 
-## Ice Caverns (levels 5 to 7)
+## Ice Caverns (levels 5 to 8)
 
 In the spirit of the classic trap-and-puzzle platformers, with our own rooms.
 The cat still cannot use ladders: it climbs from ledge to ledge.
@@ -23,6 +23,8 @@ The cat still cannot use ladders: it climbs from ledge to ledge.
   blue one for the last door.
 - **Level 7:** a maze, with the two keys at dead ends and both doors before the
   chest.
+- **Level 8:** a larger maze with tall rooms, levers for far gates and pressure
+  plates.
 
 **Structure:** level 5 has rooms drawn by hand (`scripts/cave_rooms.gd`); in
 level 6 they are built from rules (see Stage 2). The first and last ones are
@@ -70,6 +72,15 @@ the rooms of level 6. `tools/maze.gd` checks and plays whole mazes.
 - [x] A small map of the rooms visited
 - [ ] Ledge grab (needs a "hanging" picture, which the cat pack does not have):
   left out for now
+
+### Level 8: a larger maze
+
+`scripts/cave_big_maze.gd`, built on the maze of level 7.
+
+- [x] 7 by 5, with four rooms two rooms high
+- [x] Four levers opening gates in other rooms, in an order that can always be
+  followed; numbers and colours, also on the map
+- [x] Rooms with pressure plates
 
 ## Opponents
 

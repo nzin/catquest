@@ -79,12 +79,14 @@ check-rooms: check-godot import
 	failed=0; for pid in $$pids; do wait $$pid || failed=1; done; \
 	test $$failed = 0 || { echo "Some rooms failed: see FAILED above."; exit 1; }
 
-# The maze of level 7: see tools/maze.gd. Five times as many mazes are checked
+# The mazes of levels 7 and 8: see tools/maze.gd. Five times as many mazes are checked
 # as are played.
 CHECKED = $(shell expr $(MAZES) \* 5)
 check-maze: check-godot import
-	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED)
-	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES)
+	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED) 7
+	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED) 8
+	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES) 7
+	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES) 8
 
 audio:
 	$(PYTHON) tools/make_audio.py

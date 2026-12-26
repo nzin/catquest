@@ -26,6 +26,8 @@ const BACK_WALL := Color("0b1430")
 const ROCK := [Color("0d1a36"), Color("2c5083"), Color("b4ddf8")]
 const FAR := [Color("0a1230"), Color("122044"), Color("1d3563")]
 const FRAGILE := [Color("2b4f7d"), Color("86b6dc"), Color("effaff")]
+# The colour of each lever of level 8 and of the gate it opens.
+const MARKS := [Color("ff5d5d"), Color("4fd67a"), Color("c77dff"), Color("ffffff")]
 
 var cat: Cat                        # set by Main once the cat exists
 var spawn: Vector2
@@ -110,14 +112,26 @@ func _room_of(column: int) -> int:
 
 # Notes the room the cat is in, and the side it came in by.
 func _follow_rooms() -> void:
-	var now := CaveMaze.cell_of(cat.position)
+	var now := CaveMaze.cell_of(cat.position, _plan.maze.size)
 	if now != cell:
 		if cell != Vector2i(-1, -1):
 			var middle := (now.x + 0.5) * CaveMaze.WIDE * T
 			_back = CaveMaze.safe_spot(now, cat.position.x < middle)
 		cell = now
-		visited[now] = true
+		_visit(now)
 	_map.queue_redraw()
+
+
+# A tall room is seen as a whole.
+func _visit(at: Vector2i) -> void:
+	visited[at] = true
+	var columns: int = _plan.maze.size.x
+	var index := CaveMaze.index_of(at, columns)
+	var tall: Dictionary = _plan.maze.get("tall", {})
+	if tall.has(index):
+		visited[at + Vector2i(0, 1)] = true
+	elif tall.has(index - columns):
+		visited[at - Vector2i(0, 1)] = true
 
 
 # ------------------------------------------------------------------- building
@@ -183,10 +197,9 @@ func _build_scenery() -> void:
 
 func _build_floor_scenery(floor_row: int) -> void:
 	var floor_y := floor_row * T
-	# In the maze, a pillar stops at the ceiling of its room, shaft or not.
-	var highest := 0 if _plan.maze.is_empty() else floor_row - CaveMaze.FLOOR
 	var column := 3
 	while column < _plan.cave[0].length() - 2:
+		var highest := _ceiling_row(column, floor_row)
 		var top := floor_row - 1
 		while top > highest and not _rock(column, top - 1):
 			top -= 1
@@ -219,6 +232,18 @@ func _build_floor_scenery(floor_row: int) -> void:
 			glow.z_index = -16
 			add_child(glow)
 			add_child(Art.standing("cave/crystal_%d" % _random.randi_range(1, 4), feet, size, -6))
+
+
+# How high a pillar may go. In the maze it stops at the ceiling of its room,
+# shaft or not.
+func _ceiling_row(column: int, floor_row: int) -> int:
+	if _plan.maze.is_empty():
+		return 0
+	var cell_row := (floor_row - CaveMaze.TOP - CaveMaze.FLOOR) / CaveMaze.HIGH
+	var index: int = cell_row * _plan.maze.size.x + column / CaveMaze.WIDE
+	if _plan.maze.get("tall", {}).has(index - _plan.maze.size.x):    # its lower half
+		return floor_row - CaveMaze.HIGH - CaveMaze.FLOOR
+	return floor_row - CaveMaze.FLOOR
 
 
 # Draws a tile so that its art, without the empty border given in `margin`
@@ -409,9 +434,10 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 				"K", "J":
 					_add_piece(CaveKey.new(self, _plan.cave[row][column]), middle, column)
 				"L":
-					_add_piece(Lever.new(self), feet, column)
+					var mark := _wired(Vector2i(column, row))
+					_add_piece(Lever.new(self, mark), feet, column, mark)
 				"P":
-					_add_piece(Plate.new(), feet, column)
+					_add_piece(Plate.new(), feet, column, _wired(Vector2i(column, row)))
 				"G", "D", "E":
 					var letter: String = _plan.cave[row][column]
 					if _at(column, row - 1) == letter:
@@ -420,17 +446,61 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 					while _at(column, row + rows) == letter:
 						rows += 1
 					if letter == "G":
-						_add_piece(Gate.new(rows * T), Vector2(column * T, row * T), column)
+						var wire := _wired(Vector2i(column, row))
+						# Only the gates of levers have a number to show.
+						var mark := wire if _is_far(wire) else -1
+						_add_piece(Gate.new(rows * T, mark), Vector2(column * T, row * T), column, wire)
 					else:
 						_add_piece(Door.new(self, rows * T, DOORS[letter]),
 							Vector2((column + 0.5) * T, (row + rows) * T), column)
 
 
-func _add_piece(piece: Piece, at: Vector2, column: int) -> void:
+# The number that ties this tile's lever or plate to a gate, in the maze of level
+# 8. Elsewhere -1: they act on the gates of their room.
+func _wired(tile: Vector2i) -> int:
+	return _plan.maze.get("wires", {}).get(tile, -1)
+
+
+# Is this the number of a lever with its gate elsewhere?
+func _is_far(wire: int) -> bool:
+	return wire >= 0 and wire < _plan.maze.get("gates", []).size()
+
+
+func _add_piece(piece: Piece, at: Vector2, column: int, wire := -1) -> void:
 	piece.position = at
-	piece.room = _room_of(column)
+	piece.room = wire if wire >= 0 else _room_of(column)
 	add_child(piece)
 	_pieces.append(piece)
+
+
+## Is the gate of this number open?
+func is_open(wire: int) -> bool:
+	return _pieces.any(func(piece: Piece) -> bool:
+		return piece is Gate and piece.room == wire and piece.open)
+
+
+# A disc with the number of a lever and its gate, in their colour.
+static func _badge(mark: int) -> Node2D:
+	var badge := Node2D.new()
+	for circle: Array in [[20.0, OUTLINE], [16.0, MARKS[mark]]]:
+		var disc := Polygon2D.new()
+		var points := PackedVector2Array()
+		for i in 20:
+			points.append(Vector2.from_angle(i * TAU / 20) * circle[0])
+		disc.polygon = points
+		disc.color = circle[1]
+		badge.add_child(disc)
+	var label := Label.new()
+	label.text = str(mark + 1)
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", OUTLINE)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.position = Vector2(-20, -20)
+	label.size = Vector2(40, 40)
+	badge.add_child(label)
+	badge.z_index = 3
+	return badge
 
 
 ## Opens or closes the gates of a room.
@@ -461,7 +531,7 @@ func _build_map() -> void:
 	_map = MazeMap.create(self, _plan.maze)
 	hud.add_child(_map)
 	cell = _plan.maze.start
-	visited[cell] = true
+	_visit(cell)
 	_back = spawn
 
 
@@ -722,13 +792,16 @@ class Gate extends Piece:
 	const SPEED := 3.0      # of the opening, per second
 
 	var open := false
+	var _mark := -1          # the number of its lever, when that is far
+	var _badge_node: Node2D
 	var _height: float
 	var _raised := 0.0      # 0 closed, 1 open
 	var _shape: CollisionShape2D
 	var _bars := Node2D.new()
 
-	func _init(height: float) -> void:
+	func _init(height: float, mark := -1) -> void:
 		_height = height
+		_mark = mark
 		z_index = 2
 
 	func _ready() -> void:
@@ -744,6 +817,10 @@ class Gate extends Piece:
 			bar.position = Vector2(19 + i * 20, 0)
 			bar.scale = Vector2(20.0 / bar.texture.get_width(), _height / bar.texture.get_height())
 			_bars.add_child(bar)
+		if _mark >= 0:
+			_badge_node = Cave._badge(_mark)
+			_badge_node.position = Vector2(T / 2.0, _height / 2.0)
+			add_child(_badge_node)
 
 	func step(delta: float, cat: Cat) -> void:
 		# It does not close on the cat.
@@ -756,6 +833,8 @@ class Gate extends Piece:
 			_raised = raised
 			_shape.set_deferred("disabled", _raised > 0.0)
 			_bars.scale.y = 1.0 - _raised * 0.88
+			if _badge_node != null:
+				_badge_node.visible = _raised == 0.0
 
 
 class Lever extends Piece:
@@ -763,23 +842,35 @@ class Lever extends Piece:
 	var _on := false
 	var _label: Label
 	var _sprite: Sprite2D
+	var _mark := -1          # the number of its gate, when that is far
+	var _telling := 0.0      # seconds left of the message about it
 
-	func _init(cave: Cave) -> void:
+	func _init(cave: Cave, mark := -1) -> void:
 		_cave = cave
+		_mark = mark
 
 	func _ready() -> void:
 		_sprite = Art.standing("cave/lever_off", Vector2(0, 2), 0.48, -1)
 		add_child(_sprite)
 		_label = Cave._hint("LEVER_HINT", 130)
 		add_child(_label)
+		if _mark >= 0:
+			var badge := Cave._badge(_mark)
+			badge.position = Vector2(0, -86)
+			add_child(badge)
 
-	func step(_delta: float, cat: Cat) -> void:
+	func step(delta: float, cat: Cat) -> void:
 		var near := not _on and absf(cat.position.x - position.x) < 60 \
 			and absf(cat.position.y - position.y) < 6 and cat.is_on_floor()
-		_label.visible = near
+		_telling -= delta
+		_label.visible = near or _telling > 0
 		if near and cat.state == Cat.Mood.PLAYING and Input.is_action_just_pressed("use"):
 			_on = true
 			_label.visible = false
+			if _mark >= 0:    # its gate is out of sight: say so
+				_label.text = tr("LEVER_FAR").format([_mark + 1])
+				_telling = 2.5
+				_label.visible = true
 			cat.scratch(position.x)
 			Sound.play("lever")
 			_cave.set_gates(room, true)
