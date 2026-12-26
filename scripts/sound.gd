@@ -9,6 +9,7 @@ const VOICES := 8                 # effects that can overlap
 var _effects := {}
 var _voices: Array[AudioStreamPlayer] = []
 var _music: AudioStreamPlayer
+var _themes := {}                 # the tunes of the levels, by file name
 var _fanfare: AudioStreamPlayer
 var _next_voice := 0
 var _music_off := false
@@ -18,11 +19,13 @@ func _ready() -> void:
 	Settings.load_file()
 	process_mode = Node.PROCESS_MODE_ALWAYS    # the music goes on in the menu
 
-	var theme: AudioStreamWAV = load("res://audio/music.wav")
-	theme.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	theme.loop_begin = 0
-	theme.loop_end = roundi(theme.get_length() * theme.mix_rate)
-	_music = _add_player(theme)
+	for tune in ["music", "cave_music"]:
+		var theme: AudioStreamWAV = load("res://audio/%s.wav" % tune)
+		theme.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		theme.loop_begin = 0
+		theme.loop_end = roundi(theme.get_length() * theme.mix_rate)
+		_themes[tune] = theme
+	_music = _add_player(_themes.music)
 	_fanfare = _add_player(load("res://audio/victory.wav"))
 	_apply_music_volume()
 
@@ -40,6 +43,7 @@ func _exit_tree() -> void:
 			player.stop()
 			player.stream = null
 	_effects.clear()
+	_themes.clear()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,10 +66,13 @@ func music_level_changed() -> void:
 	_apply_music_volume()
 
 
-## Called when a level starts. Does nothing if already playing.
-func start_music() -> void:
+## Called when a level starts, with its tune. Does nothing if already playing it.
+func start_music(tune := "music") -> void:
 	_fanfare.stop()
-	if not _music.playing:
+	if _music.stream != _themes[tune]:
+		_music.stream = _themes[tune]
+		_music.play()
+	elif not _music.playing:
 		_music.play()
 
 

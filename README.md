@@ -33,7 +33,25 @@ Finishing a level leads to the next; level 6 then goes on with new maps.
    the room; keys and pulled levers are kept.
 6. Deeper in the caverns, with two keys. The yellow key opens a door halfway;
    the blue one, further on, opens the last door. Icicles fall from the ceiling
-   and some spikes come and go.
+   and some spikes come and go. It has its own music. Between the lever and the
+   chest every room is built from rules: pits, bats, spiders, a plate run, a long
+   chasm, a lever climb, icicles or timed spikes, four of these eight on each
+   map, plus the two climbs to the keys.
+
+### The rooms of level 6
+
+The map number picks them from a list of rooms checked in advance
+(`scripts/cave_seeds.gd`): each was drawn by the rules, passed by the check, then
+crossed in the real game, both ways, fetching its key. Icicles are switched off
+for that last step: the rules leave floor to wait on before each one.
+
+```bash
+make check-rooms   # play through every listed room again (about 4 minutes)
+make rooms         # draw a new list, then play through it
+```
+
+Run `make check-rooms` after changing how the cat moves, the cave or its dangers,
+and `make rooms` after changing the rules of the rooms or the check.
 
 To start at a given level:
 
@@ -88,6 +106,9 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Levels: length, chunk types, number of spiders | `scripts/level_generator.gd` |
 | Spider speed and what counts as a touch | `scripts/spider.gd` |
 | Ice Caverns: the rooms, drawn in text | `scripts/cave_rooms.gd` |
+| Ice Caverns: the rules the rooms of level 6 are built from | `scripts/cave_room_maker.gd` |
+| Ice Caverns: the check that a room can be finished | `scripts/cave_check.gd` |
+| Ice Caverns: the list of checked rooms | `tools/rooms.gd`, then `make rooms` |
 | Ice Caverns: traps, gates, bats, look | `scripts/cave.gd` |
 | Lives, coins per life, time limits | top of `scripts/main.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |

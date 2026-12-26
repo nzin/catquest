@@ -95,7 +95,7 @@ func _ready() -> void:
 	_menu.difficulty_changed.connect(_show_texts)
 	_menu.abandoned.connect(_back_to_start)
 	add_child(_menu)
-	Sound.start_music()
+	Sound.start_music("cave_music" if _plan.level == LevelGenerator.TWO_KEYS_LEVEL else "music")
 
 
 func _physics_process(delta: float) -> void:

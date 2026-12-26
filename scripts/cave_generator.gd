@@ -3,7 +3,13 @@ class_name CaveGenerator
 ## that depends on the map number.
 ##
 ## Level 5 has one key and no hazard that moves by itself (icicles, spikes that
-## come and go). Level 6 has them, two keys, and a locked door halfway.
+## come and go). Level 6 has them, two keys, and a locked door halfway; all its
+## rooms between the lever and the chest are built anew for every map, of kinds
+## picked from a longer list (CaveRoomMaker).
+
+
+## For tools/rooms.gd: rooms to put in the map instead of the ones it would have.
+static var test_rooms: Array = []
 
 
 static func generate(seed_value: int, level: int) -> LevelPlan:
@@ -15,15 +21,18 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	var two_keys := level == LevelGenerator.TWO_KEYS_LEVEL
 
 	var rooms: Array = [CaveRooms.START, CaveRooms.LEVER]
-	var middle := _shuffled(CaveRooms.MIDDLE, random)
-	if two_keys:
+	if not test_rooms.is_empty():
+		rooms += test_rooms
+	elif two_keys:
 		# The yellow key is before the first door, the blue one behind it.
-		middle.erase(CaveRooms.KEY)
-		rooms += _shuffled([CaveRooms.KEY, middle[0], middle[1]], random)
+		var kinds := _shuffled(CaveRoomMaker.POOL, random)
+		for kind: String in _shuffled(["yellow key", kinds[0], kinds[1]], random):
+			rooms.append(CaveRoomMaker.build(kind, random))
 		rooms.append(CaveRooms.FIRST_DOOR)
-		rooms += _shuffled([CaveRooms.BLUE_KEY, middle[2], middle[3]], random)
+		for kind: String in _shuffled(["blue key", kinds[2], kinds[3]], random):
+			rooms.append(CaveRoomMaker.build(kind, random))
 	else:
-		rooms += middle
+		rooms += _shuffled(CaveRooms.MIDDLE, random)
 	rooms.append(CaveRooms.FINAL)
 
 	var rows := PackedStringArray()

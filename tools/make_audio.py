@@ -274,6 +274,81 @@ def music():
     mix.save("music", peak=0.8)
 
 
+# ------------------------------------------------------------- cave music
+
+# Slower and darker than the theme above, in A minor, for the Ice Caverns.
+CAVE = [
+    ("Am", "E5 - - . A5 - G5 -"), ("Am", "E5 - - - . . C5 D5"),
+    ("F", "F5 - - . C6 - A5 -"), ("F", "F5 - - - . . . ."),
+    ("Dm", "D5 - F5 - A5 - - G5"), ("Dm", "F5 - - - D5 - . ."),
+    ("E", "E5 - G#5 - B5 - - A5"), ("E", "G#5 - - - . . . ."),
+    ("Am", "A5 - C6 - E6 - - D6"), ("G", "B5 - - - G5 - . ."),
+    ("F", "A5 - F5 - C6 - - B5"), ("E", "G#5 - - - E5 - . ."),
+    ("Am", "C6 - B5 - A5 - E5 -"), ("G", "D6 - - B5 G5 - . ."),
+    ("F", "C6 - - A5 F5 - A5 -"), ("E", "B5 - - - . . . ."),
+]
+CAVE_CHORDS = {
+    "Am": ("A", ["A3", "C4", "E4"]), "F": ("F", ["A3", "C4", "F4"]),
+    "Dm": ("D", ["A3", "D4", "F4"]), "E": ("E", ["G#3", "B3", "E4"]),
+    "G": ("G", ["G3", "B3", "D4"]),
+}
+
+
+def cave_music():
+    eighth = 60 / 96 / 2
+    seconds = len(CAVE) * 8 * eighth
+    mix = Mix(seconds, loop=True)
+    far = Mix(seconds, loop=True)    # what echoes around the cave
+    drops = random.Random(11)        # the same water on every run
+    tick = noise(0.04, 0.008, highpass=0.95)
+
+    for number, (chord, line) in enumerate(CAVE):
+        start = number * 8 * eighth
+        root, triad = CAVE_CHORDS[chord]
+
+        # Ice bells.
+        for at, length, note in melody_notes(line):
+            far.add(start + at * eighth,
+                    fm(freq(note), length * eighth + 0.25, 3.5, 1.6, 0.18, sustain=0.25,
+                       release=0.2), 0.20, pan=0.15)
+
+        # A held chord, and a low drone under it.
+        for k, note in enumerate(triad):
+            mix.add(start, tone("triangle", freq(note), 8 * eighth, attack=0.35, sustain=0.8,
+                                release=0.35), 0.09, pan=(k - 1) * 0.6)
+        for half in (0, 4):
+            mix.add(start + half * eighth,
+                    fm(freq(root + "2"), 4 * eighth * 0.95, 0.5, 1.2, 0.5, sustain=0.7,
+                       attack=0.03, release=0.1), 0.30)
+
+        # Footsteps of an arpeggio, one note to a beat.
+        for beat in range(4):
+            note = triad[(0, 2, 1, 2)[beat]]
+            far.add(start + (beat * 2 + 1) * eighth,
+                    tone("pulse12", freq(note) * 2, eighth * 0.4, decay=0.05, sustain=0.2),
+                    0.035, pan=-0.6)
+
+        # Very little drumming, from the second half on.
+        if number >= 8:
+            mix.add(start, kick(), 0.30)
+            mix.add(start + 4 * eighth, kick(), 0.18)
+            for beat in range(4):
+                mix.add(start + (beat * 2 + 1) * eighth, tick, 0.07, pan=0.4)
+
+        # Water dripping somewhere.
+        if number % 2 == 1:
+            pitch = drops.uniform(900, 1500)
+            far.add(start + drops.randint(0, 7) * eighth,
+                    tone("triangle", pitch, 0.07, attack=0.002, sustain=0.4, slide_to=pitch * 1.8),
+                    0.12, pan=drops.uniform(-0.8, 0.8))
+
+    far.echo(eighth * 3, 0.4, 0.4)
+    for i in range(mix.n):
+        mix.left[i] += far.left[i]
+        mix.right[i] += far.right[i]
+    mix.save("cave_music", peak=0.8)
+
+
 # ---------------------------------------------------------- sound effects
 
 def jump():
@@ -432,5 +507,5 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
     for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life,
-                 lever, gate, key, crumble, shatter):
+                 lever, gate, key, crumble, shatter, cave_music):
         make()

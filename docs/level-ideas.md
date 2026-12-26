@@ -22,8 +22,9 @@ The cat still cannot use ladders: it climbs from ledge to ledge.
 - **Level 6:** those hazards, plus two keys: a yellow one for a door halfway, a
   blue one for the last door.
 
-**Structure:** rooms drawn by hand (`scripts/cave_rooms.gd`). The first and last
-ones are fixed, the ones between are shuffled from the map number. Every room is
+**Structure:** level 5 has rooms drawn by hand (`scripts/cave_rooms.gd`); in
+level 6 they are built from rules (see Stage 2). The first and last ones are
+fixed, the ones between change with the map number. Every room is
 entered on the left and left on the right, at the same height, so any order works.
 
 ### Stage 1: first playable (branch `ice-caverns`)
@@ -44,8 +45,18 @@ entered on the left and left on the right, at the same height, so any order work
 
 ### Stage 2: more variety
 
-- [ ] 3 to 5 more rooms, so that two maps differ more
-- [ ] A cave music theme
+Level 6 builds its rooms from jump rules (`scripts/cave_room_maker.gd`).
+`tools/rooms.gd` draws them in advance and keeps those that `scripts/cave_check.gd`
+can get through, then crosses each one in the game. The check never goes where a
+bat, a spider or a timed spike can be, so the way it finds is safe at any moment,
+and it reaches the gate of a plate with time to spare.
+
+- [x] The check
+- [x] Generated room of pits and yellow key climb
+- [x] Generated bat crossing, spider passage, plate run and blue key climb
+- [x] Four more rooms: chasm, lever climb, icicles, timed spikes
+- [x] A cave music theme (level 6)
+- [x] Rooms verified in advance, in the game
 
 ### Stage 3: a real maze
 
