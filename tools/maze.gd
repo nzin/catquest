@@ -239,6 +239,7 @@ func _travel(plan: RefCounted, goal: Vector2i, target: Vector2) -> String:
 	var columns: int = plan.maze.size.x
 	var cells: Array = big.path(plan.maze.links, cave.cell.y * columns + cave.cell.x,
 		goal.y * columns + goal.x, columns)
+	await _wait_for_ice()
 	for i in range(1, cells.size()):
 		var next: Vector2i = maze.cell_of_index(cells[i], columns)
 		var left: bool = cells[i] - cells[i - 1] != -1    # coming in from the left
@@ -246,6 +247,16 @@ func _travel(plan: RefCounted, goal: Vector2i, target: Vector2) -> String:
 		if problem != "":
 			return "%s (room %s)" % [problem, next]
 	return await _go(plan, target)
+
+
+# Lets the crumbled ice come back, as a player would before crossing it again.
+func _wait_for_ice() -> void:
+	var crumble: GDScript = cave.get_script().get_script_constant_map().Crumble
+	for i in 600:
+		if cave._pieces.all(func(piece: Node) -> bool:
+				return piece.get_script() != crumble or piece._state == 0):
+			return
+		await _frame()
 
 
 # To a place in this room or the next one, by the plates if a gate of theirs is
@@ -397,6 +408,7 @@ func _play_maze(seed_value: int) -> String:
 	var moves := 0
 	for letter: String in keys + ["C"]:
 		var target := _find(plan, letter)
+		await _wait_for_ice()
 		var check := _checker(plan.cave)
 		var reached := func(p: Vector2, _near: bool) -> bool:
 			return p.y == target.y and absf(p.x - target.x) < 60.0
