@@ -49,6 +49,8 @@ var _spikes := false
 var _zones: Array[Rect2] = []    # where bats and spiders go
 var _wall := ROCK           # what stops it: gates too, when they are shut
 var _closed := false     # are gates shut?
+var more_jumps: Array = []       # tried on top of jumps(), see tools/maze.gd
+var ice_returns := false         # long journeys: crumbled ice has time to come back
 var _came := {}          # of the search under way: state -> [previous state, move]
 
 
@@ -61,6 +63,14 @@ static func jumps() -> Array:
 					for length in [12, 24, 0]:
 						_jumps.append([arrow, start, length, held])
 	return _jumps
+
+
+## These rows as they are, with rock all around: a part of the maze.
+static func of(rows: PackedStringArray) -> CaveCheck:
+	var check := CaveCheck.new()
+	check._rows = rows.duplicate()
+	check._index()
+	return check
 
 
 ## The room with a passage on both sides, as when it is between two others.
@@ -210,7 +220,7 @@ func _trip(name: String, from: Vector2, toward: Vector2, closed: bool, reached: 
 		var used := node.z == 1
 		for next: Array in _moves(here, key):
 			# Crumbling ice the cat has been on is not there to come back to.
-			if used and not _on_fragile(here) and _over_fragile(next[0]):
+			if used and not ice_returns and not _on_fragile(here) and _over_fragile(next[0]):
 				continue
 			var other := _state(next[0], used or _over_fragile(next[0]))
 			# A place reached with the ice still whole is at least as good.
@@ -273,7 +283,7 @@ func _moves(here: Vector2, key: Vector2) -> Array:
 		else:
 			for keys: Array in _falls:
 				_try(found, "fall", here, next, side * RUN * 0.5, 0.0, keys, -1.0, key)
-	for keys: Array in jumps():
+	for keys: Array in jumps() + more_jumps:
 		_try(found, "jump", here, here, 0.0, 0.0, keys, -1.0, key)
 	if _on_ledge_only(here):
 		for keys: Array in _falls:

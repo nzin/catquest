@@ -1,6 +1,6 @@
 class_name CaveSeeds
 ## Written by tools/rooms.gd (make rooms): do not edit. The numbers from which
-## CaveRoomMaker draws the rooms of level 6, each one checked and played
+## CaveRoomMaker draws the rooms of levels 6 and 7, each one checked and played
 ## through in the game.
 
 const SEEDS := {
@@ -144,5 +144,25 @@ const SEEDS := {
 		171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 183, 184, 185, 186, 187,
 		188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203,
 		204, 205, 206, 207, 208, 209, 210, 211,
+	],
+	"maze pits": [
+		1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 17, 19, 20, 23,
+		25, 29, 30, 33, 35, 43, 46, 50, 76, 78, 87, 100, 123, 152,
+	],
+	"maze bridge": [
+		1, 2, 3, 4, 5, 6, 7, 8, 10, 11,
+	],
+	"maze bats": [
+		1, 2, 3, 4, 5, 7, 10, 12, 20, 23, 45, 48,
+	],
+	"maze spiders": [
+		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 16, 22, 34, 46,
+	],
+	"maze spikes": [
+		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 18, 19,
+		26, 27, 30, 44, 65, 67, 80,
+	],
+	"maze icicles": [
+		1, 2, 3, 5, 6, 7, 9, 11, 12, 34,
 	],
 }

@@ -17,6 +17,8 @@ var crates: Array[Vector2i] = []        # x: column, y: elevation
 # and the first column of each room. Their coins are (column, row).
 var cave := PackedStringArray()
 var rooms: Array[int] = []
+var floors: Array[int] = []             # floor rows, when there are several
+var maze := {}                          # level 7 only, see CaveMaze._design
 var spawn_column: int
 var chest_column: int
 var left_wall_column: int

@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 
 const VIEW_Y := 360.0         # camera height on the ground
@@ -95,7 +95,7 @@ func _ready() -> void:
 	_menu.difficulty_changed.connect(_show_texts)
 	_menu.abandoned.connect(_back_to_start)
 	add_child(_menu)
-	Sound.start_music("cave_music" if _plan.level == LevelGenerator.TWO_KEYS_LEVEL else "music")
+	Sound.start_music("cave_music" if _plan.level >= LevelGenerator.TWO_KEYS_LEVEL else "music")
 
 
 func _physics_process(delta: float) -> void:
@@ -234,7 +234,7 @@ func _remember_safe_spot() -> void:
 	if not _cat.is_on_floor():
 		return
 	if _cave != null:
-		_checkpoint = _cave.entrance(_cat.position.x)    # of the room
+		_checkpoint = _cave.entrance(_cat.position)    # of the room
 		return
 
 	var column := floori(_cat.position.x / Art.TILE)
@@ -369,7 +369,7 @@ func _update_time_label() -> void:
 func _show_texts() -> void:
 	_level_label.text = tr("LEVEL").format([_plan.level])
 	var help := tr("HELP_MEDIUM" if Settings.is_medium() else "HELP")
-	if _cave != null:
+	if _cave != null and _plan.maze.is_empty():    # the maze has no lever
 		help += "   " + tr("HELP_CAVE")
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
 	_update_medium_hud()

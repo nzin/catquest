@@ -32,6 +32,11 @@ var spawn: Vector2
 var spiders: Array[Spider] = []
 var keys := {}                      # letters of the keys the cat holds
 var height := 0.0                   # of the whole map, in pixels
+# In the maze of level 7 only.
+var cell := Vector2i(-1, -1)        # the room the cat is in
+var visited := {}                   # rooms it has been in
+var _back: Vector2                  # where it comes back to after a death
+var _map: MazeMap
 
 var _plan: LevelPlan
 var _pieces: Array[Piece] = []
@@ -51,12 +56,16 @@ static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Ca
 	cave._build_rock()
 	cave._build_things(on_coin, on_chest)
 	cave._build_key_icon()
+	if not plan.maze.is_empty():
+		cave._build_map()
 	return cave
 
 
 func _physics_process(delta: float) -> void:
 	if cat == null:
 		return
+	if _map != null:
+		_follow_rooms()
 	for piece in _pieces:
 		piece.step(delta, cat)
 	# The gates of a room with plates are open while any of them says so.
@@ -81,9 +90,11 @@ func reset() -> void:
 		piece.reset()
 
 
-## Where to come back to: the entrance of the room at this x.
-func entrance(x: float) -> Vector2:
-	var index := _room_of(floori(x / T))
+## Where to come back to: the entrance of the room the cat, at this place, is in.
+func entrance(at: Vector2) -> Vector2:
+	if _map != null:
+		return _back
+	var index := _room_of(floori(at.x / T))
 	if index == 0:
 		return spawn
 	return Vector2((_plan.rooms[index] + 1.5) * T, FLOOR_ROW * T)
@@ -95,6 +106,18 @@ func _room_of(column: int) -> int:
 		if column >= _plan.rooms[i]:
 			index = i
 	return index
+
+
+# Notes the room the cat is in, and the side it came in by.
+func _follow_rooms() -> void:
+	var now := CaveMaze.cell_of(cat.position)
+	if now != cell:
+		if cell != Vector2i(-1, -1):
+			var middle := (now.x + 0.5) * CaveMaze.WIDE * T
+			_back = CaveMaze.safe_spot(now, cat.position.x < middle)
+		cell = now
+		visited[now] = true
+	_map.queue_redraw()
 
 
 # ------------------------------------------------------------------- building
@@ -154,14 +177,21 @@ func _build_background() -> void:
 # Pillars from floor to ceiling far behind, stalagmites and glowing crystals on
 # the floor. Nothing here touches the cat.
 func _build_scenery() -> void:
-	var floor_y := FLOOR_ROW * T
+	for floor_row: int in _plan.floors if not _plan.floors.is_empty() else [FLOOR_ROW]:
+		_build_floor_scenery(floor_row)
+
+
+func _build_floor_scenery(floor_row: int) -> void:
+	var floor_y := floor_row * T
+	# In the maze, a pillar stops at the ceiling of its room, shaft or not.
+	var highest := 0 if _plan.maze.is_empty() else floor_row - CaveMaze.FLOOR
 	var column := 3
 	while column < _plan.cave[0].length() - 2:
-		var top := FLOOR_ROW - 1
-		while top > 0 and not _rock(column, top - 1):
+		var top := floor_row - 1
+		while top > highest and not _rock(column, top - 1):
 			top -= 1
 		var open := floor_y - top * T
-		if not _rock(column, FLOOR_ROW - 1) and open >= 4 * T:
+		if not _rock(column, floor_row - 1) and open >= 4 * T:
 			var pillar := Art.standing("cave/pillar_%d" % _random.randi_range(1, 5),
 				Vector2((column + 0.5) * T, floor_y + 6), (open + 24) / 768.0, -18)
 			pillar.material = _look(FAR)
@@ -170,7 +200,7 @@ func _build_scenery() -> void:
 
 	for x in range(2, _plan.cave[0].length() - 2):
 		# Only on bare floor.
-		if _at(x, FLOOR_ROW - 1) != "." or not _rock(x, FLOOR_ROW):
+		if _at(x, floor_row - 1) != "." or not _rock(x, floor_row):
 			continue
 		var feet := Vector2((x + _random.randf()) * T, floor_y + 4)
 		var roll := _random.randf()
@@ -423,6 +453,16 @@ func _build_key_icon() -> void:
 		hud.add_child(icon)
 		_key_icons[key] = icon
 		x += 36
+
+
+func _build_map() -> void:
+	var hud := CanvasLayer.new()
+	add_child(hud)
+	_map = MazeMap.create(self, _plan.maze)
+	hud.add_child(_map)
+	cell = _plan.maze.start
+	visited[cell] = true
+	_back = spawn
 
 
 # A short text above a lever or the door. It is a translation key.

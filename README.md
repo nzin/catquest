@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 6 then goes on with new maps.
+Finishing a level leads to the next; level 7 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -37,8 +37,14 @@ Finishing a level leads to the next; level 6 then goes on with new maps.
    chest every room is built from rules: pits, bats, spiders, a plate run, a long
    chasm, a lever climb, icicles or timed spikes, four of these eight on each
    map, plus the two climbs to the keys.
+7. The maze: 24 rooms on a grid, with ways up and down and dead ends. The yellow
+   and the blue key are at the end of two of them, and the chest is behind two
+   doors at the end of a third. To go up, jump from ledge to ledge through the
+   hatch above; Down drops back. A small map (top right) shows the rooms you have
+   been in and the ways not yet taken. A death brings the cat back to the side of
+   the room it came in by.
 
-### The rooms of level 6
+### The rooms of levels 6 and 7
 
 The map number picks them from a list of rooms checked in advance
 (`scripts/cave_seeds.gd`): each was drawn by the rules, passed by the check, then
@@ -48,10 +54,17 @@ for that last step: the rules leave floor to wait on before each one.
 ```bash
 make check-rooms   # play through every listed room again (about 4 minutes)
 make rooms         # draw a new list, then play through it
+make check-maze    # check 200 mazes, and play 40 of them
 ```
 
 Run `make check-rooms` after changing how the cat moves, the cave or its dangers,
 and `make rooms` after changing the rules of the rooms or the check.
+
+The maze of level 7 is built for each map number from a few parts: the dangerous
+rooms come from the same list, the ways up are drawn by `scripts/cave_maze.gd`.
+`make check-maze` checks every passage of many mazes both ways, then plays some in
+the game: a death in each dangerous room, both keys and the chest. Run it after
+changing anything the maze is made of.
 
 To start at a given level:
 
@@ -68,7 +81,7 @@ Picked in the start menu.
 
 - **Easy** (default): no limit on lives or time.
 - **Medium**: 3 lives, and a time limit for each level (1:30, 2:00, 2:30, 3:00,
-  4:00, 5:00). Water, a trap, an enemy or the clock reaching zero costs a life; after a time-out the
+  4:00, 5:00, 8:00). Water, a trap, an enemy or the clock reaching zero costs a life; after a time-out the
   clock is full again. Every 100 coins, counted over all the levels, give one more
   life, up to 6. No life left is game over: back to the main menu. R (new map) is
   off.
@@ -106,10 +119,12 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Levels: length, chunk types, number of spiders | `scripts/level_generator.gd` |
 | Spider speed and what counts as a touch | `scripts/spider.gd` |
 | Ice Caverns: the rooms, drawn in text | `scripts/cave_rooms.gd` |
-| Ice Caverns: the rules the rooms of level 6 are built from | `scripts/cave_room_maker.gd` |
+| Ice Caverns: the rules the generated rooms are built from | `scripts/cave_room_maker.gd` |
 | Ice Caverns: the check that a room can be finished | `scripts/cave_check.gd` |
 | Ice Caverns: the list of checked rooms | `tools/rooms.gd`, then `make rooms` |
 | Ice Caverns: traps, gates, bats, look | `scripts/cave.gd` |
+| The maze: size, layout, ways up, chest and keys | `scripts/cave_maze.gd` |
+| The maze: the small map | `scripts/maze_map.gd` |
 | Lives, coins per life, time limits | top of `scripts/main.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |
 | Cat colors and volume steps | `scripts/settings.gd` |

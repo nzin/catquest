@@ -13,6 +13,11 @@ const ENTRY := 4    # tiles of safe floor at each end of a room
 ## The kinds of rooms level 6 picks from, for the places that are not a key's.
 const POOL := ["pits", "bats", "spiders", "plate", "chasm", "lever", "icicles", "spikes"]
 const KEY_KINDS := ["yellow key", "blue key"]
+## The dangerous rooms of the maze (CaveMaze): all of one width, flat, with safe
+## floor at both ends. CaveMaze takes their rows 5 to 12.
+const MAZE_KINDS := ["maze pits", "maze bridge", "maze bats", "maze spiders", "maze spikes",
+	"maze icicles"]
+const MAZE_WIDTH := 18
 
 
 ## A room of this kind (one of POOL or KEY_KINDS), from those CaveSeeds lists as
@@ -48,6 +53,18 @@ static func draw(kind: String, seed_value: int) -> Array:
 			return _draw_climb(random)
 		"blue key":
 			return _draw_blue(random)
+		"maze pits":
+			return _draw_maze_pits(random)
+		"maze bridge":
+			return _draw_maze_bridge(random)
+		"maze bats":
+			return _draw_maze_bats(random)
+		"maze spiders":
+			return _draw_maze_spiders(random)
+		"maze spikes":
+			return _draw_maze_spikes(random)
+		"maze icicles":
+			return _draw_maze_icicles(random)
 	return []
 
 
@@ -423,4 +440,85 @@ static func _draw_spikes(random: RandomNumberGenerator) -> Array:
 	for spike in spikes:
 		_put(room, spike.x, 9, "~".repeat(spike.y))
 		_put(room, spike.x, 7, "o".repeat(spike.y))
+	return room
+
+
+# ----------------------------------------------------------------- maze rooms
+
+# Columns 4 to 13 hold the danger. The rest stays safe to come back to.
+static func _maze_room() -> Array:
+	return _empty(MAZE_WIDTH, 5)
+
+
+static func _draw_maze_pits(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var column := random.randi_range(4, 6)
+	for i in random.randi_range(1, 2):
+		var width := random.randi_range(1, 2)
+		_pit(room, column, width)
+		_put(room, column, 8, "o".repeat(width))
+		column += width + random.randi_range(3, 4)
+	return room
+
+
+static func _draw_maze_bridge(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var at := random.randi_range(5, 9)
+	_pit(room, at, 4)
+	_put(room, at + (0 if random.randi_range(0, 1) else 2), 10, "--")
+	_put(room, at + 1, 8, "o")
+	_put(room, at + 3, 8, "o")
+	return room
+
+
+static func _draw_maze_bats(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var pits: Array[Vector2i] = []
+	if random.randi_range(0, 1):
+		pits.append(Vector2i(random.randi_range(6, 10), random.randi_range(1, 2)))
+	else:
+		pits.append(Vector2i(5, 1))
+		pits.append(Vector2i(random.randi_range(11, 12), 1))
+	for pit in pits:
+		_pit(room, pit.x, pit.y)
+		_put(room, pit.x - 2, 7, "b".repeat(6))
+		_put(room, pit.x, 8, "o".repeat(pit.y))
+	return room
+
+
+static func _draw_maze_spiders(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var first := random.randi_range(3, 4)
+	var ledge := first + 2 + random.randi_range(0, 1)
+	var length := random.randi_range(5, 7)
+	_put(room, first, 9, "==")
+	_put(room, ledge, 8, "=".repeat(length))
+	_put(room, mini(ledge + length + random.randi_range(0, 1), 12), 9, "==")
+	_put(room, ledge + 1, 9, "s".repeat(length - 2))
+	for coin in range(ledge + 1, ledge + length - 1, 2):
+		_put(room, coin, 7, "o")
+	return room
+
+
+static func _draw_maze_spikes(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var column := random.randi_range(4, 5)
+	for i in 3:
+		var width := random.randi_range(1, 2)
+		if column + width > 14:
+			break
+		_put(room, column, 9, "~".repeat(width))
+		_put(room, column, 7, "o".repeat(width))
+		column += width + random.randi_range(3, 4)
+	return room
+
+
+static func _draw_maze_icicles(random: RandomNumberGenerator) -> Array:
+	var room := _maze_room()
+	var columns: Array[int] = [random.randi_range(6, 11)]
+	if random.randi_range(0, 1):
+		columns = [random.randi_range(5, 6), random.randi_range(11, 12)]
+	for column in columns:
+		_put(room, column, 5, "i")
+		_put(room, column, 8, "o")
 	return room
