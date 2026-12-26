@@ -77,4 +77,7 @@ done
 # The Ice Caverns of level 5.
 tools/import_cave_art.sh
 
+# The art of level 9.
+tools/import_castle_art.sh
+
 echo "Art imported."

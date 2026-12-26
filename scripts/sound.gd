@@ -30,7 +30,7 @@ func _ready() -> void:
 	_apply_music_volume()
 
 	for effect in ["jump", "land", "coin", "meow", "splash", "chest", "bite", "life",
-			"lever", "gate", "key", "crumble", "shatter"]:
+			"lever", "gate", "key", "crumble", "shatter", "bounce", "boom"]:
 		_effects[effect] = load("res://audio/%s.wav" % effect)
 	for i in VOICES:
 		_voices.append(_add_player(null))

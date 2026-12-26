@@ -12,13 +12,14 @@ SEED ?=
 PORT ?= 8000
 JOBS ?= 6
 MAZES ?= 40
+CASTLES ?= 12
 
 WEB_DIR := build/web
 IMPORT_STAMP := .godot/imported.stamp
 RESOURCES := $(shell find art audio i18n scenes scripts -type f ! -name '*.import' ! -name '*.translation' ! -name '*.uid' 2>/dev/null)
 
 .DEFAULT_GOAL := help
-.PHONY: help import run editor web serve audio art rooms check-rooms check-maze clean check-godot
+.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-castle clean check-godot
 
 help:
 	@echo "make run      start the game  (START_LEVEL=2, SEED=1234 to replay a map)"
@@ -29,6 +30,7 @@ help:
 	@echo "make rooms    draw and verify a new list of rooms for levels 6 and 7"
 	@echo "make check-rooms  play through the listed rooms again"
 	@echo "make check-maze   check the passages of many mazes, and play some (MAZES=40)"
+	@echo "make check-castle  play many maps of level 9 (CASTLES=12)"
 	@echo "make art      copy the artwork again from assets/"
 	@echo "make clean    remove build output and the import cache"
 
@@ -87,6 +89,10 @@ check-maze: check-godot import
 	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED) 8
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES) 7
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES) 8
+
+# Level 9, played by its keys: see tools/castle.gd.
+check-castle: check-godot import
+	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/castle.gd -- $(CASTLES)
 
 audio:
 	$(PYTHON) tools/make_audio.py

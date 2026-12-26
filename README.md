@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 8 then goes on with new maps.
+Finishing a level leads to the next; level 9 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -48,6 +48,15 @@ Finishing a level leads to the next; level 8 then goes on with new maps.
    bars the way to a key or to the chest: lever and gate share a number and a
    colour, on screen and on the small map. A few rooms have a gate that a
    pressure plate holds open for a few seconds.
+9. The Sky Castle: a climb over a sea of lava, up to a castle in the air. First
+   five crossings, in an order that changes with the map: platforms sliding to
+   and fro, lifts, springs (red ones throw up, blue ones far ahead), platforms
+   swinging on chains, and crumbling stones with balls of fire leaping between
+   them. Then the castle: a cannon to fly in by (Space fires it when the barrel
+   points right), a tower climbed from inside, its wooden bridge, a drawbridge
+   whose lever a lift goes to, a button that raises a portcullis for a few
+   seconds (run, over the saws) and the keep, with the chest. A death brings the
+   cat back to the last safe ledge; a pulled lever stays pulled.
 
 ### The rooms of levels 6 to 8
 
@@ -71,6 +80,10 @@ rooms come from the same list, the ways up are drawn by `scripts/cave_maze.gd`.
 the game: a death in each dangerous room, the levers of level 8, both keys and
 the chest. Run it after changing anything the mazes are made of; it takes a
 while.
+
+Level 9 is laid out by `scripts/castle_generator.gd`, one function a section.
+`make check-castle` plays whole maps of it by pressing the keys; run it after
+changing the level or how the cat moves.
 
 To start at a given level:
 
@@ -109,13 +122,13 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
-Up: pull a lever (levels 5, 6 and 8).
+Up: pull a lever (levels 5, 6, 8 and 9). Space fires the cannon of level 9.
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, how to play, difficulty, cat
 color, music volume, language (English or French) or exit (left / right change a
 value). Choices are remembered. "How to play" gives the goal and what each key
-does; it is in the pause menu too. Falling in the water
+does; it is in the pause menu too. Falling in the water or the lava
 freezes the game for 1 second while the cat blinks, then it comes back on the last
 safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 
@@ -139,9 +152,10 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
+| Level 9: its layout, its rules, what moves in it | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
 The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
-`tools/import_cave_art.sh` for the caverns).
+`tools/import_cave_art.sh` for the caverns, `tools/import_castle_art.sh` for level 9).

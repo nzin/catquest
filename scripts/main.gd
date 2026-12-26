@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 300}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 
 const VIEW_Y := 360.0         # camera height on the ground
@@ -23,6 +23,7 @@ static var _life_coins := 0    # towards the next life
 
 var _plan: LevelPlan
 var _cave: Cave              # the Ice Caverns, or null outdoors
+var _castle: Castle          # the Sky Castle, or null elsewhere
 var _cat: Cat
 var _camera: Camera2D
 var _coin_label: Label
@@ -60,7 +61,11 @@ func _ready() -> void:
 	_plan = LevelGenerator.generate(level_seed, _level)
 	_time_left = TIME_LIMITS[_plan.level]
 
-	if _plan.cave.is_empty():
+	if not _plan.castle.is_empty():
+		Background.build_volcano(self)
+		_castle = Castle.create(_plan, _on_coin, _on_chest)
+		add_child(_castle)
+	elif _plan.cave.is_empty():
 		Background.build(self, not _plan.sky_islands.is_empty())
 		_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
 	else:
@@ -69,7 +74,10 @@ func _ready() -> void:
 		_spiders = _cave.spiders
 
 	_cat = load("res://scenes/Cat.tscn").instantiate()
-	if _cave == null:
+	if _castle != null:
+		_checkpoint = _castle.spawn
+		_castle.cat = _cat
+	elif _cave == null:
 		_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
 			Art.surface_y(_plan.elevation_at(_plan.spawn_column)))
 	else:
@@ -99,9 +107,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# Below ground level there is only water: freeze, then come back.
-	if _cave == null and _cat.position.y > Art.GROUND_Y + 60:
-		Sound.play("splash")
+	# Below ground level there is only water, or lava: freeze, then come back.
+	var fell := _cave == null and _cat.position.y > Art.GROUND_Y + 60
+	if _castle != null:
+		fell = not _cat.held and _castle.fell(_cat.position, _checkpoint)
+	if fell:
+		Sound.play("splash" if _castle == null else "meow")
 		_die()
 		return
 
@@ -114,7 +125,8 @@ func _physics_process(delta: float) -> void:
 			_die()
 			return
 
-	if _cave != null and _cave.hurts(body):
+	if (_cave != null and _cave.hurts(body)) \
+			or (_castle != null and not _cat.held and _castle.hurts(body)):
 		Sound.play("meow")
 		_die()
 		return
@@ -179,6 +191,8 @@ func _respawn() -> void:
 	_cat.respawn(_checkpoint)    # on the ground, where no spider goes (see below)
 	if _cave != null:
 		_cave.reset()
+	if _castle != null:
+		_castle.reset()
 	if _biter != null:
 		_biter.calm()
 		_biter = null
@@ -195,6 +209,8 @@ func _respawn() -> void:
 # Checkpoints are all on a ground floor.
 func _reset_view() -> void:
 	_view_target = VIEW_Y if _cave == null else _cave_view(_checkpoint.y - 100)
+	if _castle != null:
+		_view_target = _castle_view(_checkpoint.y - 100)
 	_view_y = _view_target
 
 
@@ -204,9 +220,23 @@ func _cave_view(y: float) -> float:
 	return clampf(y, half, _cave.height - half)
 
 
+# Over the lava the view goes as high as the cat climbs, but not under the sea.
+func _castle_view(y: float) -> float:
+	return minf(y, _castle.lava_y + 130 - get_viewport_rect().size.y / 2.0)
+
+
 # Up in the sky, the view rises with the floor the cat lands on. It does not move
 # during a jump.
 func _move_view(delta: float) -> void:
+	if _castle != null:
+		if _cat.is_on_floor() or _cat.held:
+			_view_target = _cat.position.y - 100
+		_view_y = lerpf(_view_y, _castle_view(_view_target), 1.0 - exp(-6.0 * delta))
+		# A long fall or a high flight must not leave the screen.
+		_view_y = clampf(_view_y, _castle_view(_cat.position.y - 240),
+			_castle_view(_cat.position.y + 200))
+		return
+
 	if _cave != null:
 		if _cat.is_on_floor():
 			_view_target = _cat.position.y - 100
@@ -232,6 +262,9 @@ func _follow_cat() -> void:
 # of the spiders' reach.
 func _remember_safe_spot() -> void:
 	if not _cat.is_on_floor():
+		return
+	if _castle != null:
+		_checkpoint = _castle.checkpoint(_cat.position, _checkpoint)
 		return
 	if _cave != null:
 		_checkpoint = _cave.entrance(_cat.position)    # of the room
@@ -372,6 +405,8 @@ func _show_texts() -> void:
 	# The maze of level 7 has no lever.
 	if _cave != null and (_plan.maze.is_empty() or _plan.maze.has("levers")):
 		help += "   " + tr("HELP_CAVE")
+	if _castle != null:
+		help += "   " + tr("HELP_CASTLE")
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
 	_update_medium_hud()
 	_message.text = tr("TIME_UP") if _time_up else ""

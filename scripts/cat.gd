@@ -27,6 +27,9 @@ var _buffer_left := 0.0
 var _blink_left := 0.0
 var _scratch_left := 0.0
 var _dropped: Array = []     # floors being dropped through: [floor, height left from]
+var held := false            # inside a cannon
+var _thrown := false         # by a spring or a cannon, until it lands
+var _gliding := false        # thrown far: it keeps its speed sideways
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
 
@@ -70,9 +73,35 @@ func scratch(at_x: float) -> void:
 	_sprite.play("scratch")
 
 
+## Goes out of sight, such as into the barrel of a cannon, until launched.
+func hold(at: Vector2) -> void:
+	held = true
+	position = at
+	velocity = Vector2.ZERO
+	visible = false
+
+
+## Thrown into the air. With `far`, it flies on until the player steers against it.
+func launch(speed: Vector2, far: bool) -> void:
+	held = false
+	visible = true
+	velocity = speed
+	_thrown = true
+	_gliding = far
+	_coyote_left = 0.0
+	_buffer_left = 0.0
+	if speed.x != 0:
+		_sprite.flip_h = speed.x > 0
+	reset_physics_interpolation()
+
+
 ## Back on solid ground, blinking for a moment.
 func respawn(at: Vector2) -> void:
 	_restore_floors(true)
+	held = false
+	visible = true
+	_thrown = false
+	_gliding = false
 	position = at
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
@@ -92,6 +121,8 @@ func show_blink(time_left: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if held:
+		return
 	_scratch_left -= delta
 	var playing := state == Mood.PLAYING and _scratch_left <= 0
 
@@ -111,21 +142,26 @@ func _physics_process(delta: float) -> void:
 
 	var direction := Input.get_axis("move_left", "move_right") if playing else 0.0
 
-	velocity.x = move_toward(velocity.x, direction * run_speed, acceleration * delta)
+	# Thrown far, only steering against the flight, or catching up, changes it.
+	var keeps := _gliding and (direction == 0 or (direction * velocity.x > 0
+		and absf(velocity.x) > run_speed))
+	if not keeps:
+		velocity.x = move_toward(velocity.x, direction * run_speed, acceleration * delta)
 	velocity.y = minf(velocity.y + gravity * delta, MAX_FALL_SPEED)
 
 	_coyote_left = COYOTE_TIME if is_on_floor() else _coyote_left - delta
 	_buffer_left = JUMP_BUFFER if playing and Input.is_action_just_pressed("jump") \
 		else _buffer_left - delta
 
-	if playing and _buffer_left > 0 and _coyote_left > 0:
+	# Not in the frame a cannon or a spring throws it: its own jump would replace the throw.
+	if playing and not _thrown and _buffer_left > 0 and _coyote_left > 0:
 		velocity.y = -jump_speed
 		_buffer_left = 0.0
 		_coyote_left = 0.0
 		Sound.play("jump", -4)
 
 	# Short tap = small hop, long press = full jump.
-	if Input.is_action_just_released("jump") and velocity.y < -jump_speed * 0.45:
+	if not _thrown and Input.is_action_just_released("jump") and velocity.y < -jump_speed * 0.45:
 		velocity.y = -jump_speed * 0.45
 
 	if playing and is_on_floor() and Input.is_action_just_pressed("move_down") and _drop_down():
@@ -134,6 +170,9 @@ func _physics_process(delta: float) -> void:
 	var was_airborne := not is_on_floor()
 	var fall_speed := velocity.y
 	move_and_slide()
+	if _thrown and (is_on_floor() or is_on_wall()):
+		_thrown = false
+		_gliding = false
 	if was_airborne and is_on_floor() and fall_speed > 300:
 		Sound.play("land", -3)
 	_restore_floors(false)
