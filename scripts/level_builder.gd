@@ -92,16 +92,17 @@ static func _add_tile(parent: Node2D, path: String, column: int, top: float, z: 
 # The base ground is solid. Every floor above it can be jumped through from
 # below and left with the Down key, so the cat can also walk underneath. With
 # `solid` they are blocks of earth down to the ground, as level 9 draws them.
-# Where the level has something under its ground, `base_until` is the column the
-# ground floor stops at, and the walls at both ends stop at the ground too.
+# Where the level has something under its ground, the ground floor is left out of
+# the columns from `hollow.x` to before `hollow.y`, and the walls at both ends
+# stop at the ground.
 static func _build_colliders(parent: Node2D, plan: LevelPlan, solid := false,
-		base_until := -1) -> void:
+		hollow := Vector2i.ZERO) -> void:
 	for layer in 3:
 		# One box per run of columns, so the cat never snags on tile seams.
 		var start := -1
 		for column in plan.width() + 1:
 			if column < plan.width() and plan.ground[column] >= layer \
-					and (layer > 0 or base_until < 0 or column < base_until):
+					and (layer > 0 or column < hollow.x or column >= hollow.y):
 				if start < 0:
 					start = column
 				continue
@@ -118,7 +119,7 @@ static func _build_colliders(parent: Node2D, plan: LevelPlan, solid := false,
 	# Invisible walls at both ends.
 	for column in [plan.left_wall_column, plan.right_wall_column]:
 		_add_box(parent, Rect2(column * Art.TILE - 10, -600, 20,
-			1400.0 if base_until < 0 else Art.GROUND_Y + 600))
+			1400.0 if hollow == Vector2i.ZERO else Art.GROUND_Y + 600))
 
 
 static func _add_box(parent: Node2D, rect: Rect2, floating := false) -> void:

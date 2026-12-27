@@ -17,7 +17,7 @@ class_name CartTrack
 const T := 96.0
 const SLOPE := 48.0    # what a slope drops or climbs in a tile
 
-## The ride is a switchback of LEGS, each made of these pieces. Each begins and
+## The ride is a switchback of LEGS, each made of these pieces. Each leg begins and
 ## ends with plain rail, so they can be moved about. The ropes come first: they
 ## teach the duck for free.
 const PIECES := {
@@ -32,23 +32,27 @@ const PIECES := {
 	"hop_duck": "---__------====------",
 	"chasm": "----___--------",
 	"duck_hop": "---====-----__------==-----",
+	"run": "----",
 	"boost": "--",
 }
 
-## Out of the vault and down, back under the mine the other way, then forward
-## again lower still, to where a great spring throws the cart out of the ground.
-## Each leg goes the other way from the one above, DROP below where that ends.
+## Out of the far left of the mine and down, forward under the whole of it, back,
+## then forward again lower still, to where a great spring throws the cart out of
+## the ground. The first leg goes FIRST_WAY, and each one after the other way from
+## the one above, DROP below where that ends.
+const FIRST_WAY := -1.0    # leftwards
 const LEGS := [
 	["dive"],
-	["hop", "gap", "ropes", "beam", "beams", "plunge", "two_gaps"],
-	["hop_duck", "plunge", "chasm", "duck_hop", "boost"],
+	["hop", "gap", "ropes", "beam", "beams"],
+	["plunge", "two_gaps"],
+	["hop_duck", "plunge", "chasm", "duck_hop", "run", "boost"],
 ]
 const DROP := 4 * T
 
 # Where the way up and the grass are, from the start of the ride: they fit the
-# mine of level 9 (see JungleGenerator.CHIMNEY).
-const LAUNCH_AT := -12.5 * T
-const SURFACE := -(21 * T - 18.0)
+# mine of level 9 (see MineMaze.CART and JungleGenerator.CHIMNEY).
+const LAUNCH_AT := 105.5 * T
+const SURFACE := -(23 * T - 18.0)
 
 var cells := ""
 var end := 0.0       # where the rail stops

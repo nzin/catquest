@@ -206,7 +206,7 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 		speed, "" if plays else " touching nothing", "out" if done else "STUCK",
 		frames * DT, turns, ride.bumps, ride.coins_taken, ride.coins_total, (at / T).snapped(
 		Vector2(0.1, 0.1))])
-	if not done or ride.bumps != expected or turns != 3:
+	if not done or ride.bumps != expected or turns != ride.tracks.size():
 		_fail("the ride at %d, %d bumps for %d, last on leg %d at tile %.1f" % [speed,
 			ride.bumps, expected, ride.leg, ride.cart.x / T])
 	if at.distance_to(ride.landing()) > 8:

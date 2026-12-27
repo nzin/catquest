@@ -63,7 +63,7 @@ var _hurt := 0.0
 var _spilled: Array[Dictionary] = []    # {coin, speed, age}
 var _duck := 0.0         # 0 upright, 1 down in the cart
 var _turned := 0.0       # how far the wheels have rolled
-var _way := 1.0          # which way the cart faces
+var _way := CartTrack.FIRST_WAY    # which way the cart faces
 var _at := Vector2.ZERO  # of the cart, from this node's origin
 var _flight := Vector2.ZERO
 var _switch := 0.0       # seconds into the drop to the next leg
@@ -83,7 +83,7 @@ func _init(cruise: float, part_of_level := false) -> void:
 	var at := Vector2.ZERO
 	for i in tracks.size():
 		_origins.append(at)
-		var way := 1.0 if i % 2 == 0 else -1.0
+		var way := _way_of(i)
 		at += Vector2(way * (tracks[i].end - STOP), tracks[i].height(tracks[i].end) + CartTrack.DROP)
 	track = tracks[0]
 	cart = Cart.new(track, cruise)
@@ -112,6 +112,7 @@ func set_cruise(speed: float) -> void:
 func board(who: Cat) -> void:
 	cat = who
 	cat.ride()
+	cat.face(_way > 0)
 	_lead = _ahead()
 	_show_tunnel(true)
 	_settle()
@@ -188,7 +189,12 @@ func landing() -> Vector2:
 
 
 func _place_of(x: float, y: float) -> Vector2:
-	return _origins[leg] + Vector2((1.0 if leg % 2 == 0 else -1.0) * x, y)
+	return _origins[leg] + Vector2(_way_of(leg) * x, y)
+
+
+# Which way this leg goes.
+static func _way_of(number: int) -> float:
+	return CartTrack.FIRST_WAY if number % 2 == 0 else -CartTrack.FIRST_WAY
 
 
 # The bottom of the last leg, where the spring is.
@@ -234,14 +240,13 @@ func _roll(delta: float) -> void:
 
 # The rail tips the cart down to the leg below, which goes the other way.
 func _drop(delta: float) -> void:
-	var from := _origins[leg] + Vector2((1.0 if leg % 2 == 0 else -1.0) * (track.end - STOP),
-		track.height(track.end))
+	var from := _origins[leg] + Vector2(_way_of(leg) * (track.end - STOP), track.height(track.end))
 	var seconds := 0.25 + sqrt(2.0 * CartTrack.DROP / Cart.GRAVITY)
 	_switch += delta
 	var fallen := maxf(0.0, _switch - 0.25)    # a moment against the buffer first
 	_at = Vector2(from.x, from.y + minf(CartTrack.DROP, 0.5 * Cart.GRAVITY * fallen * fallen))
 	if _switch >= 0.25:
-		_turn(1.0 if (leg + 1) % 2 == 0 else -1.0)
+		_turn(_way_of(leg + 1))
 	if _switch < seconds:
 		return
 	leg += 1
@@ -265,8 +270,8 @@ func _fly(delta: float) -> void:
 	_flight.y += (RISE_GRAVITY if _flight.y < 0 else Cart.GRAVITY) * delta
 	_flight.x = DRIFT if _out else 0.0
 	_at += _flight * delta
-	# Through the floors of the mine, then the grass.
-	for row: int in [21, 14, 7, 0]:
+	# Through the rock, as high as the floors of the mine, then the grass.
+	for row: int in [23, 15, 7, 0]:
 		var floor_y := CartTrack.SURFACE + row * T
 		if _flight.y < 0 and before >= floor_y and _at.y < floor_y:
 			_debris(Vector2(_at.x, floor_y))
@@ -446,7 +451,7 @@ func _layer(z: int, painter: Callable, parent: Node = self) -> Node2D:
 func _build_leg(i: int) -> void:
 	var node := Node2D.new()
 	node.position = _origins[i]
-	node.scale.x = 1.0 if i % 2 == 0 else -1.0
+	node.scale.x = _way_of(i)
 	add_child(node)
 	_nodes.append(node)
 	_layer(-12, _draw_trestle.bind(tracks[i]), node)    # behind the rock of the vault

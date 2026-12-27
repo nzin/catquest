@@ -93,6 +93,7 @@ CHECKED = $(shell expr $(MAZES) \* 5)
 check-maze: check-godot import
 	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED) 7
 	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED) 8
+	"$(GODOT)" --headless --path . -s tools/maze.gd -- check $(CHECKED) 9
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES) 7
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/maze.gd -- play $(MAZES) 8
 

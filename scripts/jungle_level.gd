@@ -66,6 +66,7 @@ var _great_hint: Label
 var _loaded := false           # the cat is in it
 var _flight := -1.0            # seconds in the air out of it, or -1
 var _map: MineMap
+var _all_spiders: Array[Spider] = []    # of the floor, the trees and the mine
 var _hop := -1.0               # seconds into the hop out of the cart, or -1
 var _hop_from: Vector2
 var _hop_to: Vector2
@@ -96,6 +97,7 @@ static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Ju
 	level._build_mine()    # first: the grass goes over its top row
 	level._build_above(on_chest)
 	level._build_hud()
+	level._all_spiders.assign(level._spiders + level._mine.spiders)
 	return level
 
 
@@ -135,7 +137,7 @@ func _enter(now: String) -> void:
 # ------------------------------------------------------------- what Main asks
 
 func spiders() -> Array[Spider]:
-	return _spiders
+	return _all_spiders
 
 
 # Nothing on the cart ride can.
@@ -149,26 +151,12 @@ func fell(at: Vector2) -> bool:    # into the water: there is none over the mine
 
 
 ## Where to come back to: the floor at the start of the piece of the trees, the
-## end of the mine's room the cat came in by, or the last safe spot of the floor.
+## side of the mine's room the cat came in by, or the last safe spot of the floor.
 func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 	var column := at.x / T
 	if area == "mine":
-		var local := at - _mine.position
-		column = local.x / T
-		var row := local.y / T
-		for room: Dictionary in _data.mine.rooms:
-			if column >= room.from and column < room.to and row <= room.floor + 0.1 \
-					and row > room.floor - 6:
-				# The end it last stood at: the one it came in by.
-				if column < room.from + 3:
-					return _mine.position + Vector2(room.from + 0.5, room.floor) * T
-				if column >= room.to - 3:
-					return _mine.position + Vector2(room.to - 0.5, room.floor) * T
-				return current
-		for floor_row: int in JungleGenerator.FLOORS:
-			if absf(row - floor_row) < 0.05:
-				return _mine.position + Vector2(JungleGenerator.SPAWN_COLUMN + 0.5, floor_row) * T
-		return current
+		return _mine.position + _mine.back    # the side of the room it came in by
+
 	if area == "ride":
 		return current
 
@@ -249,7 +237,7 @@ func _view_of_area() -> Vector2:
 	var x := cat.position.x
 	if area == "mine":
 		var left := _mine.position.x + half.x - T
-		var wide := JungleGenerator.MINE_WIDE * T
+		var wide := MineMaze.TILES_WIDE * T
 		x = clampf(x, left, maxf(left, _mine.position.x + wide + T - half.x))
 	return Vector2(x, _view_y)
 
@@ -366,8 +354,7 @@ func _stand(at: Vector2) -> void:
 # The cart waits in the vault, its rails running on under the mine.
 func _park_ride() -> void:
 	_ride = CartRide.new(RIDE_SPEED, true)
-	_ride.position = _mine.position + Vector2((JungleGenerator.VAULT_CART + 0.5) * T,
-		JungleGenerator.FLOORS[2] * T - 18)
+	_ride.position = _mine.position + _data.mine.cart * T - Vector2(0, 18)
 	_ride.changed.connect(func() -> void: coins_changed.emit())
 	add_child(_ride)
 
@@ -421,7 +408,7 @@ func _leave_ride() -> void:
 	for i in taken:
 		_on_coin.call()
 	coins_changed.emit()
-	var at := CastleParts.px(_mine.position.x / T + JungleGenerator.CHIMNEY - 1.5, 0.0)
+	var at := CastleParts.px(_data.mine_left + JungleGenerator.CHIMNEY - 1.5, 0.0)
 	var cover := JungleParts.planks(3 * T)
 	cover.position = at
 	cover.z_index = -4
@@ -444,21 +431,23 @@ func _is_hole(column: int) -> bool:
 
 
 func _step_mine() -> void:
-	var lit := [_mine.pulled(JungleGenerator.LAMP_WIRES[0]),
-		_mine.pulled(JungleGenerator.LAMP_WIRES[1])]
+	var feet := cat.position - _mine.position
+	if area == "mine":
+		_mine.follow(feet)
+
+	var lit := [_mine.pulled(MineMaze.LAMP_WIRES[0]), _mine.pulled(MineMaze.LAMP_WIRES[1])]
 	if lit != _lit:
 		_lit = lit
 		_lamps.queue_redraw()
 		if lit[0] and lit[1]:
-			_mine.set_gates(JungleGenerator.VAULT_WIRE, true)
+			_mine.set_gates(MineMaze.VAULT_WIRE, true)
 			told.emit("VAULT_OPEN")
 		else:
 			told.emit("LAMP_ONE")
 
-	var feet := cat.position - _mine.position
 	if keys.blue and _ride.state == CartRide.Run.WAITING and cat.is_on_floor() \
 			and absf(cat.position.x - _ride.position.x) < 50 \
-			and absf(feet.y - JungleGenerator.FLOORS[2] * T) < 8:
+			and absf(feet.y - _data.mine.cart.y * T) < 8:
 		_start_ride()
 
 
@@ -505,7 +494,7 @@ func _add_coin(parent: Node, at: Vector2) -> void:
 func _build_hud() -> void:
 	var cover := CanvasLayer.new()    # under the HUD of Main, which comes after
 	add_child(cover)
-	_map = MineMap.create(self, _data.mine)
+	_map = MineMap.create_map(self, _mine, _data.mine)
 	_map.visible = false
 	cover.add_child(_map)
 
@@ -559,19 +548,19 @@ func _build_mine() -> void:
 	var plan := LevelPlan.new()
 	plan.seed_value = _plan.seed_value
 	plan.cave = mine.cave
-	plan.maze = {"wires": mine.wires}
+	plan.maze = mine.maze
+	plan.floors.assign(mine.floors)
 	_mine = MineCave.create_mine(plan, _on_coin)
 	_mine.position = Vector2(_data.mine_left * T, Art.GROUND_Y)
 	add_child(_mine)
 
-	var bottom: int = JungleGenerator.FLOORS[2]
-	_blue_key = _add_key(_mine, "blue", Vector2(JungleGenerator.VAULT_KEY + 0.5,
-		bottom - 0.55) * T)
+	_blue_key = _add_key(_mine, "blue", mine.key * T)
 	_fish_below = _add_fish(_mine, mine.fish * T)
 
-	# The tunnel is for the cart only: the cat stops where the floor does.
-	_mine.add_child(CastleParts.box(Rect2(JungleGenerator.TUNNEL * T,
-		(bottom - 6) * T, 20, 6 * T), false))
+	# The way out on the left is for the cart only: the cat stops where the floor
+	# does.
+	_mine.add_child(CastleParts.box(Rect2(-20, (mine.cart.y - CaveMaze.FLOOR) * T,
+		20, CaveMaze.FLOOR * T), false))
 	_park_ride()
 
 	# The two lamps over the vault gate, one for each lever.
@@ -647,8 +636,9 @@ func _build_above(on_chest: Callable) -> void:
 	_above = Node2D.new()
 	add_child(_above)
 	LevelBuilder._build_water(_above, _plan, true)
-	# Over the mine its own rock holds the cat up, open where the shaft is.
-	LevelBuilder._build_colliders(_above, _plan, true, _data.mine_left)
+	# Over the mine its own rock holds the cat up, open where the hole is.
+	LevelBuilder._build_colliders(_above, _plan, true,
+		Vector2i(_data.mine_left, _data.mine_left + MineMaze.TILES_WIDE))
 	_layer(-10, _draw_ground)
 	_trees = _layer(-14, _draw_trees)
 	_decorate()
@@ -826,7 +816,8 @@ func _draw_ground(node: Node2D) -> void:
 		var y := Art.surface_y(h)
 		var half := Rect2((column % 2) * 256.0, 0, 256, 256)
 		# Over the mine the earth stops at the grass: its rooms are below.
-		var over_mine: bool = column >= _data.mine_left
+		var over_mine: bool = column >= _data.mine_left \
+			and column <= _data.mine_left + JungleGenerator.CHIMNEY + 1
 		if h == 0 and _is_hole(column):
 			continue
 		for row in range(1, h + (1 if over_mine else 5)):

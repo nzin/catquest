@@ -17,15 +17,15 @@ Numbers are starting values.
 | Mine map | Small, top right, only underground, rooms shown once visited |
 | Jungle | Three themed groves joined by rope conveyors; the key is in the third |
 | Falling from the trees | Safe: the cat only loses height |
-| Mine | A central shaft and three short branches |
+| Mine | A maze like that of level 8, drawn from the map number |
 | Minecart | The way out, with the mine key: it rolls by itself, jump and duck |
-| Cart route | A switchback under the mine, then up through the grass by the castle |
+| Cart route | Out of the far left of the maze, to and fro under it, up by the castle |
 | Big moments | The cart bursts out of the ground; a cannon shot to the castle |
 | Danger on the ride | None can kill: a miss costs coins |
 | Difficulty | Teach a thing where it cannot kill, then test it |
 | Secrets | Three golden fish |
 | Length | More than 10 minutes, restarting at the grove or room |
-| Maps | Pieces inside each area change with the seed; skeleton and order do not |
+| Maps | The pieces of the groves and the whole mine change with the seed; the order of the parts does not |
 | Numbering | This is level 9; the Sky Castle becomes level 10 |
 | Code base | The committed Sky Castle code; the uncommitted trial work is not used |
 | First thing built | The minecart ride |
@@ -40,13 +40,13 @@ Numbers are starting values.
                 +-------------------------------------+    |
                                                       v    |
   start ==== floor: clearing ===== under the trees ==> [hole] tree CASTLE [door][door] chest
- ------------------------------------------------------ |  | ------ ^ ------------------
-                                             MINE      shaft        |
-                                   hazard branch <------|  |-----> lever branch
-                                        bonus end <-----|  |-----> vault (KEY, cart)
-                                                                    |       |
-                                         +---<---- leg 2 ------<----|---<---+ dive
-                                         +--->---- leg 3, great spring
+ -------------------------------------------------------------| |------- ^ ------------
+          MINE   maze of 6 x 3 rooms              way in (top right)        |
+                                                                            |
+    +-<- dive --- vault (KEY, cart), bottom left                            |
+    +--->---- leg 2 ---->----+                                              |
+          +----<---- leg 3 --+                                              |
+          +----------------->---- leg 4, great spring ----------------------+
 ```
 
 The groves run **back** over the floor, from the giant tree towards the start.
@@ -90,27 +90,32 @@ Each grove is three or four pieces, and each teaches one thing.
   flies over the three groves to the castle gate. It is a scripted flight: a real
   ballistic shot cannot go 100 tiles.
 
-### 3. The mine (about 4 to 5 min)
+### 3. The mine
 
 The mine lies in the soil under the grass: its top row is the ground the cat
 walks on, and nothing of it shows but the hole. The view follows the cat down.
-Above the first floor, narrow ledges on either side of the shaft lead back out;
-down its middle it is a clear drop. A small map, top right, shows the rooms
-visited where they lie, stubs for the ways not taken, the levers, the two lamps,
-the vault gate, the key, the cart, the golden fish and the way out
-(`scripts/mine_map.gd`).
+Above the floor of the first room, narrow ledges on either side of the hole lead
+back out; down its middle it is a clear drop.
 
-| Place | What the cat does |
+It is a maze as in level 8 (`scripts/mine_maze.gd`): 6 rooms by 3, two of them
+two rooms high, with ways up and down and dead ends.
+
+| In the maze | What it does |
 | --- | --- |
-| Shaft (hub) | Sees the vault gate with its two dark lamps, one per branch |
-| Lever branch | Levers that open and close plank gates; lights lamp 1 |
-| Hazard branch | Bats, crumbling planks, spikes; a lever lights lamp 2 |
-| Bonus end | A side way with coins and the golden fish |
-| Vault | The key, and the cart waiting on its rails |
+| Way in | The top right room, under the hole |
+| Three numbered levers | Each opens the gate of its number, somewhere else |
+| Two plate rooms at most | A plate holds the gate of its room for a few seconds |
+| Dangers | Pits, crumbling bridges, bats, spiders, spikes; a death brings the cat back to the side of the room |
+| Two lamp levers | At dead ends far from the way in and from each other; both lamps open the vault |
+| Vault | The far bottom left room: the key, and the cart on its rails |
+| Golden fish | In another dead end, or the farthest room left |
 
-About six to eight rooms, two or three per branch.
+A small map, top right, only underground, shows it as in level 8, rooms once
+visited and stubs for the ways not taken, with the lamp levers (white diamonds),
+the two lamps over the vault gate, the key, the cart, the golden fish and the way
+out (`scripts/mine_map.gd`). No icicles: there is no ice down a mine.
 
-### 4. The minecart (about 40 s)
+### 4. The minecart (about 45 s)
 
 The cat sits in the cart, which rolls by itself. Space hops the cart; holding Down
 sinks the cat into it, under a low beam.
@@ -125,13 +130,15 @@ sinks the cat into it, under a low beam.
 
 The route is a switchback, all of it really under the level:
 
-1. **Dive:** out of the vault to the right and down eight tiles, to a buffer.
-2. **Back to the left**, four tiles lower: a hop, another, hanging ropes, a beam,
-   two beams, a plunge, two gaps close together.
-3. **Right again**, lower still: hop and duck close together, a plunge, a wide
-   gap, the last mix, and a great spring.
+1. **Dive:** out of the far left of the maze, leftwards and down eight tiles, to
+   a buffer.
+2. **To the right**, four tiles lower, under the mine: a hop, another, hanging
+   ropes, a beam, two beams.
+3. **Back to the left:** a plunge, two gaps close together.
+4. **Right again**, lower still, all the way to the castle: hop and duck close
+   together, a plunge, a wide gap, the last mix, and a great spring.
 
-The spring throws the cart up the old timbers, through the floors of the mine and
+The spring throws the cart up the old timbers past the right end of the mine and
 out of the grass between the giant tree and the doors. The cat hops out, the cart
 stays there, and planks cover the hole.
 
@@ -149,9 +156,9 @@ extra fight: the cannon or the cart just before is the finale.
 
 - **One new thing at a time**, first where a miss costs nothing.
 - **Coins show the way:** arcs over gaps, a trail along the right spring.
-- **A breather after each test:** conveyor ride, arriving at the shaft.
-- **The goal is seen early:** the doors before the loops, the vault gate before
-  the branches, the key before the cat can reach it.
+- **A breather after each test:** conveyor ride, the plain rooms of the maze.
+- **The goal is seen early:** the doors before the loops, the vault and its dark
+  lamps on the map once the cat has been beside them.
 - **Each loop ends with a ride**, then the doors open: the reward comes at once.
 - **Golden fish**, one per area, behind a harder or hidden way. All three give a
   life (medium difficulty).
@@ -161,9 +168,8 @@ extra fight: the cannon or the cart just before is the finale.
 | Changes | Does not change |
 | --- | --- |
 | Which 3 or 4 pieces fill each grove, and their order | Grove order and theme |
-| Which rooms fill each mine branch | Shaft, three branches, vault |
-|  | The ride |
-| Where the three fish are | Castle gate and floor clearing |
+| The whole maze of the mine | Its size, its way in and its vault |
+| Where the three fish are | The ride, castle gate and floor clearing |
 
 Every piece of a grove is entered and left at the same height, so any order works
 (the rule of the cave rooms of levels 5 to 8). Start with two pieces per slot,
@@ -173,7 +179,8 @@ add more once the level is fun.
 
 | Part | Where |
 | --- | --- |
-| Pieces of the groves and rooms of the mine, each with its route | `scripts/jungle_pieces.gd` |
+| Pieces of the groves, each with its route | `scripts/jungle_pieces.gd` |
+| The maze of the mine | `scripts/mine_maze.gd`, after `cave_big_maze.gd` |
 | Layout from the seed | `scripts/jungle_generator.gd` |
 | The level: above, underground and the ride; doors, keys, camera | `scripts/jungle_level.gd` |
 | Rope conveyor, crumbling planks, thorns, keys, golden fish | `scripts/jungle_parts.gd` |
@@ -189,10 +196,9 @@ Where the build differs from the plan above:
 - The giant tree's springboard sits on a board above the floor, so that the cat
   can walk under it to the doors.
 - Each grove has two pieces (one that teaches, one that tests), each picked from
-  two. Each mine branch has two rooms picked from three.
-- The bats of the mine fly a little higher than in the Ice Caverns, and the one
-  over the crumbling planks only covers the middle: with its full sweep there was
-  no fair moment to cross.
+  two.
+- The mine was first a shaft with three branches of hand-drawn rooms; it is now a
+  maze drawn from the map number. Its rooms are the verified ones of level 8.
 - No new music or sounds: the mine and the ride use the cave music.
 - Added after the first play: floating islands (the art of levels 3 and 4) over
   the floor at the start. An upper canopy above the groves was tried and taken
@@ -201,13 +207,13 @@ Where the build differs from the plan above:
 ## Still to do
 
 - Play it: time it, and tune the speed of the ride, the groves and the mine.
-- Add pieces to the groves and rooms to the mine once it is fun.
+- Add pieces to the groves once it is fun.
 
 ## Open points
 
 - **Lives in medium difficulty.** Three lives for a level of 12 minutes is harsh.
   Built as proposed: each key found gives one life, and so do the three fish.
-- **Time.** If a first run takes more than 15 minutes, cut a piece per grove
-  before raising the clock.
+- **Time.** The clock is 20 minutes, raised from 15 for the maze: the checker,
+  which knows the way, needs 7 to 10. Time a first run by hand.
 - **Other plans numbered 9 and 10** (the volcano and avalanche branches, the Fire
   Keep draft): their numbers have to be settled before merging.
