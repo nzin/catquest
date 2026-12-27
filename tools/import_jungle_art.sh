@@ -72,10 +72,12 @@ keep "$(find "$spikes" -name small_wood_spike.png | head -1)" jungle/thorn
 keep "$door/key_02.png" jungle/key_gold
 keep "$door/key_01.png" jungle/key_blue
 
-# The house at the end.
+# The hollow tree at the end.
 keep "$castle/PROPS/windows_and_doors/round_window.png" jungle/round_window
 keep "$castle/PROPS/props/flags/drapes.png" jungle/drapes
-keep "$castle/TOWER_CREATION_PARTS/small_pillar.png" jungle/chimney
+keep "$jungle/trees/branch_leaves_dark_green.png" jungle/crown_dark
+keep "$jungle/trees/branch_leaves_bright_green.png" jungle/crown_bright
+keep "$jungle/trees/light_trees/old_cut_no_leaves.png" jungle/knot
 
 # The mine.
 for i in 1 2 3; do

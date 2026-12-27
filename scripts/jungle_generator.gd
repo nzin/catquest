@@ -15,7 +15,7 @@ const CLEARING := 36      # the floor before the trees: the only deadly part of 
 const BUD_H := 1.5        # the little boards the springboards of the floor sit on;
 # those of the second and third groves ("buds") appear once the grove is reached
 
-# The house at the end, from where the floor before it begins.
+# The hollow tree at the end, from where the floor before it begins.
 const GIANT_SPRING := 0.5
 const LANDING := 9.0      # where the great cannon sets the cat down
 const DOOR_1 := 12.0
@@ -24,7 +24,7 @@ const DOOR_2 := 17.0
 const CHEST := 21.5
 const END := 23.5
 
-# The mine lies under the grass by the house (MineMaze): its row 0 is the ground
+# The mine lies under the grass by the hollow tree (MineMaze): its row 0 is the ground
 # the cat walks on. Its way in is near its right end, the cart at its left.
 const MINE_AT := -107             # its left column, from the gate
 # Columns of the mine open to the sky: that of its hole, and past its right end
@@ -145,7 +145,7 @@ static func _clearing_islands(jungle: Dictionary, random: RandomNumberGenerator)
 
 
 # The trees are seen from the start, but the way up is the giant tree by the
-# house: arrow signs lead along the floor to it, one pointing down at the hole
+# tree: arrow signs lead along the floor to it, one pointing down at the hole
 # of the mine and the last one up. They stand on flat ground, clear of crates,
 # low coins and boards.
 static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:

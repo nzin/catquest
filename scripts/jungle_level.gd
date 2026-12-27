@@ -1,10 +1,10 @@
 class_name JungleLevel
 extends Node2D
 ## Level 9, the Jungle and the Mine: builds what JungleGenerator laid out and
-## runs it. A house under a hill (JungleHouse) with two locked doors: one key is
-## at the far end of the trees, the other deep in the mine.
+## runs it. A home in a hollow tree (JungleHouse) with two locked doors: one key
+## is at the far end of the trees, the other deep in the mine.
 ##
-## The mine lies under the grass, by the house: one world, the cat drops down a
+## The mine lies under the grass, by the hollow tree: one world, the cat drops down a
 ## hole and climbs back, and the camera follows. `area` says where it is: "above",
 ## in the "mine", or on the cart "ride" out of it. Main asks `hurts`, `fell`,
 ## `checkpoint`, `spiders`, and for the camera `move_view` and `view_at`.

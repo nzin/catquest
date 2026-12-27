@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgavnekiuu1h7"
-path="res://.godot/imported/chimney.png-5a35f95f60251859ac7c1f4691ca6ea3.ctex"
+uid="uid://bs808afunbicg"
+path="res://.godot/imported/crown_dark.png-10f99cb7ef37a74a8cb336bd505b53c1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/jungle/chimney.png"
-dest_files=["res://.godot/imported/chimney.png-5a35f95f60251859ac7c1f4691ca6ea3.ctex"]
+source_file="res://art/jungle/crown_dark.png"
+dest_files=["res://.godot/imported/crown_dark.png-10f99cb7ef37a74a8cb336bd505b53c1.ctex"]
 
 [params]
 

@@ -1,6 +1,6 @@
 # Level 9: the Jungle and the Mine (plan)
 
-The cat walks through the jungle to a house under a hill with two locked doors. One key is
+The cat walks through the jungle to a home in a hollow tree with two locked doors. One key is
 high in the trees, the other deep in a mine. Either can be fetched first.
 
 Status: the whole level is built and playable (`START_LEVEL=9 make run`), and
@@ -11,16 +11,16 @@ Numbers are starting values.
 
 | Subject | Choice |
 | --- | --- |
-| Shape | A floor leading to the house, with one loop above and one below |
-| Entries | An open shaft and the giant tree, both by the house: no long walk back |
-| Mine | In the soil under the house, one world: drop in, climb out, no fade |
+| Shape | A floor leading to the hollow tree, with one loop above and one below |
+| Entries | An open shaft and the giant tree, both by the hollow tree: no long walk back |
+| Mine | In the soil under the hollow tree, one world: drop in, climb out, no fade |
 | Mine map | Small, top right, only underground, rooms shown once visited |
 | Jungle | Three themed groves joined by rope conveyors; the key is in the third |
 | Falling from the trees | Safe: the cat only loses height |
 | Mine | A maze like that of level 8, drawn from the map number |
 | Minecart | The way out, with the mine key: it rolls by itself, jump and duck |
-| Cart route | Out of the far left of the maze, to and fro under it, up by the house |
-| Big moments | The cart bursts out of the ground; a cannon shot to the house |
+| Cart route | Out of the far left of the maze, to and fro under it, up by the hollow tree |
+| Big moments | The cart bursts out of the ground; a cannon shot to the hollow tree |
 | Danger on the ride | None can kill: a miss costs coins |
 | Difficulty | Teach a thing where it cannot kill, then test it |
 | Secrets | Three golden fish |
@@ -39,7 +39,7 @@ Numbers are starting values.
                 |  cannon shot                             | giant tree
                 +-------------------------------------+    |
                                                       v    |
-  start ==== floor: clearing ===== under the trees ==> [hole] tree HOUSE [door][door] chest
+  start ==== floor: clearing ===== under the trees ==> [hole] tree HOLLOW [door][door] chest
  -------------------------------------------------------------| |------- ^ ------------
           MINE   maze of 6 x 3 rooms              way in (top right)        |
                                                                             |
@@ -51,7 +51,7 @@ Numbers are starting values.
 
 The groves run **back** over the floor, from the giant tree towards the start.
 The player walks under them first and sees what is up there, and the cannon shot
-from the third grove crosses the whole jungle back to the house.
+from the third grove crosses the whole jungle back to the hollow tree.
 
 ## Play, part by part
 
@@ -63,11 +63,11 @@ A normal platform level, about 120 tiles.
   warms up the player and is the only deadly part of the floor.
 - **Under the trees:** terraces, crates and coins, **no water and no spiders**, so
   that a fall from any grove is harmless. Ledges above are out of jumping reach.
-- **By the house:** the hole of the mine, the giant tree with its springboard and
+- **By the hollow tree:** the hole of the mine, the giant tree with its springboard and
   the two doors, close together. A short look at the doors says what to do.
 
 The trees are in sight from the start but cannot be reached from there: **arrow
-signs** on the floor lead right to the giant tree by the house. One points down
+signs** on the floor lead right to the giant tree by the hollow tree. One points down
 at the hole of the mine, the last one up at the springboard. The hole is three
 tiles wide: jump it, or drop in.
 
@@ -87,7 +87,7 @@ Each grove is three or four pieces, and each teaches one thing.
   level that is not there until the cat has reached that grove: it then appears
   on its board. A fall costs one bounce, and no grove can be skipped.
 - **The cannon shot:** taking the key, the cat hops into a last big cannon and
-  flies over the three groves to the house. It is a scripted flight: a real
+  flies over the three groves to the hollow tree. It is a scripted flight: a real
   ballistic shot cannot go 100 tiles.
 
 ### 3. The mine
@@ -135,7 +135,7 @@ The route is a switchback, all of it really under the level:
 2. **To the right**, four tiles lower, under the mine: a hop, another, hanging
    ropes, a beam, two beams.
 3. **Back to the left:** a plunge, two gaps close together.
-4. **Right again**, lower still, all the way to the house: hop and duck close
+4. **Right again**, lower still, all the way to the hollow tree: hop and duck close
    together, a plunge, a wide gap, the last mix, and a great spring.
 
 The spring throws the cart up the old timbers past the right end of the mine and
@@ -146,10 +146,11 @@ A missed hop bounces the cart out of the gap, and a hit beam knocks the cat down
 both spill coins, and the ride goes on. Hanging ropes come before the first beam,
 to learn the duck for free.
 
-### 5. The house
+### 5. The hollow tree
 
-A burrow house under a grassy hill, cut open. The outer door is its front door,
-under the eave, with nothing but open ground before it.
+A home carved inside one giant trunk, cut open, with leaves overhead. The outer
+door is its front door, at the left edge of the trunk, with nothing but open
+ground before it.
 
 The **first key brought opens the outer door, the second the inner one**, whatever
 their order, so the first loop always shows progress. Behind them, the chest. No
@@ -172,7 +173,7 @@ extra fight: the cannon or the cart just before is the finale.
 | --- | --- |
 | Which 3 or 4 pieces fill each grove, and their order | Grove order and theme |
 | The whole maze of the mine | Its size, its way in and its vault |
-| Where the three fish are | The ride, the house and the floor clearing |
+| Where the three fish are | The ride, the hollow tree and the floor clearing |
 
 Every piece of a grove is entered and left at the same height, so any order works
 (the rule of the cave rooms of levels 5 to 8). Start with two pieces per slot,
