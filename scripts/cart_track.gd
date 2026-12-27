@@ -17,28 +17,38 @@ class_name CartTrack
 const T := 96.0
 const SLOPE := 48.0    # what a slope drops or climbs in a tile
 
-## The ride is made of these, in the order of RIDE. Each begins and ends with
-## plain rail, so they can be moved about. The ropes come first: they teach the
-## duck for free.
+## The ride is a switchback of LEGS, each made of these pieces. Each begins and
+## ends with plain rail, so they can be moved about. The ropes come first: they
+## teach the duck for free.
 const PIECES := {
-	"start": "------------",
+	"dive": "-----\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\---",
 	"hop": "------__--------",
 	"gap": "----__--------",
 	"ropes": "------~~~~------",
 	"beam": "------====------",
 	"beams": "---===----===-----",
-	"rest": "-------------",
-	"hop_duck": "---__------====------",
+	"plunge": "---\\\\\\\\\\\\\\\\----",
 	"two_gaps": "----__-----__------",
-	"duck_hop": "---====-----__------==-----",
-	"downhill": "---\\\\\\\\\\\\----",
+	"hop_duck": "---__------====------",
 	"chasm": "----___--------",
-	"rush": "--===----___------==------",
-	"way_out": "----\\\\\\\\--////",
+	"duck_hop": "---====-----__------==-----",
+	"boost": "--",
 }
 
-const RIDE := ["start", "hop", "gap", "ropes", "beam", "beams", "rest",
-	"hop_duck", "two_gaps", "duck_hop", "downhill", "chasm", "rush", "way_out"]
+## Out of the vault and down, back under the mine the other way, then forward
+## again lower still, to where a great spring throws the cart out of the ground.
+## Each leg goes the other way from the one above, DROP below where that ends.
+const LEGS := [
+	["dive"],
+	["hop", "gap", "ropes", "beam", "beams", "plunge", "two_gaps"],
+	["hop_duck", "plunge", "chasm", "duck_hop", "boost"],
+]
+const DROP := 4 * T
+
+# Where the way up and the grass are, from the start of the ride: they fit the
+# mine of level 9 (see JungleGenerator.CHIMNEY).
+const LAUNCH_AT := -12.5 * T
+const SURFACE := -(21 * T - 18.0)
 
 var cells := ""
 var end := 0.0       # where the rail stops
@@ -48,11 +58,25 @@ var ropes: Array[Vector2] = []
 var _heights := PackedFloat32Array()    # at the left of each cell, and at the end
 
 
-static func ride(names: Array = RIDE) -> CartTrack:
+static func ride(names: Array) -> CartTrack:
 	var text := ""
 	for name: String in names:
 		text += PIECES[name]
 	return CartTrack.new(text)
+
+
+## The track of each leg.
+static func legs() -> Array[CartTrack]:
+	var found: Array[CartTrack] = []
+	for names: Array in LEGS:
+		found.append(ride(names))
+	return found
+
+
+## How many coins hang along the whole ride.
+static func coin_count() -> int:
+	return legs().reduce(func(sum: int, leg: CartTrack) -> int:
+		return sum + leg.coins().size(), 0)
 
 
 func _init(text: String) -> void:

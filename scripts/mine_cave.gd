@@ -41,8 +41,8 @@ func _build_background() -> void:
 	var size := Vector2(_plan.cave[0].length() * T, height)
 	var dark := ColorRect.new()
 	dark.color = Color("1b1612")
-	dark.position = Vector2(-20 * T, -12 * T)
-	dark.size = size + Vector2(40 * T, 24 * T)
+	dark.position = Vector2(-20 * T, 0)    # nothing over the grass
+	dark.size = size + Vector2(40 * T, 12 * T)
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dark.z_index = -22
 	backdrop.add_child(dark)

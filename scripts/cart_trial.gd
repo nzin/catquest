@@ -21,7 +21,7 @@ func _ready() -> void:
 	process_physics_priority = 10    # after the ride has moved
 	if cruise == 0:
 		cruise = _starting_speed()
-	ride = CartRide.new(CartTrack.ride(), cruise)
+	ride = CartRide.new(cruise)
 	add_child(ride)
 	var cat: Cat = load("res://scenes/Cat.tscn").instantiate()
 	add_child(cat)
@@ -55,7 +55,7 @@ func _physics_process(_delta: float) -> void:
 		- int(Input.is_action_just_pressed("move_left"))
 	if faster != 0:
 		cruise = clampf(cruise + faster * STEP, SLOWEST, FASTEST)
-		ride.cart.cruise = cruise
+		ride.set_cruise(cruise)
 
 
 func _follow() -> void:

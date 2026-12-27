@@ -50,7 +50,11 @@ func _fail(what: String) -> void:
 # ------------------------------------------------------------- the hazards
 
 func _check_hazards(speed: float) -> void:
-	var track: RefCounted = _track.ride()
+	for leg: RefCounted in _track.legs():
+		_check_leg(leg, speed)
+
+
+func _check_leg(track: RefCounted, speed: float) -> void:
 	var windows := PackedStringArray()
 	for i in track.gaps.size():
 		var gap: Vector2 = track.gaps[i]
@@ -110,10 +114,11 @@ func _misses(track: RefCounted, speed: float, hazard: Vector2, takeoff: float,
 # rails.
 func _check_mashing() -> void:
 	var random := RandomNumberGenerator.new()
-	var track: RefCounted = _track.ride()
+	var tracks: Array = _track.legs()
 	var lowest := 0.0
 	for round in 300:
 		random.seed = round
+		var track: RefCounted = tracks[round % tracks.size()]
 		var cart: RefCounted = _cart.new(track, random.randf_range(SPEEDS[0], SPEEDS[-1]))
 		var down := false
 		var steps := 0
@@ -145,17 +150,13 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 	root.add_child(trial)
 	current_scene = trial
 	var ride: Node = trial.ride
-	var track: RefCounted = ride.track
 	var takeoffs: Array[float] = []
-	for gap: Vector2 in track.gaps:
-		var found := _takeoffs(track, speed, gap)
-		takeoffs.append(found[found.size() / 2] if not found.is_empty() else gap.x)
-
-	# Where to take the pictures, in tiles: the first of each thing, then outside.
-	var pictures: Array[float] = [0.3, track.gaps[0].x / T + (0.0 if plays else 1.6),
-		track.ropes[0].x / T - 2.0, track.beams[0].x / T + 1.0,
-		track.cells.find("\\") + 3.0, track.end / T - 2.0, track.end / T + 4.0]
+	var leg := -1
+	var turns := 0
 	var taken := 0
+	var misses := 0
+	for one: RefCounted in ride.tracks:
+		misses += one.gaps.size() + one.beams.size()
 	for i in 3:
 		await physics_frame
 	Input.action_press("jump")
@@ -168,20 +169,29 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 		held += 1
 		if held == 20:
 			Input.action_release("jump")
+		if ride.leg != leg:
+			leg = ride.leg
+			turns += 1
+			takeoffs.clear()
+			next = 0
+			for gap: Vector2 in ride.track.gaps:
+				var found := _takeoffs(ride.track, speed, gap)
+				takeoffs.append(found[found.size() / 2] if not found.is_empty() else gap.x)
 		var x: float = ride.cart.x
 		if plays and ride.state == ride.Run.ROLLING:
 			if next < takeoffs.size() and x >= takeoffs[next]:
 				Input.action_press("jump")
 				held = 0
 				next += 1
-			if _low_ahead(track, x):
+			if _low_ahead(ride.track, x):
 				Input.action_press("move_down")
 			else:
 				Input.action_release("move_down")
-		if not shots.is_empty() and not pictures.is_empty() and x >= pictures[0] * T:
-			pictures.pop_front()
+		# A picture every few seconds, and at each drop.
+		if not shots.is_empty() and (frames % 150 == 0 or (ride.state == ride.Run.SWITCHING
+				and frames % 12 == 0)):
 			taken += 1
-			await _picture("%s/cart_%d.png" % [shots, taken])
+			await _picture("%s/cart_%02d.png" % [shots, taken])
 
 	if not shots.is_empty():
 		for i in 40:
@@ -190,13 +200,17 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 	Input.action_release("jump")
 	Input.action_release("move_down")
 	var done: bool = ride.state == ride.Run.DONE
-	var expected: int = 0 if plays else track.gaps.size() + track.beams.size()
-	print("ride at %d%s: %s in %.0f s, %d bumps, %d/%d coins" % [speed,
-		"" if plays else " touching nothing", "out" if done else "STUCK",
-		frames * DT, ride.bumps, ride.coins_taken, ride.coins_total])
-	if not done or ride.bumps != expected:
-		_fail("the ride at %d, %d bumps for %d, last at tile %.1f" % [speed, ride.bumps,
-			expected, ride.cart.x / T])
+	var expected: int = 0 if plays else misses
+	var at: Vector2 = ride.where()
+	print("ride at %d%s: %s in %.0f s, %d legs, %d bumps, %d/%d coins, landed at %s tiles" % [
+		speed, "" if plays else " touching nothing", "out" if done else "STUCK",
+		frames * DT, turns, ride.bumps, ride.coins_taken, ride.coins_total, (at / T).snapped(
+		Vector2(0.1, 0.1))])
+	if not done or ride.bumps != expected or turns != 3:
+		_fail("the ride at %d, %d bumps for %d, last on leg %d at tile %.1f" % [speed,
+			ride.bumps, expected, ride.leg, ride.cart.x / T])
+	if at.distance_to(ride.landing()) > 8:
+		_fail("it lands at %s, not at %s" % [at, ride.landing()])
 	trial.queue_free()
 	await process_frame
 

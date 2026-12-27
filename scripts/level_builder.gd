@@ -92,12 +92,16 @@ static func _add_tile(parent: Node2D, path: String, column: int, top: float, z: 
 # The base ground is solid. Every floor above it can be jumped through from
 # below and left with the Down key, so the cat can also walk underneath. With
 # `solid` they are blocks of earth down to the ground, as level 9 draws them.
-static func _build_colliders(parent: Node2D, plan: LevelPlan, solid := false) -> void:
+# Where the level has something under its ground, `base_until` is the column the
+# ground floor stops at, and the walls at both ends stop at the ground too.
+static func _build_colliders(parent: Node2D, plan: LevelPlan, solid := false,
+		base_until := -1) -> void:
 	for layer in 3:
 		# One box per run of columns, so the cat never snags on tile seams.
 		var start := -1
 		for column in plan.width() + 1:
-			if column < plan.width() and plan.ground[column] >= layer:
+			if column < plan.width() and plan.ground[column] >= layer \
+					and (layer > 0 or base_until < 0 or column < base_until):
 				if start < 0:
 					start = column
 				continue
@@ -113,7 +117,8 @@ static func _build_colliders(parent: Node2D, plan: LevelPlan, solid := false) ->
 
 	# Invisible walls at both ends.
 	for column in [plan.left_wall_column, plan.right_wall_column]:
-		_add_box(parent, Rect2(column * Art.TILE - 10, -600, 20, 1400))
+		_add_box(parent, Rect2(column * Art.TILE - 10, -600, 20,
+			1400.0 if base_until < 0 else Art.GROUND_Y + 600))
 
 
 static func _add_box(parent: Node2D, rect: Rect2, floating := false) -> void:
@@ -202,11 +207,14 @@ static func _build_crate(parent: Node2D, column: int, elevation: int) -> void:
 	_add_box(parent, Rect2(feet.x - 42, feet.y - 80, 84, 80))
 
 
-static func _build_water(parent: Node2D, plan: LevelPlan) -> void:
+static func _build_water(parent: Node2D, plan: LevelPlan, only_in_gaps := false) -> void:
 	var frames := SpriteFrames.new()
 	Art.add_animation(frames, "flow", "water/water_tile_frame_", 10, 10, true, 1, 2)
 
 	for column in plan.width():
+		if only_in_gaps and range(maxi(0, column - 1), mini(plan.width(), column + 2)).all(
+				func(c: int) -> bool: return plan.ground[c] != LevelPlan.GAP):
+			continue
 		var water := AnimatedSprite2D.new()
 		water.sprite_frames = frames
 		water.animation = "flow"

@@ -128,7 +128,8 @@ class Key extends Node2D:
 			return
 		_time += delta
 		_sprite.position.y = sin(_time * 3.0) * 6.0
-		if (cat.position + Vector2(0, -36)).distance_to(position) < 60:
+		var feet := cat.position - (get_parent() as Node2D).position    # the mine is under the grass
+		if (feet + Vector2(0, -36)).distance_to(position) < 60:
 			visible = false
 			Sound.play("key")
 			taken.emit()
@@ -149,7 +150,8 @@ class Fish extends Node2D:
 			return
 		_time += delta
 		queue_redraw()
-		if (cat.position + Vector2(0, -36)).distance_to(position) < 60:
+		var feet := cat.position - (get_parent() as Node2D).position    # the mine is under the grass
+		if (feet + Vector2(0, -36)).distance_to(position) < 60:
 			visible = false
 			Sound.play("life")
 			taken.emit()

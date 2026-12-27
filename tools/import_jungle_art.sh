@@ -72,9 +72,6 @@ keep "$door/key_02.png" jungle/key_gold
 keep "$door/key_01.png" jungle/key_blue
 
 # The mine.
-for state in closed open tunnel; do
-  shrink 290 "$mine/props/mine_door_$state.png" "mine/door_$state"
-done
 for i in 1 2 3; do
   keep "$mine/props/post_0$i.png" "mine/post_$i"
 done

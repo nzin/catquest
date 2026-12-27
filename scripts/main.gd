@@ -71,7 +71,6 @@ func _ready() -> void:
 		_jungle.told.connect(_tell)
 		_jungle.coins_changed.connect(_update_coin_label)
 		_jungle.extra_life.connect(_on_extra_life)
-		_jungle.moved.connect(_on_moved)
 	elif not _plan.castle.is_empty():
 		Background.build_volcano(self)
 		_castle = Castle.create(_plan, _on_coin, _on_chest)
@@ -345,15 +344,6 @@ func _on_extra_life() -> void:
 	if Settings.is_medium() and _lives < MAX_LIVES:
 		_lives += 1
 		_update_medium_hud()
-
-
-# The jungle level took the cat somewhere else: come back there, and look there.
-func _on_moved() -> void:
-	if _jungle.area != "ride":    # a death on the rails comes back to the vault
-		_checkpoint = _cat.position
-	_reset_view()
-	_follow_cat()
-	_camera.reset_physics_interpolation()
 
 
 func _on_chest() -> void:

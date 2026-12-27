@@ -51,11 +51,12 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
 9. The Jungle and the Mine: a castle with two locked doors. One key is at the far
    end of three groves of trees, crossed by springboards, a village of wooden
    floors and cannons, with rope conveyors between them; a great cannon then
-   flies the cat back to the castle. The other key is in the mine, under the door
-   by the castle: a lever in each of two branches lights a lamp, both lamps open
-   the vault, and a mine cart carries the cat out (Space hops it, Down ducks;
-   nothing on the ride can kill, a miss costs coins). Either key can be fetched
-   first. Three golden fish are hidden on the way. Floating islands over the
+   flies the cat back to the castle. The other key is in the mine, in the soil
+   under the castle, down an open shaft with its own small map: a lever in each
+   of two branches lights a lamp, both lamps open the vault, and a mine cart
+   rolls out, doubles back under the mine and bursts up out of the grass (Space
+   hops it, Down ducks; nothing on the ride can kill, a miss costs coins). Either
+   key can be fetched first. Three golden fish are hidden on the way. Floating islands over the
    floor at the start make an optional way. Falling from the trees is safe. The
    map number picks the pieces of the groves and the rooms of the mine.
 10. The Sky Castle: a maze of islands in the air over a sea of lava, different
@@ -149,8 +150,8 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
-Up: pull a lever (levels 5, 6, 8, 9 and 10), or go through the mine door of level
-9. Space fires the cannons of levels 9 and 10.
+Up: pull a lever (levels 5, 6, 8, 9 and 10). Space fires the cannons of levels 9
+and 10.
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, how to play, difficulty, pet
@@ -183,7 +184,7 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Size and animations of the cat and the dog | `load_look` in `scripts/cat.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
-| Level 9: its pieces, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd`, `mine_cave.gd` |
+| Level 9: its pieces, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd`, `mine_cave.gd`, `mine_map.gd` |
 | Level 9: the mine cart | `scripts/cart_track.gd`, `cart.gd`, `cart_ride.gd` |
 | Level 10: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
 | Level 10: the look of the blocks and of what links them | `scripts/castle_blocks.gd` |

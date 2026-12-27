@@ -3,7 +3,8 @@ extends SceneTree
 ## finished:  godot --headless --fixed-fps 60 --path . -s tools/jungle.gd -- 6
 ## It follows the route JungleGenerator wrote down: every piece of the groves and
 ## every room of the mine, the golden fish of the bonus room, both ways up and
-## down the shaft, the ride, the two doors and the chest. Odd maps do the trees
+## down the shaft, out of the hole and in again, the ride, the two doors and the
+## chest. Odd maps do the trees
 ## first, even ones the mine. A death starts the piece or room again.
 ##
 ## With a window, `-- shots FOLDER` takes pictures of one map instead.
@@ -107,9 +108,11 @@ func _play(seed_value: int) -> bool:
 func _route(mine_first: bool) -> Array:
 	var gate: float = data.gate
 	var generator: Script = load("res://scripts/jungle_generator.gd")
-	var door: float = gate + generator.MINE_DOOR
-	var into_mine := {"name": "mine door", "ops": [["travel", door], ["use_door", "mine"]]}
-	var mine: Array = [into_mine] + data.mine.route + [{"name": "daylight",
+	var left: float = data.mine_left
+	# From whichever side, over to the left of the hole, then in.
+	var into_mine := {"name": "the hole", "ops": [["travel", left + generator.HOLE[0] - 1.5],
+		["run", left + generator.HOLE[0] + 1.5], ["drop_to", generator.FLOORS[0]]]}
+	var mine: Array = [into_mine] + _shifted(data.mine.route, left) + [{"name": "daylight",
 		"ops": [["wait_area", "above"]]}]
 	var trees: Array = [data.route.giant]
 	for grove in 3:
@@ -121,6 +124,19 @@ func _route(mine_first: bool) -> Array:
 			"ops": [["travel", gate + generator.DOOR_1 - 1.0], ["pause", 90]]}] \
 			+ trees + [chest]
 	return start + trees + mine + [chest]
+
+
+# The route of the mine is in its own columns: these are those of the level.
+func _shifted(route: Array, left: float) -> Array:
+	return route.map(func(segment: Dictionary) -> Dictionary:
+		return {"name": segment.name, "ops": segment.ops.map(func(op: Array) -> Array:
+			var moved := op.duplicate()
+			if op[0] in ["run", "travel"]:
+				moved[1] += left
+			elif op[0] == "hop":
+				moved[1] += left
+				moved[2] += left
+			return moved)})
 
 
 func _segment(segment: Dictionary) -> bool:
@@ -145,8 +161,8 @@ func _do(op: Array) -> bool:
 		"drop":
 			await _press_once("move_down")
 			return await _land()
-		"drop_to":
-			var floor_y: float = op[1] * TILE
+		"drop_to":    # down to a floor of the mine
+			var floor_y: float = level._mine.position.y + op[1] * TILE
 			for i in 20:
 				if cat.position.y > floor_y - 4:
 					return true
@@ -232,15 +248,9 @@ func _do(op: Array) -> bool:
 				return false
 			return await _wait(func() -> bool:
 				return bat.position.x >= op[1] * TILE and bat.position.x <= op[2] * TILE)
-		"use_door":
-			_release()
-			await _frames(5)
-			await _press_once("use")
-			return await _wait(func() -> bool: return level.area == op[1] and level._fading < 0)
 		"wait_area":
 			_release()
-			return await _wait(func() -> bool: return level.area == op[1] and level._fading < 0 \
-				and cat.is_on_floor())
+			return await _wait(func() -> bool: return level.area == op[1] and cat.is_on_floor())
 		"pause":
 			_release()
 			await _frames(op[1])
@@ -273,7 +283,7 @@ func _walk(x: float, over: bool) -> bool:
 		if jumping == 0:
 			Input.action_release("jump")
 		if cat.is_on_floor() and jumping < -1 and (_spider_ahead(way) \
-				or (over and _obstacle_ahead(way))):
+				or (over and (_obstacle_ahead(way) or _hole_ahead(way)))):
 			Input.action_press("jump")
 			jumping = 24
 		stuck = stuck + 1 if absf(cat.velocity.x) < 5 and cat.is_on_floor() else 0
@@ -301,6 +311,14 @@ func _obstacle_ahead(way: float) -> bool:
 	var h: int = plan.elevation_at(next)
 	return h == -1 or h > roundi((624.0 - cat.position.y) / TILE) \
 		or plan.crates.has(Vector2i(next, roundi((624.0 - cat.position.y) / TILE)))
+
+
+# The hole of the mine is three tiles wide: jumped from its very edge.
+func _hole_ahead(way: float) -> bool:
+	if level.area != "above" or cat.position.y < 600:
+		return false
+	return level._is_hole(floori((cat.position.x + way * 20.0) / TILE)) \
+		and not level._is_hole(floori((cat.position.x - way * 20.0) / TILE))
 
 
 # Walk to `from`, jump, and come down at `to`.
@@ -360,14 +378,11 @@ func _ferry(ferry: Node) -> bool:
 
 # The ride, hopping and ducking in time.
 func _ride() -> bool:
-	if not await _wait(func() -> bool: return level.area == "ride" and level._fading < 0):
+	if not await _wait(func() -> bool: return level.area == "ride"):
 		return false
 	var ride: Node = level._ride
-	var track: RefCounted = ride.track
-	# The middle of the moments at which a hop clears each gap.
 	var takeoffs: Array[float] = []
-	for gap: Vector2 in track.gaps:
-		takeoffs.append(gap.x - 120.0)
+	var leg := -1
 	await _press_once("jump")
 	var held := 0
 	var next := 0
@@ -379,8 +394,14 @@ func _ride() -> bool:
 		held += 1
 		if held == 20:
 			Input.action_release("jump")
-		if level._ride == null:
-			continue
+		if ride.leg != leg:
+			leg = ride.leg
+			next = 0
+			# The middle of the moments at which a hop clears each gap.
+			takeoffs.clear()
+			for gap: Vector2 in ride.track.gaps:
+				takeoffs.append(gap.x - 120.0)
+		var track: RefCounted = ride.track
 		var x: float = ride.cart.x
 		if ride.state == ride.Run.ROLLING:
 			if next < takeoffs.size() and x >= takeoffs[next]:
