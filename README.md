@@ -112,9 +112,10 @@ Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below
 Up: pull a lever (levels 5, 6 and 8).
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
-The game starts in full screen, on a menu: start, how to play, difficulty, cat
-color, music volume, language (English or French) or exit (left / right change a
-value). Choices are remembered. "How to play" gives the goal and what each key
+The game starts in full screen, on a menu: start, how to play, difficulty, pet
+(cat or dog), cat color, music volume, language (English, French or Mandarin
+Chinese) or exit (up / down go round the entries, left / right change a value).
+The dog moves and jumps exactly like the cat. Choices are remembered. "How to play" gives the goal and what each key
 does; it is in the pause menu too. Falling in the water
 freezes the game for 1 second while the cat blinks, then it comes back on the last
 safe spot and blinks for 1 more second. A spider bite or a trap does the same.
@@ -136,7 +137,8 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | The mazes: the small map | `scripts/maze_map.gd` |
 | Lives, coins per life, time limits | top of `scripts/main.gd` |
 | Terrain, props, decoration | `scripts/level_builder.gd` |
-| Cat colors and volume steps | `scripts/settings.gd` |
+| Pets, cat colors, volume steps and languages | `scripts/settings.gd` |
+| Size and animations of the cat and the dog | `load_look` in `scripts/cat.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
@@ -144,4 +146,9 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
 The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
-`tools/import_cave_art.sh` for the caverns).
+`tools/import_cave_art.sh` for the caverns and `tools/import_dog_art.sh` for the
+dog).
+
+The Chinese characters come from `art/fonts/DroidSansFallback.woff2`, Droid Sans
+Fallback (Apache License 2.0, see `art/fonts/LICENSE.txt`), as shipped inside the
+Godot editor.

@@ -14,6 +14,14 @@ static func tex(path: String) -> Texture2D:
 	return load("res://art/%s.png" % path)
 
 
+## The pet of the settings, standing, without the empty margin around it.
+static func portrait() -> AtlasTexture:
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex(Settings.pet_folder() + "/idle_000")
+	atlas.region = Rect2(45, 90, 565, 425) if Settings.is_dog() else Rect2(90, 140, 480, 395)
+	return atlas
+
+
 ## A sprite standing on `feet` (bottom centre).
 static func standing(path: String, feet: Vector2, size: float, z: int) -> Sprite2D:
 	var sprite := Sprite2D.new()

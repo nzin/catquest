@@ -6,10 +6,10 @@ uid="uid://btk3d855v2v4s"
 
 [deps]
 
-files=["res://i18n/text.en.translation", "res://i18n/text.fr.translation"]
+files=["res://i18n/text.en.translation", "res://i18n/text.fr.translation", "res://i18n/text.zh.translation"]
 
 source_file="res://i18n/text.csv"
-dest_files=["res://i18n/text.en.translation", "res://i18n/text.fr.translation"]
+dest_files=["res://i18n/text.en.translation", "res://i18n/text.fr.translation", "res://i18n/text.zh.translation"]
 
 [params]
 

@@ -409,6 +409,18 @@ def meow():
     mix.save("meow", peak=0.6)
 
 
+def bark():
+    """Two short 'woof's: a falling buzz with breath in it."""
+    mix = Mix(0.45)
+    for at, pitch in ((0.0, 390), (0.2, 350)):
+        mix.add(at, tone("saw", pitch, 0.14, attack=0.008, decay=0.06, sustain=0.6,
+                         release=0.07, slide_to=pitch * 0.5), 0.6)
+        mix.add(at, tone("pulse25", pitch * 2.6, 0.12, attack=0.008, sustain=0.4,
+                         release=0.06, slide_to=pitch * 1.4), 0.2)
+        mix.add(at, noise(0.12, 0.04, lowpass=0.35, highpass=0.5), 0.45)
+    mix.save("bark", peak=0.65)
+
+
 def splash():
     mix = Mix(0.7)
     mix.add(0, noise(0.6, 0.14, lowpass=0.35, highpass=0.4), 1.0)
@@ -507,5 +519,5 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
     for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life,
-                 lever, gate, key, crumble, shatter, cave_music):
+                 lever, gate, key, crumble, shatter, cave_music, bark):
         make()

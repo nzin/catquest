@@ -1,6 +1,7 @@
 class_name Cat
 extends CharacterBody2D
 ## The player: sleeps, wakes up, runs, jumps, drops and sits down at the end.
+## It can look like a dog instead: same moves and same box, other artwork.
 
 enum Mood { SLEEPING, WAKING, PLAYING, CELEBRATING }
 
@@ -27,30 +28,48 @@ var _buffer_left := 0.0
 var _blink_left := 0.0
 var _scratch_left := 0.0
 var _dropped: Array = []     # floors being dropped through: [floor, height left from]
+var _art_shift := 0.0        # how far left of the middle the body is drawn, in the files
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
 
 
 func _ready() -> void:
-	load_color()
+	load_look()
 	_sprite.animation_finished.connect(_on_animation_finished)
-	_sprite.flip_h = true    # the artwork faces left, the level goes right
+	_face(true)    # the level goes right
 	_sprite.play("sleeping")
 	_sleep_left = sleep_seconds
 
 
-## Loads the artwork of the color picked in the settings.
-func load_color() -> void:
-	var folder := "cat/%s" % Settings.cat_folder()
+## Loads the artwork of the pet picked in the settings.
+func load_look() -> void:
+	var folder := Settings.pet_folder()
 	var frames := SpriteFrames.new()
-	Art.add_animation(frames, "sleeping", folder + "/sleeping_", 16, 8, true)
-	Art.add_animation(frames, "wake", folder + "/wake_", 10, 9, false)
-	Art.add_animation(frames, "idle", folder + "/idle_", 20, 12, true)
-	Art.add_animation(frames, "run", folder + "/run_", 8, 14, true)
-	Art.add_animation(frames, "jump", folder + "/jump_", 12, 12, false)
-	Art.add_animation(frames, "scratch", folder + "/scratch_", 10, 18, false)
-	Art.add_animation(frames, "sit_down", folder + "/sit_down_", 5, 10, false)
-	Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
+	if Settings.is_dog():
+		Art.add_animation(frames, "sleeping", folder + "/sleeping_", 2, 2, true)
+		Art.add_animation(frames, "wake", folder + "/wake_", 10, 9, false)
+		Art.add_animation(frames, "idle", folder + "/idle_", 20, 12, true)
+		Art.add_animation(frames, "run", folder + "/run_", 8, 14, true)
+		Art.add_animation(frames, "jump", folder + "/jump_", 14, 12, false)
+		Art.add_animation(frames, "scratch", folder + "/scratch_", 8, 14, false)    # a bark
+		Art.add_animation(frames, "sit_down", folder + "/sit_down_", 6, 12, false)
+		Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
+		_sprite.scale = Vector2(0.25, 0.25)
+		_sprite.offset.y = -225
+		_art_shift = 42
+	else:
+		Art.add_animation(frames, "sleeping", folder + "/sleeping_", 16, 8, true)
+		Art.add_animation(frames, "wake", folder + "/wake_", 10, 9, false)
+		Art.add_animation(frames, "idle", folder + "/idle_", 20, 12, true)
+		Art.add_animation(frames, "run", folder + "/run_", 8, 14, true)
+		Art.add_animation(frames, "jump", folder + "/jump_", 12, 12, false)
+		Art.add_animation(frames, "scratch", folder + "/scratch_", 10, 18, false)
+		Art.add_animation(frames, "sit_down", folder + "/sit_down_", 5, 10, false)
+		Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
+		_sprite.scale = Vector2(0.28, 0.28)
+		_sprite.offset.y = -232
+		_art_shift = 0
+	_face(_sprite.flip_h)
 	var animation := _sprite.animation
 	_sprite.sprite_frames = frames
 	if frames.has_animation(animation):
@@ -59,14 +78,14 @@ func load_color() -> void:
 
 func celebrate() -> void:
 	state = Mood.CELEBRATING
-	_sprite.flip_h = true
+	_face(true)
 
 
 ## Claws at something, such as a lever, standing still for a moment.
 func scratch(at_x: float) -> void:
 	_scratch_left = 0.55
 	velocity.x = 0.0
-	_sprite.flip_h = at_x >= position.x
+	_face(at_x >= position.x)
 	_sprite.play("scratch")
 
 
@@ -81,7 +100,7 @@ func respawn(at: Vector2) -> void:
 	_scratch_left = 0.0
 	_coyote_left = 0.0
 	_buffer_left = 0.0
-	_sprite.flip_h = true
+	_face(true)
 	_sprite.play("idle")
 
 
@@ -103,7 +122,7 @@ func _physics_process(delta: float) -> void:
 		if _sleep_left <= 0 or poked:
 			state = Mood.WAKING
 			_sprite.play("wake")
-			Sound.play("meow")
+			Sound.cry()
 
 	if _blink_left > 0:
 		_blink_left -= delta
@@ -145,6 +164,12 @@ func _physics_process(delta: float) -> void:
 		_sprite.play("sit_down")    # wait for the landing before sitting
 
 
+# The artwork faces left: it is flipped to face right.
+func _face(right: bool) -> void:
+	_sprite.flip_h = right
+	_sprite.offset.x = -_art_shift if right else _art_shift
+
+
 # Stops colliding with the floor under the paws. False on the base ground.
 func _drop_down() -> bool:
 	var dropped := false
@@ -170,7 +195,7 @@ func _restore_floors(all: bool) -> void:
 
 func _animate(direction: float) -> void:
 	if direction != 0:
-		_sprite.flip_h = direction > 0
+		_face(direction > 0)
 
 	if not is_on_floor():
 		# Pick the jump pose from the vertical speed rather than from time.

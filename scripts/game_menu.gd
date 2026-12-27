@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Everything that stops the game: the start screen, the Esc menu, their
 ## instructions and the short freeze when the cat dies.
 
-signal cat_changed
+signal pet_changed    # cat or dog, or the cat's color
 signal difficulty_changed
 signal abandoned    # back to the main menu
 
@@ -25,6 +25,7 @@ var _play: Button
 var _difficulty: Button
 var _quit: Button
 var _preview: TextureRect
+var _pet: Button
 var _cat: Button
 var _music: Button
 var _language: Button
@@ -60,7 +61,7 @@ func _ready() -> void:
 	add_child(center)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 8)
 	center.add_child(column)
 	_column = column
 	_build_help(center)
@@ -73,7 +74,7 @@ func _ready() -> void:
 	_preview = TextureRect.new()
 	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_preview.custom_minimum_size = Vector2(320, 120)
+	_preview.custom_minimum_size = Vector2(320, 100)
 	_preview.flip_h = true
 	column.add_child(_preview)
 
@@ -85,10 +86,15 @@ func _ready() -> void:
 		Settings.step_difficulty(step)
 		_show_texts()
 		difficulty_changed.emit())
+	_pet = _add_choice(column, func(step: int) -> void:
+		Settings.step_pet(step)
+		_cat.visible = not Settings.is_dog()
+		_show_texts()
+		pet_changed.emit())
 	_cat = _add_choice(column, func(step: int) -> void:
 		Settings.step_cat(step)
 		_show_texts()
-		cat_changed.emit())
+		pet_changed.emit())
 	_music = _add_choice(column, func(step: int) -> void:
 		Settings.step_music(step)
 		_show_texts()
@@ -153,8 +159,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open() -> void:
 	_paused = _started
 	# The choices belong to the start screen only.
-	for choice: Control in [_preview, _difficulty, _cat, _music, _language]:
+	for choice: Control in [_preview, _difficulty, _pet, _cat, _music, _language]:
 		choice.visible = not _paused
+	_cat.visible = not _paused and not Settings.is_dog()    # there is only one dog
 	_play.visible = not _over
 	_how.visible = not _over
 	_help.visible = false
@@ -162,6 +169,7 @@ func _open() -> void:
 	_main_menu.visible = _paused
 	_quit.visible = not _web
 	_show_texts()
+	_wrap_focus()
 	visible = true
 	get_tree().paused = true
 	# So arrows and Enter work without a mouse.
@@ -189,7 +197,7 @@ func _show_texts() -> void:
 	_main_menu.text = tr("MAIN_MENU")
 	_how.text = tr("HOW_TO_PLAY")
 	_help_title.text = tr("HOW_TO_PLAY")
-	_goal.text = tr("GOAL")
+	_goal.text = tr("GOAL_DOG" if Settings.is_dog() else "GOAL")
 	for i in KEYS.size():
 		_key_texts[i].text = tr(KEYS[i][1])
 	_other_keys.text = tr("OTHER_KEYS")
@@ -199,14 +207,27 @@ func _show_texts() -> void:
 	var music := tr("OFF") if Settings.music_percent() == 0 \
 		else tr("PERCENT").format([Settings.music_percent()])
 	_difficulty.text = "<  %s  >" % tr("DIFFICULTY").format([tr(Settings.difficulty_key())])
+	_pet.text = "<  %s  >" % tr("PET").format([tr(Settings.pet_name_key())])
 	_cat.text = "<  %s  >" % tr("CAT").format([tr(Settings.cat_name_key())])
 	_music.text = "<  %s  >" % tr("MUSIC").format([music])
 	_language.text = "<  %s  >" % tr("LANGUAGE")
 
-	var atlas := AtlasTexture.new()
-	atlas.atlas = Art.tex("cat/%s/idle_000" % Settings.cat_folder())
-	atlas.region = Rect2(90, 140, 480, 395)    # the cat without the empty margin
-	_preview.texture = atlas
+	_preview.texture = Art.portrait()
+
+
+# Up on the top entry goes to the bottom one, and Down on the bottom one to the
+# top. Which entries those are depends on the menu showing.
+func _wrap_focus() -> void:
+	var shown: Array[Button] = []
+	for child in _column.get_children():
+		var button := child as Button
+		if button != null:
+			button.focus_neighbor_top = NodePath()
+			button.focus_neighbor_bottom = NodePath()
+			if button.visible:
+				shown.append(button)
+	shown[0].focus_neighbor_top = shown[0].get_path_to(shown[-1])
+	shown[-1].focus_neighbor_bottom = shown[-1].get_path_to(shown[0])
 
 
 # The goal of the game, then a line for each key: its picture and what it does.
@@ -280,7 +301,7 @@ func _add_choice(parent: Container, step: Callable) -> Button:
 
 func _add_button(parent: Container) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(480, 60)
+	button.custom_minimum_size = Vector2(480, 52)    # eight fit on the screen
 	button.add_theme_font_size_override("font_size", 30)
 	parent.add_child(button)
 	return button

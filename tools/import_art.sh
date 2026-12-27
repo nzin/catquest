@@ -74,6 +74,9 @@ for file in "$spider"/__black_black_widow_{move,idle,bite}_[0-9][0-9][0-9].png; 
   sips -Z 384 "$file" --out "art/spider/$name" >/dev/null
 done
 
+# The dog, the other pet of the start menu.
+tools/import_dog_art.sh
+
 # The Ice Caverns of level 5.
 tools/import_cave_art.sh
 

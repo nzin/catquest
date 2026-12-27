@@ -29,7 +29,7 @@ func _ready() -> void:
 	_fanfare = _add_player(load("res://audio/victory.wav"))
 	_apply_music_volume()
 
-	for effect in ["jump", "land", "coin", "meow", "splash", "chest", "bite", "life",
+	for effect in ["jump", "land", "coin", "meow", "bark", "splash", "chest", "bite", "life",
 			"lever", "gate", "key", "crumble", "shatter"]:
 		_effects[effect] = load("res://audio/%s.wav" % effect)
 	for i in VOICES:
@@ -58,6 +58,11 @@ func play(effect: String, volume_db := 0.0) -> void:
 	player.stream = _effects[effect]
 	player.volume_db = volume_db
 	player.play()
+
+
+## What the pet says.
+func cry() -> void:
+	play("bark" if Settings.is_dog() else "meow")
 
 
 ## The volume was picked in the menu: it also ends a mute.

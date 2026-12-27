@@ -89,8 +89,8 @@ func _ready() -> void:
 
 	_build_hud()
 	_menu = GameMenu.new()
-	_menu.cat_changed.connect(_cat.load_color)
-	_menu.cat_changed.connect(_update_medium_hud)
+	_menu.pet_changed.connect(_cat.load_look)
+	_menu.pet_changed.connect(_update_medium_hud)
 	_menu.difficulty_changed.connect(_update_medium_hud)
 	_menu.difficulty_changed.connect(_show_texts)
 	_menu.abandoned.connect(_back_to_start)
@@ -115,7 +115,7 @@ func _physics_process(delta: float) -> void:
 			return
 
 	if _cave != null and _cave.hurts(body):
-		Sound.play("meow")
+		Sound.cry()
 		_die()
 		return
 
@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 		if _time_left <= 0:
 			_time_up = true
 			_show_texts()
-			Sound.play("meow")
+			Sound.cry()
 			_die()
 			return
 
@@ -317,7 +317,6 @@ func _build_medium_hud(hud: CanvasLayer) -> void:
 	hud.add_child(_medium_hud)
 
 	_lives_icon = Sprite2D.new()
-	_lives_icon.scale = Vector2(0.11, 0.11)
 	_lives_icon.flip_h = true
 	_lives_icon.position = Vector2(44, 96)
 	_medium_hud.add_child(_lives_icon)
@@ -348,10 +347,9 @@ static func _make_top_right_label(top: int) -> Label:
 func _update_medium_hud() -> void:
 	_medium_hud.visible = Settings.is_medium()
 
-	var head := AtlasTexture.new()
-	head.atlas = Art.tex("cat/%s/idle_000" % Settings.cat_folder())
-	head.region = Rect2(90, 140, 480, 395)    # the cat without the empty margin
+	var head := Art.portrait()
 	_lives_icon.texture = head
+	_lives_icon.scale = Vector2.ONE * (53.0 / head.region.size.x)    # 53 px wide
 
 	_lives_label.text = "× %d" % _lives
 	_next_life_label.text = tr("NEXT_LIFE").format([_life_coins, COINS_PER_LIFE])
