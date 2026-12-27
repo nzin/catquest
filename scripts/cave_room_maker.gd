@@ -508,6 +508,10 @@ static func _draw_maze_plate(random: RandomNumberGenerator) -> Array:
 	var room := _maze_room()
 	var gate := random.randi_range(10, 12)
 	_gate(room, gate, 5)
+	# The low roof starts at the gate, not before it: a pit may end just there,
+	# and the cat jumping over it would hit the corner of the roof.
+	for row in range(5, 8):
+		_put(room, gate - 1, row, ".")
 	var column := random.randi_range(4, 5)
 	for i in 2:
 		var width := random.randi_range(1, 2)
