@@ -27,7 +27,6 @@ MAX_LIVES,Lives full,Vies au maximum,生命已满
 TIME_UP,Time up!,Temps écoulé !,时间到！
 GAME_OVER,Game over,Partie terminée,游戏结束
 HELP_CAVE,Up: lever,Haut : levier,上：拉杆
-HELP_CASTLE,Up: lever,Haut : levier,上：拉杆
 CANNON_HINT,Space: fire!,Espace : feu !,空格：开炮！
 LEVER_HINT,Up: pull the lever,Haut : tirer le levier,上：拉动拉杆
 LEVER_FAR,Gate {0} opened somewhere,La grille {0} s'est ouverte quelque part,远处的 {0} 号闸门打开了

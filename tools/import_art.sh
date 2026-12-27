@@ -80,7 +80,7 @@ tools/import_dog_art.sh
 # The Ice Caverns of level 5.
 tools/import_cave_art.sh
 
-# The art of level 10.
+# The springs, planks and other moving parts of level 9's trees.
 tools/import_castle_art.sh
 
 # The mine cart ride.

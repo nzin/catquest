@@ -26,7 +26,7 @@ Numbers are starting values.
 | Secrets | Three golden fish |
 | Length | More than 10 minutes, restarting at the grove or room |
 | Maps | The pieces of the groves and the whole mine change with the seed; the order of the parts does not |
-| Numbering | This is level 9; the Sky Castle becomes level 10 |
+| Numbering | This is level 9, the last one |
 | Code base | The committed Sky Castle code; the uncommitted trial work is not used |
 | First thing built | The minecart ride |
 

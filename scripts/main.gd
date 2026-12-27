@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200, 10: 420}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 const NEWS_SECONDS := 3.0      # how long a piece of news stays up
 
@@ -24,7 +24,6 @@ static var _life_coins := 0    # towards the next life
 
 var _plan: LevelPlan
 var _cave: Cave              # the Ice Caverns, or null outdoors
-var _castle: Castle          # the Sky Castle, or null elsewhere
 var _jungle: JungleLevel     # the Jungle and the Mine, or null elsewhere
 var _cat: Cat
 var _camera: Camera2D
@@ -71,11 +70,6 @@ func _ready() -> void:
 		_jungle.told.connect(_tell)
 		_jungle.coins_changed.connect(_update_coin_label)
 		_jungle.extra_life.connect(_on_extra_life)
-	elif not _plan.castle.is_empty():
-		Background.build_volcano(self)
-		_castle = Castle.create(_plan, _on_coin, _on_chest)
-		add_child(_castle)
-		_castle.told.connect(_tell)
 	elif _plan.cave.is_empty():
 		Background.build(self, not _plan.sky_islands.is_empty())
 		_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
@@ -88,9 +82,6 @@ func _ready() -> void:
 	if _jungle != null:
 		_checkpoint = _jungle.spawn
 		_jungle.cat = _cat
-	elif _castle != null:
-		_checkpoint = _castle.spawn
-		_castle.cat = _cat
 	elif _cave == null:
 		_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
 			Art.surface_y(_plan.elevation_at(_plan.spawn_column)))
@@ -121,17 +112,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# Below ground level there is only water, or lava: freeze, then come back.
+	# Below ground level there is only water: freeze, then come back.
 	var fell := _cave == null and _cat.position.y > Art.GROUND_Y + 60
 	if _jungle != null:
 		fell = not _cat.held and _jungle.fell(_cat.position)
-	if _castle != null:
-		fell = not _cat.held and _castle.fell(_cat.position, _checkpoint)
 	if fell:
-		if _castle == null:
-			Sound.play("splash")
-		else:
-			Sound.cry()
+		Sound.play("splash")
 		_die()
 		return
 
@@ -145,7 +131,6 @@ func _physics_process(delta: float) -> void:
 			return
 
 	if (_cave != null and _cave.hurts(body)) \
-			or (_castle != null and not _cat.held and _castle.hurts(body)) \
 			or (_jungle != null and not _cat.held and _jungle.hurts(body)):
 		Sound.cry()
 		_die()
@@ -217,8 +202,6 @@ func _respawn() -> void:
 	_cat.respawn(_checkpoint)    # on the ground, where no spider goes (see below)
 	if _cave != null:
 		_cave.reset()
-	if _castle != null:
-		_castle.reset()
 	if _jungle != null:
 		_jungle.reset()
 	if _biter != null:
@@ -240,8 +223,6 @@ func _reset_view() -> void:
 		_jungle.reset_view()
 		return
 	_view_target = VIEW_Y if _cave == null else _cave_view(_checkpoint.y - 100)
-	if _castle != null:
-		_view_target = _castle_view(_checkpoint.y - 100)
 	_view_y = _view_target
 
 
@@ -252,23 +233,11 @@ func _cave_view(y: float) -> float:
 
 
 # Over the lava the view goes as high as the cat climbs, but not under the sea.
-func _castle_view(y: float) -> float:
-	return minf(y, _castle.lava_y + 130 - get_viewport_rect().size.y / 2.0)
-
-
 # Up in the sky, the view rises with the floor the cat lands on. It does not move
 # during a jump.
 func _move_view(delta: float) -> void:
 	if _jungle != null:
 		_jungle.move_view(delta)
-		return
-	if _castle != null:
-		if _cat.is_on_floor() or _cat.held:
-			_view_target = _cat.position.y - 100
-		_view_y = lerpf(_view_y, _castle_view(_view_target), 1.0 - exp(-6.0 * delta))
-		# A long fall or a high flight must not leave the screen.
-		_view_y = clampf(_view_y, _castle_view(_cat.position.y - 240),
-			_castle_view(_cat.position.y + 200))
 		return
 
 	if _cave != null:
@@ -300,9 +269,6 @@ func _remember_safe_spot() -> void:
 		return
 	if _jungle != null:
 		_checkpoint = _jungle.checkpoint(_cat.position, _checkpoint)
-		return
-	if _castle != null:
-		_checkpoint = _castle.checkpoint(_cat.position, _checkpoint)
 		return
 	if _cave != null:
 		_checkpoint = _cave.entrance(_cat.position)    # of the room
@@ -377,8 +343,6 @@ func _build_hud() -> void:
 	_level_label = _make_top_right_label(20)
 	hud.add_child(_level_label)
 	_build_medium_hud(hud)
-	if _castle != null:
-		hud.add_child(SkyMap.create(_castle, _plan))
 
 	_help = _make_label(18)
 	_help.anchor_top = 1.0    # bottom of any screen
@@ -456,8 +420,6 @@ func _show_texts() -> void:
 	# The maze of level 7 has no lever.
 	if _cave != null and (_plan.maze.is_empty() or _plan.maze.has("levers")):
 		help += "   " + tr("HELP_CAVE")
-	if _castle != null:
-		help += "   " + tr("HELP_CASTLE")
 	if _jungle != null:
 		help += "   " + tr("HELP_JUNGLE")
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]

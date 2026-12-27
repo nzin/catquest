@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 10 then goes on with new maps.
+Finishing a level leads to the next; level 9 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -61,21 +61,6 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
    be fetched first. Three golden fish are hidden on the way. Floating islands
    over the floor at the start make an optional way. Falling from the trees is
    safe. The map number picks the pieces of the groves and draws the mine.
-10. The Sky Castle: a maze of islands in the air over a sea of lava, different
-   for each map number. Twelve islands on three heights make three zones: black
-   rock where the cat starts, a tower in the middle, climbed from inside and the
-   only way across, and the blue stone of the castle beyond. Fire balls and
-   crumbling stones belong to the rock, wooden bridges to the castle; sliding
-   platforms, lifts, hanging boards and at most one swing are found anywhere.
-   Down drops back through an island onto the one below.
-   There are two or three ways across, and dead ends: two of them hold the
-   levers that lower the drawbridge and open the keep. A small map shows the
-   islands visited and the levers found. Three extras are not needed to finish:
-   a red spring up to the next row, a cannon to the next island (Space fires it
-   when the barrel points right) and a short cut behind a portcullis that a
-   button raises for two seconds. Beyond the drawbridge come the saws of the
-   courtyard and the keep, with the chest. A death brings the cat back to the
-   last safe spot; a pulled lever stays pulled.
 
 ### The rooms of levels 6 to 8
 
@@ -109,12 +94,6 @@ level or how the cat moves. The cart ride can be tried on its own with
 `make cart` (`SPEED=600`, Left and Right change the speed): its track is drawn in
 text in `scripts/cart_track.gd`, and `make check-cart` says how long there is to
 press Space at each gap and rides it by the keys.
-
-Level 10 is laid out by `scripts/castle_generator.gd`: the web of islands first,
-thrown again until it has few ways across and enough dead ends, then what stands
-on it. `make check-castle` plays whole maps of it by pressing the keys, extras
-included; run it after changing the level or how the cat moves. `make blocks`
-opens a sample of each kind of block and link, to judge the look.
 
 To start at a given level:
 
@@ -190,16 +169,14 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Level 9: its trees, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd` |
 | Level 9: the maze of the mine, its look and its small map | `scripts/mine_maze.gd`, `mine_cave.gd`, `mine_map.gd` |
 | Level 9: the mine cart | `scripts/cart_track.gd`, `cart.gd`, `cart_ride.gd` |
-| Level 10: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
-| Level 10: the look of the blocks and of what links them | `scripts/castle_blocks.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
 The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
 `tools/import_cave_art.sh` for the caverns, `tools/import_jungle_art.sh` and
-`tools/import_mine_art.sh` for level 9, `tools/import_castle_art.sh` for level
-10 and `tools/import_dog_art.sh` for the dog).
+`tools/import_mine_art.sh` for level 9, `tools/import_castle_art.sh` for its
+springs and other moving parts, and `tools/import_dog_art.sh` for the dog).
 
 The Chinese characters come from `art/fonts/DroidSansFallback.woff2`, Droid Sans
 Fallback (Apache License 2.0, see `art/fonts/LICENSE.txt`), as shipped inside the
