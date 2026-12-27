@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 900, 10: 420}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200, 10: 420}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 const NEWS_SECONDS := 3.0      # how long a piece of news stays up
 
@@ -71,7 +71,6 @@ func _ready() -> void:
 		_jungle.told.connect(_tell)
 		_jungle.coins_changed.connect(_update_coin_label)
 		_jungle.extra_life.connect(_on_extra_life)
-		_jungle.moved.connect(_on_moved)
 	elif not _plan.castle.is_empty():
 		Background.build_volcano(self)
 		_castle = Castle.create(_plan, _on_coin, _on_chest)
@@ -345,15 +344,6 @@ func _on_extra_life() -> void:
 	if Settings.is_medium() and _lives < MAX_LIVES:
 		_lives += 1
 		_update_medium_hud()
-
-
-# The jungle level took the cat somewhere else: come back there, and look there.
-func _on_moved() -> void:
-	if _jungle.area != "ride":    # a death on the rails comes back to the vault
-		_checkpoint = _cat.position
-	_reset_view()
-	_follow_cat()
-	_camera.reset_physics_interpolation()
 
 
 func _on_chest() -> void:

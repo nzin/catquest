@@ -115,10 +115,11 @@ static func _pick_tall(random: RandomNumberGenerator) -> Dictionary:
 
 # A spanning tree (Kruskal) in which the two cells of a tall room are joined
 # from the start.
-static func _tree(random: RandomNumberGenerator, tall: Dictionary) -> Array:
+static func _tree(random: RandomNumberGenerator, tall: Dictionary, columns := COLUMNS,
+		rows := ROWS) -> Array:
 	var links: Array = []
 	var group: Array = []
-	for index in COLUMNS * ROWS:
+	for index in columns * rows:
 		links.append(0)
 		group.append(index)
 	var join := func(a: int, b: int) -> void:
@@ -128,16 +129,16 @@ static func _tree(random: RandomNumberGenerator, tall: Dictionary) -> Array:
 				group[index] = group[a]
 	for upper: int in tall:
 		links[upper] |= DOWN
-		links[upper + COLUMNS] |= UP
-		join.call(upper, upper + COLUMNS)
+		links[upper + columns] |= UP
+		join.call(upper, upper + columns)
 
 	var walls: Array = []    # [weight, cell, way, the cell on the other side]
-	for index in COLUMNS * ROWS:
-		var cell := _cell(index)
-		if cell.x < COLUMNS - 1:
+	for index in columns * rows:
+		var cell := CaveMaze.cell_of_index(index, columns)
+		if cell.x < columns - 1:
 			walls.append([random.randf() * 0.6, index, RIGHT, index + 1])
-		if cell.y < ROWS - 1:
-			walls.append([random.randf(), index, DOWN, index + COLUMNS])
+		if cell.y < rows - 1:
+			walls.append([random.randf(), index, DOWN, index + columns])
 	walls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for wall: Array in walls:
 		if group[wall[1]] == group[wall[3]]:

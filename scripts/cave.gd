@@ -84,6 +84,7 @@ func _physics_process(delta: float) -> void:
 
 ## Is this box, the cat, on a spike, a bat or under a falling icicle?
 func hurts(body: Rect2) -> bool:
+	body.position -= position
 	return _pieces.any(func(piece: Piece) -> bool: return piece.kills(body))
 
 
@@ -553,8 +554,8 @@ static func _hint(text: String, above: float) -> Label:
 	return label
 
 
-static func _cat_box(who: Cat) -> Rect2:
-	return Rect2(who.position - Vector2(28, 72), Vector2(56, 72))    # as in Cat.tscn
+static func _cat_box(feet: Vector2) -> Rect2:
+	return Rect2(feet - Vector2(28, 72), Vector2(56, 72))    # as in Cat.tscn
 
 
 # --------------------------------------------------------------------- pieces
@@ -562,6 +563,11 @@ static func _cat_box(who: Cat) -> Rect2:
 ## Something of the cave that moves, can be used or can kill.
 class Piece extends Node2D:
 	var room := 0
+
+	# The cat's feet as the cave counts: it need not be at the origin, such as the
+	# mine of level 9, under the grass.
+	func _feet(cat: Cat) -> Vector2:
+		return cat.position - (get_parent() as Node2D).position
 
 	func step(_delta: float, _cat: Cat) -> void:
 		pass
@@ -649,8 +655,8 @@ class Icicle extends Piece:
 		_time += delta
 		match _state:
 			HANGING:
-				if absf(cat.position.x - _home.x) < _reach \
-						and cat.position.y > _home.y and cat.position.y <= _floor + 4:
+				if absf(_feet(cat).x - _home.x) < _reach \
+						and _feet(cat).y > _home.y and _feet(cat).y <= _floor + 4:
 					_state = SHAKING
 					_time = 0.0
 			SHAKING:
@@ -765,8 +771,9 @@ class Crumble extends Piece:
 		_time += delta
 		match _state:
 			SOLID:
-				if cat.is_on_floor() and absf(cat.position.y - position.y) < 4 \
-						and cat.position.x + 28 > position.x and cat.position.x - 28 < position.x + _width:
+				var feet := _feet(cat)
+				if cat.is_on_floor() and absf(feet.y - position.y) < 4 \
+						and feet.x + 28 > position.x and feet.x - 28 < position.x + _width:
 					_state = CRACKING
 					_time = 0.0
 			CRACKING:
@@ -779,7 +786,7 @@ class Crumble extends Piece:
 					Sound.play("crumble", -4)
 			GONE:
 				var box := Rect2(position, Vector2(_width, 40))
-				if _time >= BACK_AFTER and not box.intersects(Cave._cat_box(cat)):
+				if _time >= BACK_AFTER and not box.intersects(Cave._cat_box(_feet(cat))):
 					reset()
 
 	func reset() -> void:
@@ -829,7 +836,7 @@ class Gate extends Piece:
 	func step(delta: float, cat: Cat) -> void:
 		# It does not close on the cat.
 		var target := 1.0 if open or (_raised > 0 and
-			Rect2(position + Vector2(20, 0), Vector2(T - 40, _height)).intersects(Cave._cat_box(cat))) else 0.0
+			Rect2(position + Vector2(20, 0), Vector2(T - 40, _height)).intersects(Cave._cat_box(_feet(cat)))) else 0.0
 		var raised := move_toward(_raised, target, SPEED * delta)
 		if raised != _raised:
 			if _raised == 0.0 or _raised == 1.0:
@@ -864,8 +871,8 @@ class Lever extends Piece:
 			add_child(badge)
 
 	func step(delta: float, cat: Cat) -> void:
-		var near := not _on and absf(cat.position.x - position.x) < 60 \
-			and absf(cat.position.y - position.y) < 6 and cat.is_on_floor()
+		var near := not _on and absf(_feet(cat).x - position.x) < 60 \
+			and absf(_feet(cat).y - position.y) < 6 and cat.is_on_floor()
 		_telling -= delta
 		_label.visible = near or _telling > 0
 		if near and cat.state == Cat.Mood.PLAYING and Input.is_action_just_pressed("use"):
@@ -875,7 +882,7 @@ class Lever extends Piece:
 				_label.text = tr("LEVER_FAR").format([_mark + 1])
 				_telling = 2.5
 				_label.visible = true
-			cat.scratch(position.x)
+			cat.scratch(position.x + cat.position.x - _feet(cat).x)
 			Sound.play("lever")
 			_cave.set_gates(room, true)
 			_sprite.texture = Art.tex("cave/lever_on")
@@ -886,7 +893,7 @@ class Plate extends Piece:
 	var _down := false
 
 	func step(delta: float, cat: Cat) -> void:
-		var down := absf(cat.position.x - position.x) < 56 and absf(cat.position.y - position.y) < 6
+		var down := absf(_feet(cat).x - position.x) < 56 and absf(_feet(cat).y - position.y) < 6
 		if down and not _down:
 			Sound.play("lever", -4)
 		if down != _down:
@@ -953,8 +960,8 @@ class Door extends Piece:
 		_sprite.position.y = -_height / 2.0
 
 	func step(_delta: float, cat: Cat) -> void:
-		var near := not _open and absf(cat.position.x - position.x) < 140 \
-			and absf(cat.position.y - position.y) < 100
+		var near := not _open and absf(_feet(cat).x - position.x) < 140 \
+			and absf(_feet(cat).y - position.y) < 100
 		_label.visible = near and not _cave.keys.has(_key)
 		if near and _cave.keys.has(_key):
 			_open = true
@@ -989,7 +996,7 @@ class CaveKey extends Piece:
 			return
 		_time += delta
 		_sprite.position.y = sin(_time * 3.0) * 6.0
-		if (cat.position + Vector2(0, -36)).distance_to(position) < 60:
+		if (_feet(cat) + Vector2(0, -36)).distance_to(position) < 60:
 			visible = false
 			_cave.keys[_key] = true
 			Sound.play("key")

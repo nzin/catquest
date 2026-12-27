@@ -5,9 +5,9 @@ extends Cave
 
 const ROCK_TINT := Color(0.66, 0.55, 0.43)    # the grey rock of the pack, warmed up
 const WOOD_TOP := 14.0     # pixels of the plank art above where the paws go
-# The bats fly higher than in the Ice Caverns: only the top of a full jump
-# reaches them, as here there is nowhere to wait, on the crumbling planks.
-const BAT_LIFT := 0.3 * Art.TILE
+
+var backdrop: Node2D    # all that is behind, to fade away as the cart leaves
+var back: Vector2       # where the cat comes back to after a death, from here
 
 
 static func create_mine(plan: LevelPlan, on_coin: Callable) -> MineCave:
@@ -19,19 +19,26 @@ static func create_mine(plan: LevelPlan, on_coin: Callable) -> MineCave:
 	mine._build_background()
 	mine._build_rock()
 	mine._build_things(on_coin, Callable())
-	for piece in mine._pieces:
-		if piece is Bat:
-			piece._height -= BAT_LIFT
+	mine.back = CaveMaze.safe_spot(MineMaze.ENTRANCE, false)
 	return mine
+
+
+## Notes the room the cat is in, its feet at `at` from here, and the side it came
+## in by, as the maze of level 8 does.
+func follow(at: Vector2) -> void:
+	var now := CaveMaze.cell_of(at, _plan.maze.size)
+	if now == cell:
+		return
+	if cell != Vector2i(-1, -1):
+		back = CaveMaze.safe_spot(now, at.x < (now.x + 0.5) * CaveMaze.WIDE * T)
+	cell = now
+	_visit(now)
 
 
 ## Has the lever of this wire been pulled?
 func pulled(wire: int) -> bool:
 	return _pieces.any(func(piece: Piece) -> bool:
 		return piece is Lever and piece.room == wire and piece._on)
-
-
-var backdrop: Node2D    # all that is behind, to fade away as the cart leaves
 
 
 # Dark brown rock behind, pillars, crystals and lamps: nothing touches the cat.
@@ -41,8 +48,8 @@ func _build_background() -> void:
 	var size := Vector2(_plan.cave[0].length() * T, height)
 	var dark := ColorRect.new()
 	dark.color = Color("1b1612")
-	dark.position = Vector2(-20 * T, -12 * T)
-	dark.size = size + Vector2(40 * T, 24 * T)
+	dark.position = Vector2(-20 * T, 0)    # nothing over the grass
+	dark.size = size + Vector2(40 * T, 12 * T)
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dark.z_index = -22
 	backdrop.add_child(dark)
@@ -53,14 +60,11 @@ func _build_background() -> void:
 
 	var random := RandomNumberGenerator.new()
 	random.seed = _plan.seed_value ^ 0x91e
-	for floor_row: int in JungleGenerator.FLOORS:
+	for floor_row: int in _plan.floors:
 		var x := 2.0 * T
 		while x < size.x - 4 * T:
 			var feet := Vector2(x, floor_row * T)
-			# Nothing stands over the drop where the cart goes out.
-			var drop: bool = floor_row == JungleGenerator.FLOORS[2] \
-				and x > (JungleGenerator.TUNNEL - 2) * T
-			match -1 if drop else random.randi_range(0, 3):
+			match random.randi_range(0, 3):
 				0:
 					_picture_at("mine/pillar_%d" % random.randi_range(1, 3),
 						feet - Vector2(0, 6 * T), 6.0 * T / 1024.0, -19, Color(0.55, 0.5, 0.48))

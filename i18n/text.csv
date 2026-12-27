@@ -72,9 +72,7 @@ Press Enter to ride again","Sorti de la mine !
 Appuyez sur Entrée pour recommencer","冲出矿井了！
 金币 {0} / {1}，碰撞 {2} 次
 按回车键再玩一次"
-HELP_JUNGLE,Up: lever and mine door,Haut : levier et porte de la mine,上：拉杆和矿井门
-MINE_DOOR_HINT,Up: go down into the mine,Haut : descendre dans la mine,上：下到矿井里
-MINE_EXIT_HINT,Up: go back outside,Haut : ressortir,上：回到外面
+HELP_JUNGLE,Up: lever,Haut : levier,上：拉杆
 KEY_FOUND_GOLD,You have the key of the trees!,Vous avez la clé des arbres !,拿到树上的钥匙了！
 KEY_FOUND_BLUE,Mine key! Get in the cart,Clé de la mine ! Au wagonnet !,拿到矿井钥匙了！快上矿车
 DOOR_NEEDS_KEY,Find the keys: trees and mine,Trouvez les clés : arbres et mine,去找钥匙：树上和矿井里

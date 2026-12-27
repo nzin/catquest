@@ -58,14 +58,22 @@ func _physics_process(delta: float) -> void:
 
 
 func touches(body: Rect2) -> bool:
+	body.position -= _origin()
 	return Rect2(position + BODY.position, BODY.size).intersects(body)
 
 
 ## Turns to the cat and bites, even while the game is frozen.
 func bite(cat_x: float) -> void:
+	cat_x -= _origin().x
 	_face(1.0 if cat_x >= position.x else -1.0)
 	_sprite.process_mode = Node.PROCESS_MODE_ALWAYS
 	_sprite.play("bite")
+
+
+# Of what it walks in: the mine of level 9 is not at the origin.
+func _origin() -> Vector2:
+	var parent := get_parent() as Node2D
+	return parent.position if parent != null else Vector2.ZERO
 
 
 ## Back to walking.

@@ -51,13 +51,16 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
 9. The Jungle and the Mine: a castle with two locked doors. One key is at the far
    end of three groves of trees, crossed by springboards, a village of wooden
    floors and cannons, with rope conveyors between them; a great cannon then
-   flies the cat back to the castle. The other key is in the mine, under the door
-   by the castle: a lever in each of two branches lights a lamp, both lamps open
-   the vault, and a mine cart carries the cat out (Space hops it, Down ducks;
-   nothing on the ride can kill, a miss costs coins). Either key can be fetched
-   first. Three golden fish are hidden on the way. Floating islands over the
-   floor at the start make an optional way. Falling from the trees is safe. The
-   map number picks the pieces of the groves and the rooms of the mine.
+   flies the cat back to the castle. The other key is in the mine: a maze of 18
+   rooms under the grass, entered by a hole near the castle, as in level 8, with
+   its own small map. Numbered levers open gates elsewhere, plates hold gates for
+   a few seconds, and two more levers, at far ends of the maze, light the lamps
+   that open the vault at its far left. There a mine cart waits: it leaves the
+   mine, runs to and fro under it and bursts up out of the grass (Space hops it,
+   Down ducks; nothing on the ride can kill, a miss costs coins). Either key can
+   be fetched first. Three golden fish are hidden on the way. Floating islands
+   over the floor at the start make an optional way. Falling from the trees is
+   safe. The map number picks the pieces of the groves and draws the mine.
 10. The Sky Castle: a maze of islands in the air over a sea of lava, different
    for each map number. Twelve islands on three heights make three zones: black
    rock where the cat starts, a tower in the middle, climbed from inside and the
@@ -84,24 +87,25 @@ for that last step: the rules leave floor to wait on before each one.
 ```bash
 make check-rooms   # play through every listed room again (about 4 minutes)
 make rooms         # draw a new list, then play through it
-make check-maze    # check 200 mazes of each maze level, and play 40 of each
+make check-maze    # check 200 mazes of levels 7 to 9, and play 40 of 7 and 8
 ```
 
 Run `make check-rooms` after changing how the cat moves, the cave or its dangers,
 and `make rooms` after changing the rules of the rooms or the check.
 
-The mazes of levels 7 and 8 are built for each map number from a few parts: the dangerous
+The mazes of levels 7 to 9 are built for each map number from a few parts: the dangerous
 rooms come from the same list, the ways up are drawn by `scripts/cave_maze.gd`.
-`make check-maze` checks every passage of many mazes both ways, then plays some in
-the game: a death in each dangerous room, the levers of level 8, both keys and
-the chest. Run it after changing anything the mazes are made of; it takes a
+`make check-maze` checks every passage of many mazes both ways, then plays some of
+levels 7 and 8 in the game: a death in each dangerous room, the levers of level 8,
+both keys and the chest (`make check-jungle` plays the mine of level 9). Run it after changing anything the mazes are made of; it takes a
 while.
 
-Level 9 is assembled by `scripts/jungle_generator.gd` from the pieces of
-`scripts/jungle_pieces.gd`: two for each grove and two rooms for each branch of
-the mine. Each comes with the way through it, and `make check-jungle` plays whole
-maps by pressing the keys, trees first and mine first; run it after changing a
-piece, the level or how the cat moves. The cart ride can be tried on its own with
+Level 9 is assembled by `scripts/jungle_generator.gd`: its trees from the pieces of
+`scripts/jungle_pieces.gd`, two for each grove, each with the way through it, and
+its mine by `scripts/mine_maze.gd`. `make check-jungle` plays whole maps by
+pressing the keys, trees first and mine first, finding its way through the mine
+with the same check as in the mazes; run it after changing a piece, the maze, the
+level or how the cat moves. The cart ride can be tried on its own with
 `make cart` (`SPEED=600`, Left and Right change the speed): its track is drawn in
 text in `scripts/cart_track.gd`, and `make check-cart` says how long there is to
 press Space at each gap and rides it by the keys.
@@ -149,8 +153,8 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
-Up: pull a lever (levels 5, 6, 8, 9 and 10), or go through the mine door of level
-9. Space fires the cannons of levels 9 and 10.
+Up: pull a lever (levels 5, 6, 8, 9 and 10). Space fires the cannons of levels 9
+and 10.
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, how to play, difficulty, pet
@@ -183,7 +187,8 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Size and animations of the cat and the dog | `load_look` in `scripts/cat.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
-| Level 9: its pieces, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd`, `mine_cave.gd` |
+| Level 9: its trees, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd` |
+| Level 9: the maze of the mine, its look and its small map | `scripts/mine_maze.gd`, `mine_cave.gd`, `mine_map.gd` |
 | Level 9: the mine cart | `scripts/cart_track.gd`, `cart.gd`, `cart_ride.gd` |
 | Level 10: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
 | Level 10: the look of the blocks and of what links them | `scripts/castle_blocks.gd` |

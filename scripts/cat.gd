@@ -239,6 +239,11 @@ func _physics_process(delta: float) -> void:
 		_sprite.play("sit_down")    # wait for the landing before sitting
 
 
+## Turns to the right or the left, such as when the mine cart does.
+func face(right: bool) -> void:
+	_face(right)
+
+
 # The artwork faces left: it is flipped to face right.
 func _face(right: bool) -> void:
 	_sprite.flip_h = right

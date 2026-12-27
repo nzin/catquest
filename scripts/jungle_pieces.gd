@@ -1,6 +1,6 @@
 class_name JunglePieces
-## What level 9 is assembled from: the pieces of the three groves in the trees,
-## and the rooms of the mine.
+## What the trees of level 9 are assembled from: the pieces of its three groves.
+## (Its mine is a maze: see MineMaze.)
 ##
 ## A grove piece is measured in tiles: u along the way the cat goes (groves are
 ## crossed from right to left), h above the floor of the groves. Every piece
@@ -107,88 +107,3 @@ const KEY_PIECE := {"w": 17.0,
 	"route": [["hop", 2.6, 5.2], ["hop", 6.4, 9.2], ["run", 14]]}
 const KEY_AT := Vector2(11.0, 3.6)
 const LONG_CANNON_AT := Vector2(14.0, 3.0)
-
-# ------------------------------------------------------------------------- mine
-
-## Rooms are seven rows of fourteen characters, those of the Ice Caverns: '#'
-## rock, '=' floor to drop through, '-' crumbling, '^' spikes, '~' spikes that
-## come and go, 'b' a bat's flight, 'L' lever, 'G' gate, 'o' coin. The last row
-## is the floor. Their routes are in columns of the room: "route" one way, "back"
-## the other, with the same words as above and
-##   ["up"]                  the lever
-##   ["wait_spikes", col]    until the spikes there have just gone in
-##   ["wait_bat", lo, hi]    until the bat is between those columns
-
-## Crossed from left to right; the lever opens the gate on the way.
-const LEVER_ROOMS := {
-	"high_lever": {
-		"rows": ["##############",
-			"............G.",
-			"......oL....G.",
-			"......====..G.",
-			"...==.......G.",
-			".==.........G.",
-			"##############"],
-		"route": [["hop", 0.3, 2.0], ["hop", 2.4, 4.0], ["hop", 4.5, 6.7], ["run", 7.5],
-			["up"], ["run", 14]],
-		"back": [["run", 0]]},
-	"rotten_stairs": {
-		"rows": ["##############",
-			"............G.",
-			".........L..G.",
-			"........===.G.",
-			".....--.....G.",
-			"..--....o...G.",
-			"##############"],
-		"route": [["hop", 0.4, 2.9], ["hop", 3.4, 5.9], ["hop", 6.4, 8.8], ["run", 9.5],
-			["up"], ["run", 14]],
-		"back": [["run", 0]]},
-	"past_spikes": {
-		"rows": ["##############",
-			"............G.",
-			"............G.",
-			"............G.",
-			"......oo....G.",
-			"......^^...LG.",
-			"##############"],
-		"route": [["hop", 5.5, 9.2], ["run", 11.4], ["up"], ["run", 14]],
-		"back": [["hop", 8.5, 5.0], ["run", 0]]},
-}
-
-## Crossed from right to left, and back.
-const HAZARD_ROOMS := {
-	"pits": {
-		"rows": ["##############",
-			"..............",
-			"..............",
-			"....o.....o...",
-			"..............",
-			"......~~......",
-			"###^^#####^^##"],
-		"route": [["hop", 12.6, 9.2], ["hop", 8.6, 5.4], ["hop", 5.3, 1.6], ["run", 0]],
-		"back": [["hop", 1.5, 5.4], ["hop", 5.5, 8.8], ["hop", 9.3, 12.8], ["run", 14]]},
-	"planks": {
-		"rows": ["##############",
-			"..............",
-			"..............",
-			".....bbbb.....",
-			"..............",
-			"..............",
-			"###^--^^--^###"],
-		"route": [["wait_bat", 5.0, 6.2], ["hop", 11.3, 9.0], ["hop", 8.5, 5.0],
-			["hop", 4.5, 2.0], ["run", 0]],
-		"back": [["wait_bat", 7.8, 9.0], ["hop", 2.7, 5.0], ["hop", 5.5, 9.0],
-			["hop", 9.5, 12.0], ["run", 14]]},
-	"blinkers": {
-		"rows": ["##############",
-			"..............",
-			"..............",
-			"......oooo....",
-			"..............",
-			"..~~.~~~~.~~..",
-			"##############"],
-		"route": [["hop", 12.5, 9.4], ["wait_spikes", 6], ["run", 4.5], ["hop", 4.4, 1.3],
-			["run", 0]],
-		"back": [["hop", 1.4, 4.5], ["wait_spikes", 6], ["run", 9.5], ["hop", 9.6, 12.7],
-			["run", 14]]},
-}

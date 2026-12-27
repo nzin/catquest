@@ -1,6 +1,6 @@
 class_name JungleGenerator
 ## Lays out level 9 from its seed, in tiles: x along the floor, h above it. The
-## seed picks which pieces fill the groves and which rooms the mine, and a few
+## seed picks which pieces fill the groves, draws the maze of the mine, and a few
 ## things on the floor; the shape of the level does not change.
 ##
 ## The result is in LevelPlan.jungle, with "route": the way through, in segments
@@ -17,7 +17,6 @@ const BUD_H := 1.5        # the little boards the springboards of the floor sit 
 
 # The castle gate, from its first tile.
 const GIANT_SPRING := 0.5
-const MINE_DOOR := 6.0
 const LANDING := 9.0      # where the great cannon sets the cat down
 const DOOR_1 := 12.0
 const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
@@ -25,18 +24,13 @@ const DOOR_2 := 17.0
 const CHEST := 21.5
 const END := 23.5
 
-# The mine: a shaft, rooms on both sides, and three floors.
-const MINE_WIDE := 81
-const MINE_HIGH := 23
-const FLOORS := [7, 14, 21]     # rows
-const SHAFT := [34, 46]         # columns
-const SPAWN_COLUMN := 40
-const EXIT_DOOR_COLUMN := 37
-const VAULT_KEY := 53
-const VAULT_CART := 56
-const TUNNEL := 60        # from this column the cart's way out, over a drop
-const LAMP_WIRES := [10, 11]    # the levers that light them
-const VAULT_WIRE := 12
+# The mine lies under the grass by the castle (MineMaze): its row 0 is the ground
+# the cat walks on. Its way in is near its right end, the cart at its left.
+const MINE_AT := -107             # its left column, from the gate
+# Columns of the mine open to the sky: that of its hole, and past its right end
+# the one the cart is thrown up (see CartTrack.LAUNCH_AT).
+const HOLE := [101, 104]
+const CHIMNEY := 110
 
 
 static func generate(seed_value: int, level: int) -> LevelPlan:
@@ -67,10 +61,11 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	_gate(jungle, gate)
 	_clearing_islands(jungle, random)
 	_signs(plan, jungle, gate)
-	jungle.mine = _mine(random)
+	jungle.mine = MineMaze.generate(random)
+	jungle.mine_left = gate + MINE_AT
 
 	# Coins in the order they count: the ride's are counted with them.
-	var total: int = jungle.coins.size() + jungle.mine.coins + CartTrack.ride().coins().size()
+	var total: int = jungle.coins.size() + jungle.mine.coins + CartTrack.coin_count()
 	for i in total:
 		plan.coins.append(Vector2.ZERO)
 	plan.jungle = jungle
@@ -150,8 +145,9 @@ static func _clearing_islands(jungle: Dictionary, random: RandomNumberGenerator)
 
 
 # The trees are seen from the start, but the way up is the giant tree by the
-# castle: arrow signs lead along the floor to it, the last one pointing up. They
-# stand on flat ground, clear of crates, low coins and boards.
+# castle: arrow signs lead along the floor to it, one pointing down at the hole
+# of the mine and the last one up. They stand on flat ground, clear of crates,
+# low coins and boards.
 static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:
 	var clear := func(c: int) -> bool:
 		return range(c - 1, c + 2).all(func(i: int) -> bool:
@@ -159,13 +155,15 @@ static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:
 			and not jungle.coins.any(func(at: Vector2) -> bool:
 				return at.y < 1.7 and absf(at.x - c - 0.5) < 1.0) \
 			and not jungle.buds.any(func(b: Dictionary) -> bool: return absf(b.x - c) < 3.0)
-	var wanted: Array = range(8, gate - 10, SIGN_EVERY)
+	var hole: int = gate + MINE_AT + HOLE[0]
+	var wanted: Array = range(8, hole - 8, SIGN_EVERY)
+	wanted.append(hole - 2)
 	wanted.append(gate - 2)
 	for i in wanted.size():
 		for step: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]:
 			if clear.call(wanted[i] + step):
 				jungle.signs.append({"column": wanted[i] + step,
-					"up": i == wanted.size() - 1})
+					"up": i == wanted.size() - 1, "down": i == wanted.size() - 2})
 				break
 
 
@@ -270,139 +268,6 @@ static func _gate(jungle: Dictionary, gate: int) -> void:
 	jungle.long_shot = {"from": from, "to": to, "arc": 5.0}
 
 	jungle.route.floor = {"name": "floor",
-		"ops": jungle.route.floor_fish + [["travel", gate - 4.0]]}
+		"ops": jungle.route.floor_fish + [["travel", gate - 2.5]]}    # past the hole
 	jungle.route.giant = {"name": "giant tree", "ops": [["travel", spring + 2.0],
 		["bounce", spring + 1.8, spring, gate - 1.0]]}
-
-
-# ------------------------------------------------------------------------- mine
-
-static func _mine(random: RandomNumberGenerator) -> Dictionary:
-	var rows: Array[PackedStringArray] = []
-	for r in MINE_HIGH:
-		var row := PackedStringArray()
-		for c in MINE_WIDE:
-			row.append("#")
-		rows.append(row)
-	var put := func(column: int, row: int, text: String) -> void:
-		for i in text.length():
-			rows[row][column + i] = text[i]
-
-	# The shaft, its two landings, and little steps to climb back up.
-	for r in range(1, FLOORS[2]):
-		put.call(SHAFT[0], r, ".".repeat(SHAFT[1] - SHAFT[0]))
-	for floor_row: int in [FLOORS[0], FLOORS[1]]:
-		put.call(SHAFT[0], floor_row, "=".repeat(SHAFT[1] - SHAFT[0]))
-		for step in range(1, 7):
-			put.call(37 if step % 2 == 1 else 40, floor_row + 7 - step, "==")
-	put.call(42, FLOORS[0] - 1, "o")
-	for r in [11, 18]:
-		put.call(43, r, "oo")
-
-	var wires := {}
-	var mine := {"rooms": [], "coins": 0, "route": [], "fish": Vector2.ZERO, "lamps": []}
-	var levers := _shuffled(JunglePieces.LEVER_ROOMS.keys(), random)
-	var hazards := _shuffled(JunglePieces.HAZARD_ROOMS.keys(), random)
-
-	var stamp := func(room: Dictionary, column: int, floor_row: int, wire: int) -> void:
-		for i in 7:
-			put.call(column, floor_row - 6 + i, room.rows[i])
-			for c in room.rows[i].length():
-				if room.rows[i][c] in ["L", "G"]:
-					wires[Vector2i(column + c, floor_row - 6 + i)] = wire
-	var shifted := func(ops: Array, column: int) -> Array:
-		return ops.map(func(op: Array) -> Array:
-			var moved := op.duplicate()
-			if op[0] in ["run", "wait_spikes"]:
-				moved[1] += column
-			elif op[0] in ["hop", "wait_bat"]:
-				moved[1] += column
-				moved[2] += column
-			return moved)
-
-	# The lever branch, rightwards from the top.
-	var there: Array = []
-	var home: Array = []
-	for i in 2:
-		var room: Dictionary = JunglePieces.LEVER_ROOMS[levers[i]]
-		var column: int = SHAFT[1] + 14 * i
-		stamp.call(room, column, FLOORS[0], 1 + i)
-		mine.rooms.append({"name": levers[i], "from": column, "to": column + 14,
-			"floor": FLOORS[0]})
-		there.append({"name": levers[i], "ops": shifted.call(room.route, column)})
-		home.push_front({"name": levers[i] + " back", "ops": shifted.call(room.back, column)})
-	for branch in [[74, FLOORS[0], 77, 0], [1, FLOORS[1], 3, 1]]:    # the lamp levers
-		for r in range(1, 6):
-			put.call(branch[0], branch[1] - r, "......" if branch[0] > 40 else ".....")
-		put.call(branch[2], branch[1] - 1, "L")
-		put.call(branch[2] - 1 if branch[3] == 0 else branch[2] + 1, branch[1] - 1, "o")
-		wires[Vector2i(branch[2], branch[1] - 1)] = LAMP_WIRES[branch[3]]
-	mine.rooms.append({"name": "lamp 1", "from": 74, "to": 80, "floor": FLOORS[0]})
-	mine.rooms.append({"name": "lamp 2", "from": 1, "to": 6, "floor": FLOORS[1]})
-	mine.route.append_array(there)
-	mine.route.append({"name": "lamp 1", "ops": [["run", 77.5], ["up"], ["run", 74]]})
-	mine.route.append_array(home)
-	mine.route.append({"name": "down", "ops": [["run", 44.0], ["drop_to", FLOORS[1]]]})
-
-	# The hazard branch, leftwards from the middle.
-	there = []
-	home = []
-	for i in 2:
-		var room: Dictionary = JunglePieces.HAZARD_ROOMS[hazards[i]]
-		var column: int = SHAFT[0] - 14 * (i + 1)
-		stamp.call(room, column, FLOORS[1], 0)
-		mine.rooms.append({"name": hazards[i], "from": column, "to": column + 14,
-			"floor": FLOORS[1]})
-		there.append({"name": hazards[i], "ops": shifted.call(room.route, column)})
-		home.push_front({"name": hazards[i] + " back", "ops": shifted.call(room.back, column)})
-	mine.route.append_array(there)
-	mine.route.append({"name": "lamp 2", "ops": [["run", 3.5], ["up"], ["run", 6]]})
-	mine.route.append_array(home)
-	# Up the shaft and down again, to show that either branch can be done first.
-	mine.route.append({"name": "climb", "ops": [["run", 40.0], ["hop", 39.6, 38.0],
-		["hop", 38.7, 40.8], ["hop", 40.2, 38.2], ["hop", 38.7, 40.8], ["hop", 40.2, 38.2],
-		["hop", 38.7, 40.8], ["hop", 40.3, 38.5]]})
-	mine.route.append({"name": "down again",
-		"ops": [["run", 44.0], ["drop_to", FLOORS[2]]]})
-
-	# The bonus end, left of the bottom: coins and a golden fish.
-	for r in range(1, 6):
-		put.call(20, FLOORS[2] - r, ".".repeat(14))
-	put.call(20, FLOORS[2] - 1, ".oo.....--....")
-	put.call(20, FLOORS[2] - 2, ".....--.......")
-	put.call(20, FLOORS[2] - 3, "..==..........")
-	mine.fish = Vector2(23.0, FLOORS[2] - 3.6)
-	mine.rooms.append({"name": "bonus", "from": 20, "to": 34, "floor": FLOORS[2]})
-	mine.route.append({"name": "bonus", "ops": [["run", 31.0], ["hop", 30.6, 28.9],
-		["hop", 28.2, 26.0], ["hop", 25.2, 23.0], ["run", 34.5]]})
-
-	# The vault, behind the gate that the two lamps open.
-	for r in range(1, 6):
-		put.call(SHAFT[1], FLOORS[2] - r, "..............")
-		put.call(SHAFT[1], FLOORS[2] - r, "G")
-		wires[Vector2i(SHAFT[1], FLOORS[2] - r)] = VAULT_WIRE
-	put.call(49, FLOORS[2] - 1, "o")
-	put.call(50, FLOORS[2] - 1, "o")
-	mine.rooms.append({"name": "vault", "from": SHAFT[1], "to": 60, "floor": FLOORS[2]})
-	for r in range(FLOORS[2] - 5, MINE_HIGH):    # the way out for the cart
-		put.call(TUNNEL, r, ".".repeat(MINE_WIDE - TUNNEL))
-	mine.lamps = [Vector2(SHAFT[1] - 1.4, FLOORS[2] - 4), Vector2(SHAFT[1] + 2.4, FLOORS[2] - 4)]
-	mine.route.append({"name": "vault", "ops": [["run", VAULT_KEY + 0.5],
-		["run", VAULT_CART], ["ride"]]})
-
-	var cave := PackedStringArray()
-	for row in rows:
-		cave.append("".join(row))
-		mine.coins += row.count("o")
-	mine.cave = cave
-	mine.wires = wires
-	return mine
-
-
-static func _shuffled(names: Array, random: RandomNumberGenerator) -> Array:
-	for i in range(names.size() - 1, 0, -1):
-		var j := random.randi_range(0, i)
-		var swap: Variant = names[i]
-		names[i] = names[j]
-		names[j] = swap
-	return names
