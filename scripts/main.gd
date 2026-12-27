@@ -7,8 +7,9 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 300}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 420}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
+const NEWS_SECONDS := 3.0      # how long a piece of news stays up
 
 const VIEW_Y := 360.0         # camera height on the ground
 const HIGH_FLOOR := 288.0     # floors above this screen Y lift the view
@@ -45,6 +46,8 @@ var _view_target := VIEW_Y
 var _view_y := VIEW_Y
 var _coins := 0
 var _finished := false
+var _news := ""              # something that happened out of sight, to tell
+var _news_left := 0.0
 
 
 func _ready() -> void:
@@ -65,6 +68,7 @@ func _ready() -> void:
 		Background.build_volcano(self)
 		_castle = Castle.create(_plan, _on_coin, _on_chest)
 		add_child(_castle)
+		_castle.told.connect(_tell)
 	elif _plan.cave.is_empty():
 		Background.build(self, not _plan.sky_islands.is_empty())
 		_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
@@ -141,6 +145,12 @@ func _physics_process(delta: float) -> void:
 			Sound.play("meow")
 			_die()
 			return
+
+	if _news_left > 0:
+		_news_left -= delta
+		if _news_left <= 0:
+			_news = ""
+			_show_texts()
 
 	_remember_safe_spot()
 	_move_view(delta)
@@ -308,6 +318,12 @@ func _on_chest() -> void:
 	_show_texts()
 
 
+func _tell(key: String) -> void:
+	_news = key
+	_news_left = NEWS_SECONDS
+	_show_texts()
+
+
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -326,6 +342,8 @@ func _build_hud() -> void:
 	_level_label = _make_top_right_label(20)
 	hud.add_child(_level_label)
 	_build_medium_hud(hud)
+	if _castle != null:
+		hud.add_child(SkyMap.create(_castle, _plan))
 
 	_help = _make_label(18)
 	_help.anchor_top = 1.0    # bottom of any screen
@@ -409,7 +427,7 @@ func _show_texts() -> void:
 		help += "   " + tr("HELP_CASTLE")
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
 	_update_medium_hud()
-	_message.text = tr("TIME_UP") if _time_up else ""
+	_message.text = tr("TIME_UP") if _time_up else ("" if _news.is_empty() else tr(_news))
 	if _finished:
 		var key := "WIN_NEXT" if _plan.level < LevelGenerator.LEVEL_COUNT else "WIN"
 		_message.text = tr(key).format([_coins, _plan.coins.size(), _plan.level + 1])

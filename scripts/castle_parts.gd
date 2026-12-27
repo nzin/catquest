@@ -145,9 +145,10 @@ class Spring extends Node2D:
 
 ## The cat hops in, the barrel swings, Space fires it where the barrel points.
 class Cannon extends Node2D:
-	const SPEED := 1800.0
-	const LOW := 20.0      # degrees above the floor
-	const HIGH := 80.0
+	# The highest shot stays under the next row of islands, 4.5 tiles up.
+	const SPEED := 1650.0
+	const LOW := 10.0      # degrees above the floor: too low falls short
+	const HIGH := 45.0
 	const PERIOD := 2.4    # there and back
 	var loaded: Cat
 	var angle := LOW       # in degrees
@@ -177,7 +178,8 @@ class Cannon extends Node2D:
 	func step(cat: Cat, delta: float) -> void:
 		_rest -= delta
 		if loaded == null:
-			var near := absf(cat.position.x - position.x) < 55 and absf(cat.position.y - position.y) < 110
+			# From its own floor only: not out of a jump on the row below.
+			var near := absf(cat.position.x - position.x) < 55 and absf(cat.position.y - position.y) < 40
 			if near and _rest <= 0 and cat.state == Cat.Mood.PLAYING:
 				loaded = cat
 				_time = 0.0
@@ -195,7 +197,7 @@ class Cannon extends Node2D:
 		_aim()
 
 	func _aim() -> void:
-		var there := 0.5 if loaded == null else 1.0 - absf(2.0 * fposmod(_time / PERIOD, 1.0) - 1.0)
+		var there := 0.7 if loaded == null else 1.0 - absf(2.0 * fposmod(_time / PERIOD, 1.0) - 1.0)
 		angle = lerpf(LOW, HIGH, there)
 		_barrel.rotation = deg_to_rad(-angle)
 
@@ -312,33 +314,70 @@ class PushButton extends Node2D:
 		_sprite.position.y = -_sprite.texture.get_height() * _sprite.scale.y / 2
 
 
+## The bars of a gate, sliding up inside a stone archway. The wall around it is
+## the castle's to build.
 class Portcullis extends Node2D:
 	const TALL := 3 * Art.TILE
+	const WIDE := 115.0    # of the opening
+	# The inside of the arch in assets/, in its pixels: where the bars show.
+	const ARCH := [Vector2(83, 408), Vector2(83, 190), Vector2(100, 162), Vector2(120, 144),
+		Vector2(150, 125), Vector2(190, 107), Vector2(236.5, 91), Vector2(283, 107),
+		Vector2(323, 125), Vector2(353, 144), Vector2(373, 163), Vector2(390, 190),
+		Vector2(390, 408)]
+	const INNER := 307.0      # how wide the inside is, there
+	const SPRING := 220.0     # below this line the sides run straight down
 	var seconds: float    # how long it stays up
 	var left := 0.0       # of them, still
+	var stays := false    # up for good
 	var lifted := 0.0     # 0 shut, 1 up
+	var _opening := PackedVector2Array()
+	var _bars: Texture2D
 	var _body: StaticBody2D
-	var _bars: Sprite2D
 	var _label: Label
 
 	func _init(time: float) -> void:
 		seconds = time
 
 	func _ready() -> void:
-		_bars = CastleParts.picture("portcullis", Vector2.ZERO, 1.0, -3)
-		_bars.scale = Vector2(0.34, TALL / _bars.texture.get_height())
-		_bars.modulate = Color(1.5, 1.35, 1.25)
-		add_child(_bars)
-		_body = CastleParts.box(Rect2(-30, -TALL, 60, TALL), false)
+		z_index = -3
+		_bars = Art.tex("castle/portcullis")
+		# The arch keeps its shape; only its straight sides are fitted to the height.
+		var size := WIDE / INNER
+		var bend := (SPRING - 91.0) * size    # from the point of the arch down to them
+		var stretch := (TALL - bend) / (408.0 - SPRING)
+		for point: Vector2 in ARCH:
+			var y := -TALL + (point.y - 91.0) * size if point.y <= SPRING \
+				else -TALL + bend + (point.y - SPRING) * stretch
+			_opening.append(Vector2((point.x - 236.5) * size, y))
+		_arch(Rect2(0, 0, 470, SPRING), Vector2(-236.5 * size, -TALL - 91.0 * size),
+			Vector2(size, size))
+		_arch(Rect2(0, SPRING, 470, 416 - SPRING), Vector2(-236.5 * size, -TALL + bend),
+			Vector2(size, stretch))
+		_body = CastleParts.box(Rect2(-45, -TALL, 90, TALL), false)
 		add_child(_body)
 		_label = Label.new()
 		_label.add_theme_font_size_override("font_size", 40)
 		_label.add_theme_color_override("font_outline_color", CastleParts.DARK)
 		_label.add_theme_constant_override("outline_size", 10)
-		_label.position = Vector2(-16, -TALL - 70)
-		_label.z_index = 5
+		_label.position = Vector2(-16, -TALL - 90)
+		_label.z_index = 8
 		add_child(_label)
 		_place()
+
+	func _arch(part: Rect2, at: Vector2, size: Vector2) -> void:
+		var sprite := Sprite2D.new()
+		sprite.texture = Art.tex("castle/arch")
+		sprite.centered = false
+		sprite.region_enabled = true
+		sprite.region_rect = part
+		sprite.position = at
+		sprite.scale = size
+		add_child(sprite)
+
+	## Up for good, as by a lever.
+	func raise_for_good() -> void:
+		stays = true
+		Sound.play("gate")
 
 	func open() -> void:
 		if left <= 0:
@@ -347,9 +386,9 @@ class Portcullis extends Node2D:
 
 	func step(cat: Cat, delta: float) -> void:
 		left -= delta
-		var want := 1.0 if left > 0 else 0.0
+		var want := 1.0 if left > 0 or stays else 0.0
 		# Never down on the cat: it waits.
-		if want == 0.0 and absf(cat.position.x - position.x) < 70 \
+		if want == 0.0 and absf(cat.position.x - position.x) < 80 \
 				and cat.position.y > position.y - TALL and cat.position.y < position.y + 10:
 			want = lifted
 		if want < lifted and lifted >= 1.0:
@@ -364,9 +403,21 @@ class Portcullis extends Node2D:
 		_place()
 
 	func _place() -> void:
-		var up := lifted * TALL
-		_bars.position.y = -TALL / 2 - up
-		_body.position.y = -TALL / 2 - up
+		_body.position.y = -TALL / 2 - lifted * TALL
+		queue_redraw()
+
+	# The dark of the passage, and what of the bars has not gone up into the wall.
+	func _draw() -> void:
+		draw_colored_polygon(_opening, Color(0.09, 0.04, 0.13, 0.8))
+		# Open, their tips stay in sight under the arch.
+		var bars := Rect2(-WIDE / 2, -TALL - lifted * TALL * 0.8, WIDE, TALL)
+		var shown := PackedVector2Array([bars.position, Vector2(bars.end.x, bars.position.y),
+			bars.end, Vector2(bars.position.x, bars.end.y)])
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(_opening, shown):
+			var uvs := PackedVector2Array()
+			for point in piece:
+				uvs.append((point - bars.position) / bars.size)
+			draw_colored_polygon(piece, Color(1.5, 1.35, 1.25), uvs, _bars)
 
 
 ## A saw running along a slot in the floor, its upper half showing.

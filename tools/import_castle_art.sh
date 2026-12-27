@@ -32,10 +32,12 @@ for t in platform_left_end platform_repeating_center platform_right_end top_edge
 done
 
 for t in battlement_low battlement_repeating rampart_repeating fill_02 fill_03 \
-         outer_wall_end_left outer_wall_end_right; do
+         outer_wall_end_left outer_wall_end_right battlement_outer_top_left \
+         battlement_outer_top_right; do
   keep "$castle/RAMPART_TILES/individual_tiles/$t.png" "wall_$t"
 done
 keep "$castle/PROPS/windows_and_doors/portculis.png" portcullis
+keep "$castle/PROPS/windows_and_doors/large_arch.png" arch
 keep "$castle/PROPS/windows_and_doors/gold_window_03.png" window
 shrink 256 "$castle/PROPS/windows_and_doors/large_door_open.png" door
 shrink 256 "$castle/PROPS/props/flags/hanging_flag.png" banner

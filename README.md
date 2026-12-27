@@ -48,15 +48,19 @@ Finishing a level leads to the next; level 9 then goes on with new maps.
    bars the way to a key or to the chest: lever and gate share a number and a
    colour, on screen and on the small map. A few rooms have a gate that a
    pressure plate holds open for a few seconds.
-9. The Sky Castle: a climb over a sea of lava, up to a castle in the air. First
-   five crossings, in an order that changes with the map: platforms sliding to
-   and fro, lifts, springs (red ones throw up, blue ones far ahead), platforms
-   swinging on chains, and crumbling stones with balls of fire leaping between
-   them. Then the castle: a cannon to fly in by (Space fires it when the barrel
-   points right), a tower climbed from inside, its wooden bridge, a drawbridge
-   whose lever a lift goes to, a button that raises a portcullis for a few
-   seconds (run, over the saws) and the keep, with the chest. A death brings the
-   cat back to the last safe ledge; a pulled lever stays pulled.
+9. The Sky Castle: a maze of islands in the air over a sea of lava, different
+   for each map number. Twelve islands on three heights are joined by sliding
+   platforms, lifts, ledges, a tower climbed from inside, crumbling stones and
+   boards, rocks with balls of fire leaping between them, and at most one
+   swinging platform. Down drops back through an island onto the one below.
+   There are two or three ways across, and dead ends: two of them hold the
+   levers that lower the drawbridge and open the keep. A small map shows the
+   islands visited and the levers found. Three extras are not needed to finish:
+   a red spring up to the next row, a cannon to the next island (Space fires it
+   when the barrel points right) and a short cut behind a portcullis that a
+   button raises for two seconds. Beyond the drawbridge come the saws of the
+   courtyard and the keep, with the chest. A death brings the cat back to the
+   last safe spot; a pulled lever stays pulled.
 
 ### The rooms of levels 6 to 8
 
@@ -81,9 +85,10 @@ the game: a death in each dangerous room, the levers of level 8, both keys and
 the chest. Run it after changing anything the mazes are made of; it takes a
 while.
 
-Level 9 is laid out by `scripts/castle_generator.gd`, one function a section.
-`make check-castle` plays whole maps of it by pressing the keys; run it after
-changing the level or how the cat moves.
+Level 9 is laid out by `scripts/castle_generator.gd`: the web of islands first,
+thrown again until it has few ways across and enough dead ends, then what stands
+on it. `make check-castle` plays whole maps of it by pressing the keys, extras
+included; run it after changing the level or how the cat moves.
 
 To start at a given level:
 
@@ -152,7 +157,7 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
-| Level 9: its layout, its rules, what moves in it | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd` |
+| Level 9: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
 `assets/` holds the original packs. They are not in the repository (copy them there

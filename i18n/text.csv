@@ -27,7 +27,7 @@ MAX_LIVES,Lives full,Vies au maximum
 TIME_UP,Time up!,Temps écoulé !
 GAME_OVER,Game over,Partie terminée
 HELP_CAVE,Up: lever,Haut : levier
-HELP_CASTLE,Up: lever   Space: fire a cannon,Haut : levier   Espace : tirer au canon
+HELP_CASTLE,Up: lever,Haut : levier
 CANNON_HINT,Space: fire!,Espace : feu !
 LEVER_HINT,Up: pull the lever,Haut : tirer le levier
 LEVER_FAR,Gate {0} opened somewhere,La grille {0} s'est ouverte quelque part
@@ -56,3 +56,5 @@ CAT_BLACK_WHITE,Black and white,Noir et blanc
 CAT_GREY,Grey,Gris
 CAT_SANDY,Sandy,Sable
 CAT_TAN,Tan,Brun
+LEVER_BRIDGE_DOWN,The drawbridge comes down!,Le pont-levis s'abaisse !
+LEVER_GATE_UP,The portcullis of the keep opens!,La herse du donjon s'ouvre !

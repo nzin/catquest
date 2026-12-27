@@ -1,10 +1,15 @@
 class_name Castle
 extends Node2D
 ## Level 9, the Sky Castle: builds what CastleGenerator laid out, and keeps its
-## rules. The cat climbs; falling into the lava, or far below, is deadly.
+## rules. The cat finds its way from island to island; falling into the lava, or
+## far below, is deadly.
+
+signal told(key: String)    # something happened out of sight
+
+const FINALE := -2    # in `island`: past the drawbridge
 
 # This far below the checkpoint there is no way back. More than the height of the
-# tower, which the cat can drop down again from the bridge.
+# tower, which the cat can drop down.
 const FELL := 10.0 * Art.TILE
 
 var cat: Cat
@@ -16,11 +21,14 @@ var stones: Array[CastleParts.Stone] = []
 var saws: Array[CastleParts.Saw] = []
 var balls: Array[CastleParts.FireBall] = []
 var cannon: CastleParts.Cannon
-var lever: CastleParts.Lever
+var levers: Array[CastleParts.Lever] = []
 var bridge: CastleParts.Drawbridge
 var button: CastleParts.PushButton
-var gate: CastleParts.Portcullis
-var sections: Array
+var gate: CastleParts.Portcullis         # the short cut, opened by the button
+var keep_gate: CastleParts.Portcullis    # opened by a lever
+var islands: Array
+var island := 0             # the last one stood on, or FINALE
+var visited := {0: true}    # islands, and FINALE
 var _data: Dictionary
 var _lava_time := 0.0
 var _waves: Array[Sprite2D] = []
@@ -29,7 +37,7 @@ var _waves: Array[Sprite2D] = []
 static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Castle:
 	var castle := Castle.new()
 	castle._data = plan.castle
-	castle.sections = plan.castle.sections
+	castle.islands = plan.castle.islands
 	castle.lava_y = Art.surface_y(CastleGenerator.LAVA)
 	castle.spawn = Vector2((plan.spawn_column + 0.5) * Art.TILE, Art.surface_y(0))
 	castle._build(plan, on_coin, on_chest)
@@ -48,10 +56,29 @@ func _physics_process(delta: float) -> void:
 	for stone in stones:
 		stone.step(cat, delta)
 	cannon.step(cat, delta)
-	lever.step(cat)
+	for lever in levers:
+		lever.step(cat)
 	bridge.step(delta)
 	button.step(cat)
 	gate.step(cat, delta)
+	keep_gate.step(cat, delta)
+	_find_island()
+
+
+# Which island the cat is on, for the small map.
+func _find_island() -> void:
+	if not cat.is_on_floor():
+		return
+	if cat.position.x > _data.finale.x * Art.TILE + 40:
+		island = FINALE
+	else:
+		for i in islands.size():
+			var piece: Dictionary = islands[i]
+			if absf(cat.position.y - Art.surface_y(piece.h)) < 4 \
+					and cat.position.x > piece.x * Art.TILE - 20 \
+					and cat.position.x < (piece.x + CastleGenerator.WIDE) * Art.TILE + 20:
+				island = i
+	visited[island] = true
 
 
 func hurts(body: Rect2) -> bool:
@@ -90,8 +117,6 @@ func _build(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
 		_build_floor(piece)
 	for decor in _data.decor:
 		_build_decor(decor)
-	for wall in _data.walls:
-		_build_wall(wall)
 	for plank in _data.planks:
 		_build_plank(plank)
 
@@ -119,12 +144,8 @@ func _build(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
 	cannon = CastleParts.Cannon.new()
 	cannon.position = CastleParts.px(_data.cannon.x, _data.cannon.h)
 	add_child(cannon)
-	lever = CastleParts.Lever.new()
-	lever.position = CastleParts.px(_data.lever.x, _data.lever.h)
-	add_child(lever)
 	bridge = CastleParts.Drawbridge.new(_data.bridge)
 	add_child(bridge)
-	lever.pulled.connect(bridge.lower)
 
 	button = CastleParts.PushButton.new()
 	button.position = CastleParts.px(_data.button.x, _data.button.h)
@@ -134,6 +155,22 @@ func _build(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
 	add_child(gate)
 	button.pressed.connect(gate.open)
 	_build_gatehouse(_data.gate)
+	keep_gate = CastleParts.Portcullis.new(0.0)
+	keep_gate.position = CastleParts.px(_data.keep_gate.x, _data.keep_gate.h)
+	add_child(keep_gate)
+	_build_gatehouse(_data.keep_gate)
+
+	for data in _data.levers:
+		var lever := CastleParts.Lever.new()
+		lever.position = CastleParts.px(data.x, data.h)
+		add_child(lever)
+		levers.append(lever)
+		if data.opens == "bridge":
+			lever.pulled.connect(bridge.lower)
+			lever.pulled.connect(func() -> void: told.emit("LEVER_BRIDGE_DOWN"))
+		else:
+			lever.pulled.connect(keep_gate.raise_for_good)
+			lever.pulled.connect(func() -> void: told.emit("LEVER_GATE_UP"))
 
 	for spot in plan.coins:
 		var coin := Coin.new()
@@ -151,7 +188,7 @@ func _build(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> void:
 	_build_lava(plan)
 
 
-func _tile(name: String, at: Vector2, size: Vector2, z: int, shade := Color.WHITE) -> void:
+func _tile(name: String, at: Vector2, size: Vector2, z: int, shade := Color.WHITE) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = Art.tex("castle/" + name)
 	sprite.centered = false
@@ -160,6 +197,7 @@ func _tile(name: String, at: Vector2, size: Vector2, z: int, shade := Color.WHIT
 	sprite.z_index = z
 	sprite.modulate = shade
 	add_child(sprite)
+	return sprite
 
 
 # The slope the cat starts on: black rock with veins of lava, down into the sea.
@@ -182,7 +220,15 @@ func _build_rock(rock: Dictionary) -> void:
 		elif i == rock.w - 1:
 			name = "platform_right_end"
 		_tile(name, top + Vector2(i * Art.TILE, -8), Vector2(Art.TILE, 76), -6)
-	add_child(CastleParts.box(Rect2(top, Vector2(rock.w * Art.TILE, 20)), true))
+	_floor_body(Rect2(top, Vector2(rock.w * Art.TILE, 20)), rock.get("drop", false))
+
+
+# Jumped onto from below; with `drop`, the Down key goes through.
+func _floor_body(rect: Rect2, drop: bool) -> void:
+	var body := CastleParts.box(rect, true)
+	if drop:
+		body.add_to_group(Cat.DROPPABLE_GROUP)
+	add_child(body)
 
 
 # A stretch of castle in the air: a walkway with its corbels, a course of stone
@@ -196,7 +242,7 @@ func _build_floor(piece: Dictionary) -> void:
 	var width: float = piece.w * Art.TILE
 	_tile("underside", top + Vector2(-10, 88), Vector2(width + 20, minf(60.0 + piece.w * 14.0, 200.0)), -8,
 		Color(0.55, 0.4, 0.45))
-	add_child(CastleParts.box(Rect2(top, Vector2(width, 20)), true))
+	_floor_body(Rect2(top, Vector2(width, 20)), piece.get("drop", false))
 
 
 # Behind the cat, and darker than what it can stand on.
@@ -252,40 +298,39 @@ func _stone(rect: Rect2, z: int, shade := Color.WHITE) -> void:
 	add_child(sprite)
 
 
-# A solid wall, from `low` up to `high`.
-func _build_wall(wall: Dictionary) -> void:
-	var top := CastleParts.px(wall.x, wall.high)
-	var rect := Rect2(top, Vector2(wall.w * Art.TILE, (wall.high - wall.low) * Art.TILE))
-	var edge := ColorRect.new()
-	edge.color = CastleParts.DARK
-	edge.position = rect.position - Vector2(4, 4)
-	edge.size = rect.size + Vector2(8, 8)
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	edge.z_index = -3
-	add_child(edge)
-	_stone(rect, -2, Color(0.85, 0.82, 0.92))
-	add_child(CastleParts.box(rect, false))
-
-
-# Boards to stand on: the rungs inside a tower, and the start of a bridge.
+# Boards to stand on: rungs, and the sound ends of a bridge.
 func _build_plank(plank: Dictionary) -> void:
 	var top := CastleParts.px(plank.x, plank.h)
 	var width: float = plank.w * Art.TILE
 	_tile("plank", top + Vector2(0, -4), Vector2(width, 36), -5)
-	add_child(CastleParts.box(Rect2(top, Vector2(width, 20)), true))
+	_floor_body(Rect2(top, Vector2(width, 20)), plank.get("drop", false))
 
 
-# The wall over the portcullis: there is no way but under it.
+# The wall a portcullis is set in, two tiles wide. Under an island it goes up
+# into it; in the open it ends in battlements. There is no way but through.
 func _build_gatehouse(at: Dictionary) -> void:
 	var foot := CastleParts.px(at.x, at.h)
-	var bottom := foot.y - CastleParts.Portcullis.TALL
-	for row in 5:
-		var y := bottom - (row + 1) * Art.TILE
-		_tile("wall_outer_wall_end_left", Vector2(foot.x - Art.TILE, y), Vector2(Art.TILE, Art.TILE), -2)
-		_tile("wall_outer_wall_end_right", Vector2(foot.x, y), Vector2(Art.TILE, Art.TILE), -2)
-	_tile("wall_battlement_repeating", Vector2(foot.x - Art.TILE, bottom - 6 * Art.TILE),
-		Vector2(2 * Art.TILE, Art.TILE), -2)
-	add_child(CastleParts.box(Rect2(foot.x - 40, bottom - 5 * Art.TILE, 80, 5 * Art.TILE), false))
+	var tile := Vector2(Art.TILE, Art.TILE)
+	var rows := 3 + int(at.over)    # the opening, and what is over it
+	var top: float = foot.y - rows * Art.TILE
+	var high := top    # of the stones, drawn from the top down
+	var courses := rows
+	if at.get("roofed", false):    # up into the island above, and down into its own
+		high = foot.y - (CastleGenerator.RISE - 0.05) * Art.TILE
+		courses += 1
+	else:
+		_tile("wall_battlement_outer_top_left", Vector2(foot.x - Art.TILE, top - Art.TILE), tile, -7)
+		_tile("wall_battlement_outer_top_right", Vector2(foot.x, top - Art.TILE), tile, -7)
+	# No further down than the floor hides.
+	var low := foot.y + 0.2 * Art.TILE
+	for i in courses:
+		var y: float = high + i * Art.TILE
+		var share := minf((low - y) / Art.TILE, 1.0)
+		for side: Array in [["left", foot.x - Art.TILE], ["right", foot.x]]:
+			var stones := _tile("wall_outer_wall_end_%s" % side[0], Vector2(side[1], y), tile, -7)
+			stones.region_enabled = true
+			stones.region_rect = Rect2(Vector2.ZERO, stones.texture.get_size() * Vector2(1, share))
+	add_child(CastleParts.box(Rect2(foot.x - 45, top, 90, at.over * Art.TILE), false))
 
 
 # The sea of lava, under everything. It hides what falls into it.
