@@ -19,7 +19,7 @@ IMPORT_STAMP := .godot/imported.stamp
 RESOURCES := $(shell find art audio i18n scenes scripts -type f ! -name '*.import' ! -name '*.translation' ! -name '*.uid' 2>/dev/null)
 
 .DEFAULT_GOAL := help
-.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-castle clean check-godot
+.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-castle blocks clean check-godot
 
 help:
 	@echo "make run      start the game  (START_LEVEL=2, SEED=1234 to replay a map)"
@@ -31,6 +31,7 @@ help:
 	@echo "make check-rooms  play through the listed rooms again"
 	@echo "make check-maze   check the passages of many mazes, and play some (MAZES=40)"
 	@echo "make check-castle  play many maps of level 9 (CASTLES=12)"
+	@echo "make blocks   look at a sample of the blocks of level 9 (arrows to move)"
 	@echo "make art      copy the artwork again from assets/"
 	@echo "make clean    remove build output and the import cache"
 
@@ -93,6 +94,10 @@ check-maze: check-godot import
 # Level 9, played by its keys: see tools/castle.gd.
 check-castle: check-godot import
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/castle.gd -- $(CASTLES)
+
+# A sample screen of the blocks of level 9: see tools/blocks.gd.
+blocks: check-godot import
+	"$(GODOT)" --path . -s tools/blocks.gd
 
 audio:
 	$(PYTHON) tools/make_audio.py

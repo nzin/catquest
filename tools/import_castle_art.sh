@@ -27,24 +27,26 @@ keep() {
 }
 
 for t in platform_left_end platform_repeating_center platform_right_end top_edge_01 \
-         top_edge_02 fill_01 fill_02; do
+         top_edge_02 fill_01 fill_02 left_edge_01 right_edge_01 bottom_edge_01 \
+         bottom_edge_02 outer_corner_top_left outer_corner_top_right \
+         outer_corner_bottom_left outer_corner_bottom_right; do
   keep "$rock/$t.png" "$t"
 done
 
 for t in battlement_low battlement_repeating rampart_repeating fill_02 fill_03 \
          outer_wall_end_left outer_wall_end_right battlement_outer_top_left \
-         battlement_outer_top_right; do
+         battlement_outer_top_right outer_rampart_left outer_rampart_right; do
   keep "$castle/RAMPART_TILES/individual_tiles/$t.png" "wall_$t"
 done
 keep "$castle/PROPS/windows_and_doors/portculis.png" portcullis
 keep "$castle/PROPS/windows_and_doors/large_arch.png" arch
+keep "$castle/PROPS/wood_structures/vertical_beam_01.png" post
+shrink 586 "$castle/PROPS/roofs/flat_round_roof.png" roof
 keep "$castle/PROPS/windows_and_doors/gold_window_03.png" window
 shrink 256 "$castle/PROPS/windows_and_doors/large_door_open.png" door
 shrink 256 "$castle/PROPS/props/flags/hanging_flag.png" banner
 shrink 192 "$castle/PROPS/props/flags/flag_bent_a.png" flag
 shrink 192 "$castle/PROPS/props/flags/spire_flag_pole.png" flag_pole
-shrink 512 "$castle/TOWER_CREATION_PARTS/square_face_on/square_tower_top_01.png" tower_top
-shrink 428 "$castle/TOWER_CREATION_PARTS/square_face_on/square_tower_repeating_tower.png" tower_body
 
 for i in 1 2 3; do
   keep "$spring/red/red_trampoline_frame_$i.png" "spring_up_$i"
@@ -66,4 +68,3 @@ shrink 1024 "$lava/lava/lava.png" lava
 for i in 1 2 3 4 5; do
   shrink 768 "$lava/midground/volcano_0$i.png" "volcano_$i"
 done
-shrink 768 "$lava/foreground/foreground_roof_end.png" underside

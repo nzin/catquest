@@ -54,11 +54,11 @@ static func build_volcano(parent: Node) -> void:
 	_place(far, "castle/volcano_3", Vector2(500, 660), 0.8)
 	_place(far, "castle/volcano_1", Vector2(1500, 620), 0.7)
 	_place(far, "castle/volcano_4", Vector2(2150, 670), 0.6)
-	far.modulate = Color(0.42, 0.26, 0.36)
+	far.modulate = Color(0.42, 0.26, 0.36, 0.45)    # faint: not a thing to walk into
 	var near := _layer(parent, 0.22, 2000, -102, 0.1)
 	_place(near, "castle/volcano_2", Vector2(200, 790), 0.65)
 	_place(near, "castle/volcano_5", Vector2(1300, 810), 0.55)
-	near.modulate = Color(0.6, 0.36, 0.38)
+	near.modulate = Color(0.6, 0.36, 0.38, 0.45)
 
 
 # Big clouds and distant islands. They barely move when the view climbs, so the

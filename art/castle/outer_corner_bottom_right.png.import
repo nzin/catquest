@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dorogmr7y71qx"
-path="res://.godot/imported/underside.png-3f3b03be99a51dd22bd2b822edc227f0.ctex"
+uid="uid://dxy4h62miamrf"
+path="res://.godot/imported/outer_corner_bottom_right.png-4495ab2fe01ea294ef496375548a4077.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/castle/underside.png"
-dest_files=["res://.godot/imported/underside.png-3f3b03be99a51dd22bd2b822edc227f0.ctex"]
+source_file="res://art/castle/outer_corner_bottom_right.png"
+dest_files=["res://.godot/imported/outer_corner_bottom_right.png-4495ab2fe01ea294ef496375548a4077.ctex"]
 
 [params]
 

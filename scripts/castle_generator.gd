@@ -7,10 +7,15 @@ class_name CastleGenerator
 ## and two levers to find, one for the drawbridge and one for the portcullis.
 ## Every island can be reached, and left again, by links that work both ways. A
 ## spring, a cannon and a barred short cut come on top of those.
+##
+## The tower's column splits the map in three: black rock to its left, where the
+## cat starts, the tower, and castle stone to its right. No way leads from the
+## rock to the castle but through the tower.
 
-const LAVA := -1.5     # elevation of the lava sea
+const LAVA := -2.2     # elevation of the lava sea: the castle floats clear of it
 
 const COLUMNS := 5
+const TOWER := 2       # the middle column: nothing half way up, the climb is inside
 const ROWS := 3
 const ISLANDS := 12
 const WIDE := 8        # tiles of an island
@@ -18,11 +23,14 @@ const PITCH := 17      # from an island to the next: 9 tiles of air between them
 const RISE := 4.5      # from a row to the next
 const FIRST := 12      # tile where the first column starts
 
-# Sideways, at most one of them swings. Fire balls only leap between solid rocks,
-# never among stones or boards that give way, and only on the bottom row: out of
-# the lava, they would otherwise cross whatever hangs underneath.
-const LOW := ["fire", "movers", "fire", "stones", "fire", "bridge"]
-const HIGH := ["movers", "stones", "bridge", "movers", "stones", "bridge"]
+# What joins two islands sideways depends on what they are made of. Fire balls and
+# stones that give way belong to the black rock, boards to the castle and its
+# tower, and platforms go anywhere. At most one of them swings. Fire balls only
+# leap between solid rocks, never among stones, and only on the bottom row: out
+# of the lava, they would otherwise cross whatever hangs underneath.
+const ROCK_LOW := ["fire", "movers", "fire", "stones", "fire", "movers"]
+const ROCK_HIGH := ["movers", "stones", "movers", "stones", "movers", "stones"]
+const STONE := ["bridge", "movers", "bridge", "movers", "bridge", "movers"]
 const UP := ["lift", "ledges", "lift", "ledges", "lift", "ledges"]
 
 
@@ -33,7 +41,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	plan.seed_value = seed_value
 	plan.level = level
 	for list in ["ground", "rocks", "floors", "movers", "springs", "stones", "balls",
-			"saws", "safe", "decor", "planks", "islands", "links", "levers"]:
+			"saws", "safe", "decor", "planks", "supports", "islands", "links", "levers"]:
 		plan.castle[list] = []
 
 	var web := {}
@@ -52,16 +60,15 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 static func _web(random: RandomNumberGenerator) -> Dictionary:
 	var start := Vector2i(0, 0)
 	var door := Vector2i(COLUMNS - 1, random.randi_range(1, ROWS - 1))    # up in the sky
-	var tower := random.randi_range(1, COLUMNS - 2)    # its column: nothing half way
 
 	var spare: Array[Vector2i] = []
 	for column in COLUMNS:
 		for row in ROWS:
 			var cell := Vector2i(column, row)
-			if cell != start and cell != door and column != tower:
+			if cell != start and cell != door and column != TOWER:
 				spare.append(cell)
 	_shuffle(spare, random)
-	var cells: Array[Vector2i] = [start, door, Vector2i(tower, 0), Vector2i(tower, ROWS - 1)]
+	var cells: Array[Vector2i] = [start, door, Vector2i(TOWER, 0), Vector2i(TOWER, ROWS - 1)]
 	cells.append_array(spare.slice(0, ISLANDS - cells.size()))
 
 	# Join them all, the tower first, then add a way or two round.
@@ -117,14 +124,17 @@ static func _add_one_way(web: Dictionary, free: Array) -> bool:
 	var cannons := across.filter(func(p: Vector2i) -> bool:
 		return cells[p.x].y != 1 or not web.links.any(func(l: Dictionary) -> bool:
 			return l.a == p.x and l.kind == "up"))
+	# A portcullis is a thing of the castle: none among the black rocks.
+	var shortcuts := cannons.filter(func(p: Vector2i) -> bool: return cells[p.x].x >= TOWER)
+	if shortcuts.is_empty():
+		return false
+	var shortcut: Vector2i = shortcuts[0]
+	cannons = cannons.filter(func(p: Vector2i) -> bool: return p.x != shortcut.x)
 	if cannons.is_empty():
 		return false
 	var cannon: Vector2i = cannons[0]
-	var shortcuts := cannons.filter(func(p: Vector2i) -> bool: return p.x != cannon.x)
-	if shortcuts.is_empty():
-		return false
 	web.links.append({kind = "cannon", a = cannon.x, b = cannon.y, type = "one_way"})
-	web.links.append({kind = "shortcut", a = shortcuts[0].x, b = shortcuts[0].y, type = "extra"})
+	web.links.append({kind = "shortcut", a = shortcut.x, b = shortcut.y, type = "extra"})
 
 	# The spring needs an end of its island that nothing sideways leaves from, or
 	# it would throw whoever walks by.
@@ -187,7 +197,8 @@ static func _build_islands(plan: LevelPlan, web: Dictionary,
 		var cell: Vector2i = web.cells[i]
 		var x := float(FIRST + PITCH * cell.x)
 		var h := RISE * cell.y
-		plan.castle.islands.append({cell = cell, x = x, h = h})
+		var zone := "rock" if cell.x < TOWER else ("castle" if cell.x > TOWER else "tower")
+		plan.castle.islands.append({cell = cell, x = x, h = h, zone = zone})
 		# Down drops through an island only where there is a way up to it.
 		var drop: bool = web.links.any(func(l: Dictionary) -> bool:
 			return l.b == i and (l.kind == "up" or l.kind == "tower"))
@@ -196,14 +207,16 @@ static func _build_islands(plan: LevelPlan, web: Dictionary,
 			plan.castle.ground.append({x = x, h = h, w = float(WIDE)})
 			plan.left_wall_column = int(x) - 1
 			plan.spawn_column = int(x) + 3
-		elif i == 1:    # the doorstep of the castle
-			plan.castle.floors.append({x = x, h = h, w = WIDE, drop = drop})
-			plan.castle.decor.append({kind = "tower", x = x + 6.0, h = h})
-		else:
+		elif zone == "rock":
 			plan.castle.rocks.append({x = x, h = h, w = WIDE, drop = drop})
-		# A tower behind some of the highest ones, to know them by.
-		if i > 1 and cell.y == ROWS - 1 and random.randf() < 0.5:
-			plan.castle.decor.append({kind = "tower", x = x + 2.0 + random.randi_range(0, 4), h = h})
+		else:    # the tower draws its own two floors
+			plan.castle.floors.append({x = x, h = h, w = WIDE, drop = drop, bare = zone == "tower"})
+		# A building on some castle islands, where nothing is above them: on the
+		# doorstep, always.
+		var open: bool = range(1, ROWS).all(func(up: int) -> bool:
+			return not web.cells.has(cell + Vector2i(0, up)))
+		if zone == "castle" and open and (i == 1 or random.randf() < 0.5):
+			plan.castle.decor.append({kind = "hall", x = x + 1.0, h = h, w = 6, tall = 2})
 
 		# Checkpoints keep clear of what would throw the cat.
 		var low := x + 0.5
@@ -233,10 +246,12 @@ static func _build_islands(plan: LevelPlan, web: Dictionary,
 
 static func _build_links(plan: LevelPlan, web: Dictionary,
 		random: RandomNumberGenerator) -> void:
-	var low := LOW.duplicate()
-	var high := HIGH.duplicate()
+	var low := ROCK_LOW.duplicate()
+	var high := ROCK_HIGH.duplicate()
+	var stone := STONE.duplicate()
 	_shuffle(low, random)
 	_shuffle(high, random)
+	_shuffle(stone, random)
 	var sideways: Array = web.links.filter(func(l: Dictionary) -> bool: return l.kind == "across")
 	var swinging: Dictionary = {}
 	if random.randf() < 0.6 and not sideways.is_empty():
@@ -249,7 +264,12 @@ static func _build_links(plan: LevelPlan, web: Dictionary,
 		var edge: float = a.x + WIDE    # where the air starts, to the right
 		match link.kind:
 			"across":
-				var bag: Array = low if a.cell.y == 0 else high
+				# From the rock to the tower, neither kind: a platform.
+				var bag: Array = []
+				if a.cell.x >= TOWER:
+					bag = stone
+				elif a.cell.x + 1 < TOWER:
+					bag = low if a.cell.y == 0 else high
 				link.kind = "swing" if is_same(link, swinging) else \
 					(bag.pop_front() if not bag.is_empty() else "movers")
 				_across(plan, link.kind, edge, a.h, random)
@@ -271,7 +291,7 @@ static func _build_links(plan: LevelPlan, web: Dictionary,
 				for i in 2:
 					plan.coins.append(Vector2(x - 0.5, a.h + 2.3 + i))
 			"shortcut":
-				link.by = "fire" if a.cell.y == 0 and random.randf() < 0.5 else "movers"
+				link.by = "movers"
 				_across(plan, link.by, edge, a.h, random)
 				# A ledge is left beyond the portcullis, to land on from the far side.
 				plan.castle.button = {x = a.x + 1.5, h = a.h, seconds = 2.2}
@@ -288,6 +308,7 @@ static func _across(plan: LevelPlan, kind: String, edge: float, h: float,
 	match kind:
 		"movers":    # one platform, to and fro
 			_slide(plan, Vector2(edge + 0.25, h), Vector2(edge + 5.75, h), 5.0, random.randf())
+			_support(plan, "gantry", edge, h, 2.2)
 			# At the height of a cat that rides: no jumping.
 			for x in [2.5, 4.5, 6.5]:
 				plan.coins.append(Vector2(edge + x - 0.5, h + 0.45))
@@ -296,6 +317,7 @@ static func _across(plan: LevelPlan, kind: String, edge: float, h: float,
 				plan.castle.stones.append({x = edge + x, h = h, w = 1.5})
 				plan.coins.append(Vector2(edge + x + 0.25, h + 0.45))
 		"bridge":    # boards that give way between two sound ends: run
+			_support(plan, "handrail", edge, h)
 			for x in [0.0, 7.5]:
 				plan.castle.planks.append({x = edge + x, h = h, w = 1.5})
 			for i in 4:
@@ -312,6 +334,7 @@ static func _across(plan: LevelPlan, kind: String, edge: float, h: float,
 				plan.castle.balls.append({x = edge + ball[0], bottom = h - 4.0, top = h + 2.6,
 					phase = fposmod(phase + ball[1], 1.0)})
 		"swing":
+			_support(plan, "gantry", edge, h, 4.2)
 			var anchor := Vector2(edge + 4.5, h + 4.2)
 			plan.castle.movers.append({kind = "swing", anchor = anchor, length = 4.0,
 				arc = PI / 4, period = 3.2, phase = random.randf(), w = 2.5})
@@ -324,6 +347,8 @@ static func _across(plan: LevelPlan, kind: String, edge: float, h: float,
 static func _lift(plan: LevelPlan, a: Dictionary, random: RandomNumberGenerator) -> void:
 	var x: float = a.x + (1.0 if a.cell.y == 0 else 4.5)
 	_slide(plan, Vector2(x, a.h + 0.3), Vector2(x, a.h + RISE), 5.0, random.randf(), 2.5)
+	# Its pulley hangs from an arm of the island above.
+	plan.castle.supports.append({kind = "arm", x = x - 0.85, to = x + 1.6, h = a.h + RISE})
 	for i in 3:    # up the shaft, picked up on the ride
 		plan.coins.append(Vector2(x + 0.75, a.h + 1.4 + i))
 
@@ -334,17 +359,22 @@ static func _ledges(plan: LevelPlan, a: Dictionary) -> void:
 		var x: float = a.x + places[i]
 		var h: float = a.h + 1.5 * (i + 1)
 		plan.castle.planks.append({x = x, h = h, w = 1.8, drop = true})
+		plan.castle.supports.append({kind = "ropes", x = x, h = h, w = 1.8, from = a.h + RISE})
 		plan.coins.append(Vector2(x + 0.4, h + 0.45))
 
 
 # Two rows at once, climbed from inside.
 static func _tower(plan: LevelPlan, a: Dictionary) -> void:
-	plan.castle.decor.append({kind = "inside", x = a.x + 1.0, h = a.h, w = 6.0, tall = 11.5})
+	plan.castle.decor.append({kind = "tower", x = a.x, h = a.h, rise = 2 * RISE})
 	var places := [1.4, 3.9, 1.4, 3.9, 1.4]
 	for i in places.size():
 		var x: float = a.x + places[i]
 		var h: float = a.h + 1.5 * (i + 1)
 		plan.castle.planks.append({x = x, h = h, w = 1.8, drop = true})
+		# Two rope ladders: the lowest board of each side tells where they end.
+		if i < 2:
+			plan.castle.supports.append({kind = "ropes", x = x, h = h, w = 1.8,
+				from = a.h + 2 * RISE})
 		plan.coins.append(Vector2(x + 0.4, h + 0.45))
 
 
@@ -370,7 +400,7 @@ static func _build_castle(plan: LevelPlan, web: Dictionary) -> void:
 	_coins(plan, x + 4.75, h + 1.6, 2)
 	_coins(plan, x + 9.75, h + 1.6, 2)
 	_coins(plan, x + 15.0, h + 0.45, 3)
-	plan.castle.decor.append({kind = "windows", x = x + 1.0, h = h})
+	plan.castle.decor.append({kind = "hall", x = x + 1.0, h = h, w = 16, tall = 3})
 
 	# A spring and a lift up to the top of the keep, where the chest is.
 	x += 18.0
@@ -386,7 +416,7 @@ static func _build_castle(plan: LevelPlan, web: Dictionary) -> void:
 	_coins(plan, x + 15, h + 7.45, 3)
 	plan.castle.chest = {x = x + 19.0, h = h + 7}
 	plan.castle.decor.append({kind = "door", x = x + 21.0, h = h + 7})
-	plan.castle.decor.append({kind = "tower", x = x + 17.0, h = h + 7})
+	plan.castle.decor.append({kind = "keep", x = x + 14.0, h = h + 7})
 	plan.right_wall_column = int(x) + 23
 
 
@@ -394,6 +424,13 @@ static func _build_castle(plan: LevelPlan, web: Dictionary) -> void:
 
 static func _safe(plan: LevelPlan, x0: float, x1: float, h: float) -> void:
 	plan.castle.safe.append({x0 = x0, x1 = x1, h = h})
+
+
+# Posts on both sides of the air to the right of `edge`.
+static func _support(plan: LevelPlan, kind: String, edge: float, h: float,
+		tall := 0.0) -> void:
+	plan.castle.supports.append({kind = kind, x0 = edge - 0.2,
+		x1 = edge + PITCH - WIDE + 0.2, h = h, tall = tall})
 
 
 static func _coins(plan: LevelPlan, column: float, elevation: float, count: int) -> void:

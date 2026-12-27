@@ -49,10 +49,12 @@ Finishing a level leads to the next; level 9 then goes on with new maps.
    colour, on screen and on the small map. A few rooms have a gate that a
    pressure plate holds open for a few seconds.
 9. The Sky Castle: a maze of islands in the air over a sea of lava, different
-   for each map number. Twelve islands on three heights are joined by sliding
-   platforms, lifts, ledges, a tower climbed from inside, crumbling stones and
-   boards, rocks with balls of fire leaping between them, and at most one
-   swinging platform. Down drops back through an island onto the one below.
+   for each map number. Twelve islands on three heights make three zones: black
+   rock where the cat starts, a tower in the middle, climbed from inside and the
+   only way across, and the blue stone of the castle beyond. Fire balls and
+   crumbling stones belong to the rock, wooden bridges to the castle; sliding
+   platforms, lifts, hanging boards and at most one swing are found anywhere.
+   Down drops back through an island onto the one below.
    There are two or three ways across, and dead ends: two of them hold the
    levers that lower the drawbridge and open the keep. A small map shows the
    islands visited and the levers found. Three extras are not needed to finish:
@@ -88,7 +90,8 @@ while.
 Level 9 is laid out by `scripts/castle_generator.gd`: the web of islands first,
 thrown again until it has few ways across and enough dead ends, then what stands
 on it. `make check-castle` plays whole maps of it by pressing the keys, extras
-included; run it after changing the level or how the cat moves.
+included; run it after changing the level or how the cat moves. `make blocks`
+opens a sample of each kind of block and link, to judge the look.
 
 To start at a given level:
 
@@ -158,6 +161,7 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
 | Level 9: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
+| Level 9: the look of the blocks and of what links them | `scripts/castle_blocks.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
 `assets/` holds the original packs. They are not in the repository (copy them there
