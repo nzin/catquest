@@ -169,3 +169,33 @@ class Fish extends Node2D:
 		draw_arc(Vector2(8, 0), 15, -1.1, 1.1, 10, Color("e69a1f"), 3.0, true)
 		draw_circle(Vector2(18, -4), 5.0, Color.WHITE)
 		draw_circle(Vector2(19, -4), 3.0, EDGE)
+
+
+## A door of the castle, in wood like that of the Ice Caverns (Cave.Door): shut
+## until `open`, then swung back against the wall.
+class WoodDoor extends Node2D:
+	const TALL := 3 * Art.TILE
+	var _sprite := Sprite2D.new()
+	var _body: StaticBody2D
+
+	func _ready() -> void:
+		_show("cave/door_side")
+		add_child(_sprite)
+		_body = CastleParts.box(Rect2(-45, -TALL, 90, TALL), false)
+		add_child(_body)
+
+	func open() -> void:
+		Sound.play("gate")
+		_body.get_child(0).set_deferred("disabled", true)
+		_show("cave/door_open")
+		# Behind the cat, hinged on the right of the doorway.
+		_sprite.position.x = _sprite.texture.get_width() * _sprite.scale.x / 2.0 - 30
+		_sprite.modulate = Color(0.6, 0.65, 0.8)
+		_sprite.z_index = -3
+
+	# The pictures of the door are as high as it is, standing on the floor.
+	func _show(path: String) -> void:
+		_sprite.texture = Art.tex(path)
+		var size := TALL / _sprite.texture.get_height()
+		_sprite.scale = Vector2(size, size)
+		_sprite.position.y = -TALL / 2.0

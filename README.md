@@ -48,11 +48,11 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
    bars the way to a key or to the chest: lever and gate share a number and a
    colour, on screen and on the small map. A few rooms have a gate that a
    pressure plate holds open for a few seconds.
-9. The Jungle and the Mine: a castle with two locked doors. One key is at the far
+9. The Jungle and the Mine: a home in a hollow tree with two locked doors. One key is at the far
    end of three groves of trees, crossed by springboards, a village of wooden
    floors and cannons, with rope conveyors between them; a great cannon then
-   flies the cat back to the castle. The other key is in the mine: a maze of 18
-   rooms under the grass, entered by a hole near the castle, as in level 8, with
+   flies the cat back to the hollow tree. The other key is in the mine: a maze of 18
+   rooms under the grass, entered by a hole near the hollow tree, as in level 8, with
    its own small map. Numbered levers open gates elsewhere, plates hold gates for
    a few seconds, and two more levers, at far ends of the maze, light the lamps
    that open the vault at its far left. There a mine cart waits: it leaves the

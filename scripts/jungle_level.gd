@@ -1,10 +1,10 @@
 class_name JungleLevel
 extends Node2D
 ## Level 9, the Jungle and the Mine: builds what JungleGenerator laid out and
-## runs it. A castle with two locked doors: one key is at the far end of the
-## trees, the other deep in the mine.
+## runs it. A home in a hollow tree (JungleHouse) with two locked doors: one key
+## is at the far end of the trees, the other deep in the mine.
 ##
-## The mine lies under the grass, by the castle: one world, the cat drops down a
+## The mine lies under the grass, by the hollow tree: one world, the cat drops down a
 ## hole and climbs back, and the camera follows. `area` says where it is: "above",
 ## in the "mine", or on the cart "ride" out of it. Main asks `hurts`, `fell`,
 ## `checkpoint`, `spiders`, and for the camera `move_view` and `view_at`.
@@ -55,7 +55,7 @@ var _ferries: Array[JungleParts.Ferry] = []
 var _crumbles: Array[JungleParts.Crumble] = []
 var _thorns: Array[JungleParts.Thorns] = []
 var _spiders: Array[Spider] = []
-var _doors: Array[CastleParts.Portcullis] = []
+var _doors: Array[JungleParts.WoodDoor] = []
 var _fish_above: Array[JungleParts.Fish] = []
 var _fish_below: JungleParts.Fish
 var _gold_key: JungleParts.Key
@@ -271,8 +271,6 @@ func _step_above(delta: float) -> void:
 		ferry.step(cat, delta)
 	for crumble in _crumbles:
 		crumble.step(cat, delta)
-	for door in _doors:
-		door.step(cat, delta)
 	for one in _fish_above:
 		one.step(cat, delta)
 	_gold_key.step(cat, delta)
@@ -304,7 +302,7 @@ func _step_doors() -> void:
 		return
 	var found := int(keys.gold) + int(keys.blue)
 	if found > used:
-		door.raise_for_good()
+		door.open()
 		used += 1
 		_show_keys()
 	elif _refused <= 0:
@@ -764,7 +762,8 @@ func _build_great_cannon() -> void:
 
 func _build_gate(on_chest: Callable) -> void:
 	var gate: float = _data.gate
-	_layer(-9, _draw_castle)
+	_above.add_child(JungleHouse.new(CastleParts.px(gate + JungleGenerator.DOOR_1, 0),
+		(gate + JungleGenerator.DOOR_2) * T, (gate + JungleGenerator.CHEST) * T))
 
 	# The giant tree of the springboard to the first grove.
 	var tree: float = (gate + JungleGenerator.GIANT_SPRING) * T
@@ -774,7 +773,7 @@ func _build_gate(on_chest: Callable) -> void:
 		_above.add_child(Art.standing(part[0], part[1], part[2], part[3]))
 
 	for x: float in [JungleGenerator.DOOR_1, JungleGenerator.DOOR_2]:
-		var door := CastleParts.Portcullis.new(0.0)
+		var door := JungleParts.WoodDoor.new()
 		door.position = CastleParts.px(gate + x, 0)
 		_above.add_child(door)
 		_doors.append(door)
@@ -896,36 +895,6 @@ func _draw_post(node: Node2D, x: float, head: float, foot: float) -> void:
 		Rect2(0, 0, size.x, size.y * coil))
 	node.draw_texture_rect_region(post, Rect2(x - 22, head + tall, 44, foot - head - tall),
 		Rect2(0, size.y * coil, size.x, size.y * (1.0 - coil)))
-
-
-# The wall of the castle, behind its two gates and the chest.
-func _draw_castle(node: Node2D) -> void:
-	var fill := _tex("castle/wall_fill_02")
-	var other := _tex("castle/wall_fill_03")
-	var top := _tex("castle/wall_battlement_repeating")
-	var end_left := _tex("castle/wall_outer_wall_end_left")
-	var end_right := _tex("castle/wall_outer_wall_end_right")
-	var from: float = (_data.gate + JungleGenerator.DOOR_1 - 1.5) * T
-	for i in 14:
-		var x := from + i * T
-		for h in range(1, 6):
-			var stone := fill if (i * 5 + h * 3) % 7 else other
-			if i == 0:
-				stone = end_left
-			elif i == 13:
-				stone = end_right
-			node.draw_texture_rect(stone, Rect2(x, Art.surface_y(h), T, T), false)
-		node.draw_texture_rect(top, Rect2(x, Art.surface_y(6), T, T), false)
-	var window := _tex("castle/window")
-	for i: int in [3, 7, 12]:
-		node.draw_texture_rect(window, Rect2(from + i * T + 16, Art.surface_y(4.6), 64,
-			64 * window.get_height() / float(window.get_width())), false)
-	var pole := _tex("castle/flag_pole")
-	var flag := _tex("castle/flag")
-	for i: int in [1, 7, 12]:
-		var x := from + i * T
-		node.draw_texture_rect(pole, Rect2(x, Art.surface_y(6) - 96, 30, 96), false)
-		node.draw_texture_rect(flag, Rect2(x + 18, Art.surface_y(6) - 96, 96, 41), false)
 
 
 # Rocks, bushes and flowers on the floor. All behind the cat.

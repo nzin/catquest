@@ -21,6 +21,7 @@ spring="$(echo "$assets"/animatedspringboard*)/pngs/green"
 cannon="$(echo "$assets"/Animatedcannon*)/pngs/green"
 spikes="$(echo "$assets"/Animatedfloorspikes*)"
 mine="$(echo "$assets"/Megaminecreationpack*)/PNGS"
+castle="$(echo "$assets"/Castlecreatorgameassetmegapack*)/PNGS"
 
 mkdir -p art/mine art/jungle
 
@@ -70,6 +71,13 @@ keep "$(find "$spikes" -name small_wood_spike.png | head -1)" jungle/thorn
 # The two keys: from the trees, and from the mine.
 keep "$door/key_02.png" jungle/key_gold
 keep "$door/key_01.png" jungle/key_blue
+
+# The hollow tree at the end.
+keep "$castle/PROPS/windows_and_doors/round_window.png" jungle/round_window
+keep "$castle/PROPS/props/flags/drapes.png" jungle/drapes
+keep "$jungle/trees/branch_leaves_dark_green.png" jungle/crown_dark
+keep "$jungle/trees/branch_leaves_bright_green.png" jungle/crown_bright
+keep "$jungle/trees/light_trees/old_cut_no_leaves.png" jungle/knot
 
 # The mine.
 for i in 1 2 3; do
