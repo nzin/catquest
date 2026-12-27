@@ -123,6 +123,7 @@ class Spring extends Node2D:
 	func _ready() -> void:
 		position = CastleParts.px(data.x, data.h)
 		_sprite = CastleParts.picture("spring_%s_1" % data.kind, Vector2.ZERO, 0.38)
+		_sprite.flip_h = data.get("dir", 1) < 0
 		add_child(_sprite)
 		_show(1)
 
@@ -133,7 +134,8 @@ class Spring extends Node2D:
 				_show(1)
 		var feet := cat.position - position
 		if absf(feet.x) < 50 and feet.y > -40 and feet.y < 6 and cat.velocity.y >= 0:
-			cat.launch(UP if data.kind == "up" else FAR, data.kind == "far")
+			var way := Vector2(data.get("dir", 1), 1)
+			cat.launch(UP if data.kind == "up" else FAR * way, data.kind == "far")
 			Sound.play("bounce")
 			_sprung = 0.25
 			_show(3)
@@ -156,15 +158,24 @@ class Cannon extends Node2D:
 	var _label: Label
 	var _time := 0.0
 	var _rest := 0.0       # just fired: not to be caught again at once
+	var dir := 1.0         # -1: it fires to the left
+	var folder := "castle"    # of its pictures
 
 	func _ready() -> void:
 		_barrel = Node2D.new()
 		_barrel.position = Vector2(0, -66)
-		var tube := CastleParts.picture("cannon_barrel", Vector2(22, 0), 0.3)
+		var tube := Sprite2D.new()
+		tube.texture = Art.tex(folder + "/cannon_barrel")
+		tube.scale = Vector2.ONE * (154.0 / tube.texture.get_width())
+		tube.position = Vector2(22, 0)
 		_barrel.add_child(tube)
+		_barrel.scale.x = dir
 		add_child(_barrel)
-		var base := CastleParts.picture("cannon_base", Vector2.ZERO, 0.3)
-		base.position.y = -base.texture.get_height() * 0.3 / 2
+		var base := Sprite2D.new()
+		base.texture = Art.tex(folder + "/cannon_base")
+		base.scale = Vector2.ONE * (132.0 / base.texture.get_width())
+		base.flip_h = dir < 0
+		base.position.y = -base.texture.get_height() * base.scale.y / 2
 		add_child(base)
 		_label = Cave._hint("CANNON_HINT", 190)
 		add_child(_label)
@@ -173,7 +184,10 @@ class Cannon extends Node2D:
 
 	## Where the cat flies off from.
 	func muzzle() -> Vector2:
-		return position + _barrel.position + Vector2.from_angle(deg_to_rad(-angle)) * 90
+		return position + _barrel.position + _aimed() * 90
+
+	func _aimed() -> Vector2:
+		return Vector2.from_angle(deg_to_rad(-angle)) * Vector2(dir, 1)
 
 	func step(cat: Cat, delta: float) -> void:
 		_rest -= delta
@@ -191,7 +205,7 @@ class Cannon extends Node2D:
 				loaded = null
 				_rest = 1.0
 				cat.position = muzzle()
-				cat.launch(Vector2.from_angle(deg_to_rad(-angle)) * SPEED, true)
+				cat.launch(_aimed() * SPEED, true)
 				Sound.play("boom")
 		_label.visible = loaded != null
 		_aim()
@@ -199,7 +213,7 @@ class Cannon extends Node2D:
 	func _aim() -> void:
 		var there := 0.7 if loaded == null else 1.0 - absf(2.0 * fposmod(_time / PERIOD, 1.0) - 1.0)
 		angle = lerpf(LOW, HIGH, there)
-		_barrel.rotation = deg_to_rad(-angle)
+		_barrel.rotation = deg_to_rad(-angle) * dir
 
 	func reset() -> void:
 		loaded = null

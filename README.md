@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 9 then goes on with new maps.
+Finishing a level leads to the next; level 10 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -48,7 +48,17 @@ Finishing a level leads to the next; level 9 then goes on with new maps.
    bars the way to a key or to the chest: lever and gate share a number and a
    colour, on screen and on the small map. A few rooms have a gate that a
    pressure plate holds open for a few seconds.
-9. The Sky Castle: a maze of islands in the air over a sea of lava, different
+9. The Jungle and the Mine: a castle with two locked doors. One key is at the far
+   end of three groves of trees, crossed by springboards, a village of wooden
+   floors and cannons, with rope conveyors between them; a great cannon then
+   flies the cat back to the castle. The other key is in the mine, under the door
+   by the castle: a lever in each of two branches lights a lamp, both lamps open
+   the vault, and a mine cart carries the cat out (Space hops it, Down ducks;
+   nothing on the ride can kill, a miss costs coins). Either key can be fetched
+   first. Three golden fish are hidden on the way. Falling from the trees is
+   safe. The map number picks the pieces of the groves and the rooms of the
+   mine.
+10. The Sky Castle: a maze of islands in the air over a sea of lava, different
    for each map number. Twelve islands on three heights make three zones: black
    rock where the cat starts, a tower in the middle, climbed from inside and the
    only way across, and the blue stone of the castle beyond. Fire balls and
@@ -87,7 +97,16 @@ the game: a death in each dangerous room, the levers of level 8, both keys and
 the chest. Run it after changing anything the mazes are made of; it takes a
 while.
 
-Level 9 is laid out by `scripts/castle_generator.gd`: the web of islands first,
+Level 9 is assembled by `scripts/jungle_generator.gd` from the pieces of
+`scripts/jungle_pieces.gd`: two for each grove and two rooms for each branch of
+the mine. Each comes with the way through it, and `make check-jungle` plays whole
+maps by pressing the keys, trees first and mine first; run it after changing a
+piece, the level or how the cat moves. The cart ride can be tried on its own with
+`make cart` (`SPEED=600`, Left and Right change the speed): its track is drawn in
+text in `scripts/cart_track.gd`, and `make check-cart` says how long there is to
+press Space at each gap and rides it by the keys.
+
+Level 10 is laid out by `scripts/castle_generator.gd`: the web of islands first,
 thrown again until it has few ways across and enough dead ends, then what stands
 on it. `make check-castle` plays whole maps of it by pressing the keys, extras
 included; run it after changing the level or how the cat moves. `make blocks`
@@ -108,7 +127,7 @@ Picked in the start menu.
 
 - **Easy** (default): no limit on lives or time.
 - **Medium**: 3 lives, and a time limit for each level (1:30, 2:00, 2:30, 3:00,
-  4:00, 5:00, 8:00, 15:00). Water, a trap, an enemy or the clock reaching zero costs a life; after a time-out the
+  4:00, 5:00, 8:00, 15:00, 15:00, 7:00). Water, a trap, an enemy or the clock reaching zero costs a life; after a time-out the
   clock is full again. Every 100 coins, counted over all the levels, give one more
   life, up to 6. No life left is game over: back to the main menu. R (new map) is
   off.
@@ -130,7 +149,8 @@ full screen (press it again for the menu), and there is no "Exit game".
 ## Controls
 
 Left / Right: move. Space: jump (hold for higher). Down: drop to the floor below.
-Up: pull a lever (levels 5, 6, 8 and 9). Space fires the cannon of level 9.
+Up: pull a lever (levels 5, 6, 8, 9 and 10), or go through the mine door of level
+9. Space fires the cannons of levels 9 and 10.
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, how to play, difficulty, cat
@@ -160,11 +180,15 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Cat colors and volume steps | `scripts/settings.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
-| Level 9: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
-| Level 9: the look of the blocks and of what links them | `scripts/castle_blocks.gd` |
+| Level 9: its pieces, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd`, `mine_cave.gd` |
+| Level 9: the mine cart | `scripts/cart_track.gd`, `cart.gd`, `cart_ride.gd` |
+| Level 10: its layout, its rules, what moves in it, its small map | `scripts/castle_generator.gd`, `castle.gd`, `castle_parts.gd`, `sky_map.gd` |
+| Level 10: the look of the blocks and of what links them | `scripts/castle_blocks.gd` |
 | Music and sound effects | `tools/make_audio.py`, then `make audio` |
 
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
 The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
-`tools/import_cave_art.sh` for the caverns, `tools/import_castle_art.sh` for level 9).
+`tools/import_cave_art.sh` for the caverns, `tools/import_jungle_art.sh` and
+`tools/import_mine_art.sh` for level 9, `tools/import_castle_art.sh` for level
+10).

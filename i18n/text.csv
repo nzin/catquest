@@ -58,3 +58,22 @@ CAT_SANDY,Sandy,Sable
 CAT_TAN,Tan,Brun
 LEVER_BRIDGE_DOWN,The drawbridge comes down!,Le pont-levis s'abaisse !
 LEVER_GATE_UP,The portcullis of the keep opens!,La herse du donjon s'ouvre !
+CART_GO,Space: off you go!,Espace : c'est parti !
+CART_STATUS,{0} / {1} coins   bumps: {2}   speed: {3},{0} / {1} pièces   chocs : {2}   vitesse : {3}
+CART_HELP,Space: hop   Down: duck   Left/Right: speed   R: again   Esc: quit,Espace : sauter   Bas : se baisser   Gauche/Droite : vitesse   R : recommencer   Échap : quitter
+CART_DONE,"Out of the mine!
+{0} / {1} coins, {2} bumps
+Press Enter to ride again","Sorti de la mine !
+{0} / {1} pièces, {2} chocs
+Appuyez sur Entrée pour recommencer"
+HELP_JUNGLE,Up: lever and mine door,Haut : levier et porte de la mine
+MINE_DOOR_HINT,Up: go down into the mine,Haut : descendre dans la mine
+MINE_EXIT_HINT,Up: go back outside,Haut : ressortir
+KEY_FOUND_GOLD,You have the key of the trees!,Vous avez la clé des arbres !
+KEY_FOUND_BLUE,Mine key! Get in the cart,Clé de la mine ! Au wagonnet !
+DOOR_NEEDS_KEY,Find the keys: trees and mine,Trouvez les clés : arbres et mine
+LAMP_ONE,One lamp is lit: find the other lever,Une lampe est allumée : trouvez l'autre levier
+VAULT_OPEN,Both lamps are lit: the vault is open,Les deux lampes sont allumées : le coffre-fort est ouvert
+JUNGLE_OUT,Out of the mine!,Sortis de la mine !
+FISH,Golden fish {0} / {1},Poissons d'or {0} / {1}
+ALL_FISH,All three golden fish!,Les trois poissons d'or !

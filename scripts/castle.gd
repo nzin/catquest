@@ -1,6 +1,6 @@
 class_name Castle
 extends Node2D
-## Level 9, the Sky Castle: builds what CastleGenerator laid out, and keeps its
+## Level 10, the Sky Castle: builds what CastleGenerator laid out, and keeps its
 ## rules. The cat finds its way from island to island; falling into the lava, or
 ## far below, is deadly.
 

@@ -45,6 +45,7 @@ var _pieces: Array[Piece] = []
 var _key_icons := {}                # one in the HUD for each key
 var _looks := {}                    # one material for each set of blues
 var _random := RandomNumberGenerator.new()
+var gate_bars := "cave/shard_1"     # the picture of each bar of a gate
 
 
 static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Cave:
@@ -435,7 +436,7 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 					_add_piece(CaveKey.new(self, _plan.cave[row][column]), middle, column)
 				"L":
 					var mark := _wired(Vector2i(column, row))
-					_add_piece(Lever.new(self, mark), feet, column, mark)
+					_add_piece(Lever.new(self, mark if _is_far(mark) else -1), feet, column, mark)
 				"P":
 					_add_piece(Plate.new(), feet, column, _wired(Vector2i(column, row)))
 				"G", "D", "E":
@@ -449,7 +450,9 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 						var wire := _wired(Vector2i(column, row))
 						# Only the gates of levers have a number to show.
 						var mark := wire if _is_far(wire) else -1
-						_add_piece(Gate.new(rows * T, mark), Vector2(column * T, row * T), column, wire)
+						var gate := Gate.new(rows * T, mark)
+						gate.bars = gate_bars
+						_add_piece(gate, Vector2(column * T, row * T), column, wire)
 					else:
 						_add_piece(Door.new(self, rows * T, DOORS[letter]),
 							Vector2((column + 0.5) * T, (row + rows) * T), column)
@@ -792,6 +795,7 @@ class Gate extends Piece:
 	const SPEED := 3.0      # of the opening, per second
 
 	var open := false
+	var bars := "cave/shard_1"
 	var _mark := -1          # the number of its lever, when that is far
 	var _badge_node: Node2D
 	var _height: float
@@ -811,7 +815,7 @@ class Gate extends Piece:
 		add_child(_bars)
 		for i in 3:
 			var bar := Sprite2D.new()
-			bar.texture = Art.tex("cave/shard_1")
+			bar.texture = Art.tex(bars)
 			bar.flip_v = true
 			bar.centered = false
 			bar.position = Vector2(19 + i * 20, 0)

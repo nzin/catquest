@@ -1,5 +1,5 @@
 #!/bin/bash
-# The art of the Sky Castle (level 9), copied (and shrunk) from assets/ into
+# The art of the Sky Castle (level 10), copied (and shrunk) from assets/ into
 # art/castle/. Run by import_art.sh, or on its own.
 set -euo pipefail
 cd "$(dirname "$0")/.."

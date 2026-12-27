@@ -90,8 +90,9 @@ static func _add_tile(parent: Node2D, path: String, column: int, top: float, z: 
 
 
 # The base ground is solid. Every floor above it can be jumped through from
-# below and left with the Down key, so the cat can also walk underneath.
-static func _build_colliders(parent: Node2D, plan: LevelPlan) -> void:
+# below and left with the Down key, so the cat can also walk underneath. With
+# `solid` they are blocks of earth down to the ground, as level 9 draws them.
+static func _build_colliders(parent: Node2D, plan: LevelPlan, solid := false) -> void:
 	for layer in 3:
 		# One box per run of columns, so the cat never snags on tile seams.
 		var start := -1
@@ -104,8 +105,10 @@ static func _build_colliders(parent: Node2D, plan: LevelPlan) -> void:
 				continue
 
 			var height := 3 * Art.TILE if layer == 0 else FLOOR_THICKNESS
+			if solid and layer > 0:
+				height = Art.TILE
 			_add_box(parent, Rect2(start * Art.TILE, Art.surface_y(layer),
-				(column - start) * Art.TILE, height), layer > 0)
+				(column - start) * Art.TILE, height), layer > 0 and not solid)
 			start = -1
 
 	# Invisible walls at both ends.

@@ -1,5 +1,5 @@
 class_name CastleGenerator
-## Level 9, the Sky Castle: a maze of islands in the air over the lava, and the
+## Level 10, the Sky Castle: a maze of islands in the air over the lava, and the
 ## castle beyond them. In tiles: x to the right, h upwards.
 ##
 ## The islands sit on a grid. The map number picks which twelve places are taken

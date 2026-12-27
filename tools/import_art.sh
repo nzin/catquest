@@ -77,7 +77,13 @@ done
 # The Ice Caverns of level 5.
 tools/import_cave_art.sh
 
-# The art of level 9.
+# The art of level 10.
 tools/import_castle_art.sh
+
+# The mine cart ride.
+tools/import_mine_art.sh
+
+# Level 9, the jungle and the mine.
+tools/import_jungle_art.sh
 
 echo "Art imported."

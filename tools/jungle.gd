@@ -1,0 +1,454 @@
+extends SceneTree
+## Plays level 9 by pressing its keys, map after map, to show that each can be
+## finished:  godot --headless --fixed-fps 60 --path . -s tools/jungle.gd -- 6
+## It follows the route JungleGenerator wrote down: every piece of the groves and
+## every room of the mine, the golden fish of the bonus room, both ways up and
+## down the shaft, the ride, the two doors and the chest. Odd maps do the trees
+## first, even ones the mine. A death starts the piece or room again.
+##
+## With a window, `-- shots FOLDER` takes pictures of one map instead.
+
+const TILE := 96.0
+const TRIES := 8      # of one piece or room, before giving up on a map
+
+var main: Node
+var cat: Node
+var level: Node
+var data: Dictionary
+var deaths := 0
+var _way := -1.0       # the way the cat last walked
+var _shots := ""
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	var arguments := OS.get_cmdline_user_args()
+	var count := 6
+	var first := 1
+	if arguments.size() > 0 and arguments[0] == "shots":
+		_shots = arguments[1]
+		count = 1
+		first = int(arguments[2]) if arguments.size() > 2 else 1
+	else:
+		if arguments.size() > 0:
+			count = int(arguments[0])
+		if arguments.size() > 1:
+			first = int(arguments[1])
+	await process_frame
+	var failed := 0
+	for seed_value in range(first, first + count):
+		if not await _play(seed_value):
+			failed += 1
+	print("PLAYED %d maps, %d failures" % [count, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func _play(seed_value: int) -> bool:
+	load("res://scripts/settings.gd").difficulty = 0    # easy; nothing is saved
+	load("res://scripts/main.gd")._next_seed = seed_value
+	load("res://scripts/main.gd")._level = 9
+	main = load("res://scenes/Main.tscn").instantiate()
+	root.add_child(main)
+	current_scene = main
+	for i in 3:
+		await physics_frame
+	main._menu.visible = false
+	paused = false
+	cat = main._cat
+	level = main._jungle
+	data = main._plan.jungle
+	deaths = 0
+	_release()
+	await _frames(2)
+	await _press_once("jump")    # wake up
+	while cat.state != cat.Mood.PLAYING:
+		await physics_frame
+
+	var frames := Engine.get_physics_frames()
+	var ok := true
+	var trail := PackedStringArray()
+	for segment: Dictionary in _route(seed_value % 2 == 0):
+		var tries := 0
+		while ok:
+			var done := await _segment(segment)
+			_release()
+			while paused:
+				await physics_frame
+			if done:
+				break
+			tries += 1
+			var at: Vector2 = cat.position / TILE
+			trail.append("%s (%.1f, %.1f)" % [segment.name, at.x, at.y])
+			if tries >= TRIES:
+				ok = false
+			await _frames(30 + tries * 17)    # another moment of the beat
+		if not ok:
+			break
+		if not _shots.is_empty():
+			await _picture(segment.name)
+	await _frames(30)
+	ok = ok and main._finished
+	var seconds := (Engine.get_physics_frames() - frames) / 60.0
+	print("map %d (%s first): %s in %.0f s, %d deaths, %d/%d coins, %d fish %s" % [seed_value,
+		"mine" if seed_value % 2 == 0 else "trees", "finished" if ok else "FAILED", seconds,
+		deaths, main._coins, main._plan.coins.size(), level.fish,
+		"" if trail.is_empty() else str(trail)])
+	paused = false
+	main.queue_free()
+	await process_frame
+	return ok
+
+
+# ---------------------------------------------------------------------- the way
+
+func _route(mine_first: bool) -> Array:
+	var gate: float = data.gate
+	var generator: Script = load("res://scripts/jungle_generator.gd")
+	var door: float = gate + generator.MINE_DOOR
+	var into_mine := {"name": "mine door", "ops": [["travel", door], ["use_door", "mine"]]}
+	var mine: Array = [into_mine] + data.mine.route + [{"name": "daylight",
+		"ops": [["wait_area", "above"]]}]
+	var trees: Array = [data.route.giant]
+	for grove in 3:
+		trees.append_array(data.route["grove_%d" % grove])
+	var chest := {"name": "chest", "ops": [["travel", gate + generator.CHEST]]}
+	if mine_first:
+		return [data.route.floor] + mine + [{"name": "first door",
+			"ops": [["travel", gate + generator.DOOR_1 - 1.0], ["pause", 90]]}] \
+			+ trees + [chest]
+	return [data.route.floor] + trees + mine + [chest]
+
+
+func _segment(segment: Dictionary) -> bool:
+	for op: Array in segment.ops:
+		if not await _do(op):
+			if OS.get_environment("TRACE") != "":
+				print("  ", segment.name, " ", op, " at ", (cat.position / TILE).snapped(
+					Vector2(0.01, 0.01)), " area ", level.area, " floor ", cat.is_on_floor(),
+					" held ", cat.held, " deaths ", deaths)
+			return false
+	return true
+
+
+func _do(op: Array) -> bool:
+	match op[0]:
+		"run":
+			return await _walk(op[1] * TILE, false)
+		"travel":
+			return await _walk(op[1] * TILE, true)
+		"hop":
+			return await _hop(op[1] * TILE, op[2] * TILE)
+		"drop":
+			await _press_once("move_down")
+			return await _land()
+		"drop_to":
+			var floor_y: float = op[1] * TILE
+			for i in 20:
+				if cat.position.y > floor_y - 4:
+					return true
+				await _press_once("move_down")
+				if not await _land():
+					return false
+			return false
+		"wait_spider":
+			_release()
+			var spider: Node = level._spiders[op[1]]
+			return await _wait(func() -> bool: return spider.position.x <= op[2] * TILE)
+		"bounce":
+			if not await _walk(op[1] * TILE, false):
+				return false
+			await physics_frame    # let go of Space first, or the jump is cut short
+			Input.action_press("jump")
+			for i in 120:
+				_steer(op[2] * TILE, 4.0)
+				if not await _tick():
+					return false
+				if cat.velocity.y < -1200:
+					return await _land(op[3] * TILE)
+			return false
+		"cannon":
+			var loaded := func() -> Node:
+				for cannon: Node in level._cannons:
+					if cannon.loaded != null:
+						return cannon
+				return null
+			for i in 600:
+				if loaded.call() != null:
+					break
+				_steer(cat.position.x + _way * 200.0)
+				if not await _tick():
+					return false
+			_release()
+			var cannon: Node = loaded.call()
+			if cannon == null:
+				return false
+			if not await _wait(func() -> bool: return cannon._time > 0.2 \
+					and cannon.angle >= op[1] and cannon._time < 1.2):
+				return false
+			await _press_once("jump")
+			return await _land(cat.position.x + _way * 2000.0)
+		"ferry":
+			return await _ferry(level._ferries[op[1]])
+		"long_shot":
+			for i in 600:
+				if cat.held:
+					break
+				_steer(level._great.position.x)
+				if not await _tick():
+					return false
+			_release()
+			await _frames(10)
+			await _press_once("jump")
+			await _picture("flight", 100)
+			return await _wait(func() -> bool: return not cat.held and cat.is_on_floor())
+		"up":
+			if not await _wait(func() -> bool: return cat.is_on_floor()):
+				return false
+			await _press_once("use")
+			await _frames(45)    # the scratching
+			return true
+		"wait_spikes":
+			_release()
+			var spikes: Node = null
+			for piece: Node in level._mine._pieces:
+				if "_stage" in piece and absf(piece.position.x - op[1] * TILE) < 1.0:
+					spikes = piece
+			if spikes == null:
+				return false
+			return await _wait(func() -> bool: return spikes._stage == 3) \
+				and await _wait(func() -> bool: return spikes._stage == 1)
+		"wait_bat":
+			_release()
+			var bat: Node = null
+			for piece: Node in level._mine._pieces:
+				if "_height" in piece and piece.position.x > (op[1] - 5.0) * TILE \
+						and piece.position.x < (op[2] + 5.0) * TILE:
+					bat = piece
+			if bat == null:
+				return false
+			return await _wait(func() -> bool:
+				return bat.position.x >= op[1] * TILE and bat.position.x <= op[2] * TILE)
+		"use_door":
+			_release()
+			await _frames(5)
+			await _press_once("use")
+			return await _wait(func() -> bool: return level.area == op[1] and level._fading < 0)
+		"wait_area":
+			_release()
+			return await _wait(func() -> bool: return level.area == op[1] and level._fading < 0 \
+				and cat.is_on_floor())
+		"pause":
+			_release()
+			await _frames(op[1])
+			return true
+		"ride":
+			return await _ride()
+	return false
+
+
+# To x, in pixels; `over` jumps water, steps and crates too. Spiders always.
+func _walk(x: float, over: bool) -> bool:
+	var way := signf(x - cat.position.x)
+	if way == 0:
+		return true
+	_way = way
+	var stuck := 0
+	var jumping := 0
+	for i in 60 * 120:
+		if (x - cat.position.x) * way <= 4.0 or level.area == "ride":
+			_release()
+			return true
+		if main._finished:
+			return true
+		_steer(x, 2.0)
+		jumping -= 1
+		if jumping == 0:
+			Input.action_release("jump")
+		if cat.is_on_floor() and jumping < -1 and (_spider_ahead(way) \
+				or (over and _obstacle_ahead(way))):
+			Input.action_press("jump")
+			jumping = 24
+		stuck = stuck + 1 if absf(cat.velocity.x) < 5 and cat.is_on_floor() else 0
+		if stuck > 90:
+			return false
+		if not await _tick():
+			return false
+	return false
+
+
+func _spider_ahead(way: float) -> bool:
+	return level.spiders().any(func(s: Node) -> bool:
+		var ahead: float = (s.position.x - cat.position.x) * way
+		return absf(s.position.y - cat.position.y) < 30 and ahead > 0 and ahead < 165)
+
+
+func _obstacle_ahead(way: float) -> bool:
+	if level.area != "above":
+		return false
+	var plan: RefCounted = main._plan
+	var here := floori(cat.position.x / TILE)
+	var next := floori((cat.position.x + way * 75.0) / TILE)
+	if next == here:
+		return false
+	var h: int = plan.elevation_at(next)
+	return h == -1 or h > roundi((624.0 - cat.position.y) / TILE) \
+		or plan.crates.has(Vector2i(next, roundi((624.0 - cat.position.y) / TILE)))
+
+
+# Walk to `from`, jump, and come down at `to`.
+func _hop(from: float, to: float) -> bool:
+	var way := signf(to - from)
+	_way = way
+	for i in 600:
+		if (from - cat.position.x) * way <= 4.0:
+			break
+		_steer(from, 2.0)
+		if not await _tick():
+			return false
+	if not await _wait(func() -> bool: return cat.is_on_floor(), 120):
+		return false
+	await physics_frame    # let go of Space first, or the jump is cut short
+	Input.action_press("jump")
+	return await _land(to, true)
+
+
+# Holds the way to `to` until the cat is down again. From the floor, first waits
+# for it to leave.
+func _land(to := INF, jumping := false) -> bool:
+	var left := false
+	for i in 600:
+		if to != INF:
+			_steer(to, 26.0)
+		if not await _tick():
+			return false
+		if not cat.is_on_floor():
+			left = true
+		elif left or i > 30:
+			Input.action_release("jump")
+			Input.action_release("move_left")
+			Input.action_release("move_right")
+			return true
+		if jumping and i == 40:
+			Input.action_release("jump")
+	return false
+
+
+func _ferry(ferry: Node) -> bool:
+	var edge: float = ferry.from + ferry.width + 0.6 * TILE
+	if not await _walk(edge, false):
+		return false
+	_release()
+	if not await _wait(func() -> bool: return ferry.along == 0.0 and cat.is_on_floor()):
+		return false
+	for i in 900:
+		_steer(ferry.position.x + ferry.width / 2.0, 20.0)
+		if not await _tick():
+			return false
+		if ferry.along >= 1.0:
+			break
+	_release()
+	return ferry.along >= 1.0 and await _walk(ferry.to - 1.5 * TILE, false)
+
+
+# The ride, hopping and ducking in time.
+func _ride() -> bool:
+	if not await _wait(func() -> bool: return level.area == "ride" and level._fading < 0):
+		return false
+	var ride: Node = level._ride
+	var track: RefCounted = ride.track
+	# The middle of the moments at which a hop clears each gap.
+	var takeoffs: Array[float] = []
+	for gap: Vector2 in track.gaps:
+		takeoffs.append(gap.x - 120.0)
+	await _press_once("jump")
+	var held := 0
+	var next := 0
+	for i in 60 * 180:
+		if level.area != "ride":
+			_release()
+			return true
+		await physics_frame
+		held += 1
+		if held == 20:
+			Input.action_release("jump")
+		if level._ride == null:
+			continue
+		var x: float = ride.cart.x
+		if ride.state == ride.Run.ROLLING:
+			if next < takeoffs.size() and x >= takeoffs[next]:
+				Input.action_press("jump")
+				held = 0
+				next += 1
+			if (track.beams + track.ropes).any(func(low: Vector2) -> bool:
+					return x + 90.0 > low.x and x - 32.0 < low.y):
+				Input.action_press("move_down")
+			else:
+				Input.action_release("move_down")
+			if i % 400 == 200:
+				await _picture("ride_%d" % i)
+		elif ride.state == ride.Run.DONE and i % 30 == 0:
+			await _picture("landed", 0)
+	return false
+
+
+# ------------------------------------------------------------------------- keys
+
+func _release() -> void:
+	for action in ["move_left", "move_right", "move_down", "jump", "use"]:
+		Input.action_release(action)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _press_once(action: String) -> void:
+	Input.action_press(action)
+	await _frames(2)
+	Input.action_release(action)
+	await physics_frame
+
+
+# One frame. False once the cat has died.
+func _tick() -> bool:
+	await physics_frame
+	if paused:
+		deaths += 1
+		if OS.get_environment("TRACE") != "":
+			print("  died at ", (cat.position / TILE).snapped(Vector2(0.01, 0.01)))
+		return false
+	return true
+
+
+func _steer(to: float, slack := 8.0) -> void:
+	var way: float = to - cat.position.x
+	if way > slack:
+		Input.action_press("move_right")
+		Input.action_release("move_left")
+	elif way < -slack:
+		Input.action_press("move_left")
+		Input.action_release("move_right")
+	else:
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+
+
+func _wait(ready: Callable, limit := 1200) -> bool:
+	for i in limit:
+		if ready.call():
+			return true
+		if not await _tick():
+			return false
+	return false
+
+
+func _picture(name: String, after := 0) -> void:
+	if _shots.is_empty():
+		return
+	await _frames(after)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [_shots, name.replace(" ", "_")])

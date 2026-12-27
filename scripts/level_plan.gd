@@ -19,7 +19,8 @@ var cave := PackedStringArray()
 var rooms: Array[int] = []
 var floors: Array[int] = []             # floor rows, when there are several
 var maze := {}                          # level 7 only, see CaveMaze._design
-var castle := {}                        # level 9 only, see CastleGenerator
+var castle := {}                        # level 10 only, see CastleGenerator
+var jungle := {}                        # level 9 only, see JungleGenerator
 var spawn_column: int
 var chest_column: int
 var left_wall_column: int

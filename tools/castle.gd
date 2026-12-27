@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays level 9 by pressing its keys, map after map, to show that each can be
+## Plays level 10 by pressing its keys, map after map, to show that each can be
 ## finished:  godot --headless --fixed-fps 60 --path . -s tools/castle.gd -- 12
 ## It tries the spring, the cannon and the short cut of each map, then finds the
 ## two levers, crosses the drawbridge and opens the chest, waiting for the
@@ -38,7 +38,7 @@ func _run() -> void:
 func _play(seed_value: int) -> bool:
 	load("res://scripts/settings.gd").difficulty = 0    # easy; nothing is saved
 	load("res://scripts/main.gd")._next_seed = seed_value
-	load("res://scripts/main.gd")._level = 9
+	load("res://scripts/main.gd")._level = 10
 	main = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main

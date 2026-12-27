@@ -8,6 +8,7 @@ enum Mood { SLEEPING, WAKING, PLAYING, CELEBRATING }
 const DROPPABLE_GROUP := "droppable"
 
 const MAX_FALL_SPEED := 1200.0
+const SPRITE_SIZE := Vector2(0.28, 0.28)    # as in Cat.tscn
 const COYOTE_TIME := 0.1     # jump still works just after a ledge
 const JUMP_BUFFER := 0.12    # jump pressed just before landing
 
@@ -28,6 +29,7 @@ var _blink_left := 0.0
 var _scratch_left := 0.0
 var _dropped: Array = []     # floors being dropped through: [floor, height left from]
 var held := false            # inside a cannon
+var riding := false          # in a mine cart
 var _thrown := false         # by a spring or a cannon, until it lands
 var _gliding := false        # thrown far: it keeps its speed sideways
 
@@ -95,8 +97,40 @@ func launch(speed: Vector2, far: bool) -> void:
 	reset_physics_interpolation()
 
 
-## Back on solid ground, blinking for a moment.
-func respawn(at: Vector2) -> void:
+## Sits in a mine cart, which moves it from then on.
+func ride() -> void:
+	riding = true
+	velocity = Vector2.ZERO
+	_sprite.flip_h = true
+	_sprite.play("sitting")
+
+
+## Out of the cart, on its own four paws again.
+func unride() -> void:
+	riding = false
+	rotation = 0.0
+	crouch(0.0)
+	_sprite.modulate = Color.WHITE
+
+
+## Carried through the air, in sight, such as by the great cannon.
+func fly(at: Vector2) -> void:
+	held = true
+	visible = true
+	position = at
+	velocity = Vector2.ZERO
+	_sprite.animation = &"jump"
+	_sprite.pause()
+	_sprite.frame = 6
+
+
+## Ducking down in the cart: from 0, upright, to 1.
+func crouch(amount: float) -> void:
+	_sprite.scale = SPRITE_SIZE * Vector2(1.0 + 0.12 * amount, 1.0 - 0.45 * amount)
+
+
+## Back on solid ground, blinking for a moment if it has just died.
+func respawn(at: Vector2, blink := true) -> void:
 	_restore_floors(true)
 	held = false
 	visible = true
@@ -106,7 +140,8 @@ func respawn(at: Vector2) -> void:
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
 
-	_blink_left = blink_seconds
+	_blink_left = blink_seconds if blink else 0.0
+	_sprite.modulate = Color.WHITE
 	_scratch_left = 0.0
 	_coyote_left = 0.0
 	_buffer_left = 0.0
@@ -121,7 +156,7 @@ func show_blink(time_left: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if held:
+	if held or riding:
 		return
 	_scratch_left -= delta
 	var playing := state == Mood.PLAYING and _scratch_left <= 0
