@@ -364,6 +364,20 @@ def land():
     mix.save("land", peak=0.5)
 
 
+def bounce():
+    mix = Mix(0.3)
+    mix.add(0, tone("triangle", 180, 0.26, decay=0.12, sustain=0.6, slide_to=900), 1.0)
+    mix.add(0, tone("pulse25", 360, 0.14, sustain=0.3, slide_to=1100), 0.3)
+    mix.save("bounce", peak=0.6)
+
+
+def boom():
+    mix = Mix(0.6)
+    mix.add(0, noise(0.55, 0.14, lowpass=0.09), 1.0)
+    mix.add(0, tone("triangle", 150, 0.4, decay=0.2, sustain=0.4, slide_to=38), 0.9)
+    mix.save("boom", peak=0.85)
+
+
 def coin():
     mix = Mix(0.45)
     for i, note in enumerate(["A5", "E6", "A6"]):
@@ -519,5 +533,5 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
     for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life,
-                 lever, gate, key, crumble, shatter, cave_music, bark):
+                 lever, gate, key, crumble, shatter, bounce, boom, cave_music, bark):
         make()

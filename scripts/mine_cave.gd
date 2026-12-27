@@ -1,0 +1,131 @@
+class_name MineCave
+extends Cave
+## The mine of level 9: the grid, traps and switches of the Ice Caverns, in grey
+## rock and wood (the Mega Mine pack).
+
+const ROCK_TINT := Color(0.66, 0.55, 0.43)    # the grey rock of the pack, warmed up
+const WOOD_TOP := 14.0     # pixels of the plank art above where the paws go
+# The bats fly higher than in the Ice Caverns: only the top of a full jump
+# reaches them, as here there is nowhere to wait, on the crumbling planks.
+const BAT_LIFT := 0.3 * Art.TILE
+
+
+static func create_mine(plan: LevelPlan, on_coin: Callable) -> MineCave:
+	var mine := MineCave.new()
+	mine._plan = plan
+	mine.height = plan.cave.size() * T
+	mine.gate_bars = "mine/stilt"
+	mine.process_physics_priority = 5    # after the cat has moved, before Main
+	mine._build_background()
+	mine._build_rock()
+	mine._build_things(on_coin, Callable())
+	for piece in mine._pieces:
+		if piece is Bat:
+			piece._height -= BAT_LIFT
+	return mine
+
+
+## Has the lever of this wire been pulled?
+func pulled(wire: int) -> bool:
+	return _pieces.any(func(piece: Piece) -> bool:
+		return piece is Lever and piece.room == wire and piece._on)
+
+
+var backdrop: Node2D    # all that is behind, to fade away as the cart leaves
+
+
+# Dark brown rock behind, pillars, crystals and lamps: nothing touches the cat.
+func _build_background() -> void:
+	backdrop = Node2D.new()
+	add_child(backdrop)
+	var size := Vector2(_plan.cave[0].length() * T, height)
+	var dark := ColorRect.new()
+	dark.color = Color("1b1612")
+	dark.position = Vector2(-20 * T, -12 * T)
+	dark.size = size + Vector2(40 * T, 24 * T)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark.z_index = -22
+	backdrop.add_child(dark)
+
+	for x in range(0, int(size.x), 1024):
+		for y in range(0, int(size.y), 768):
+			_picture_at("mine/wall", Vector2(x, y), 1.0, -21, Color(0.6, 0.55, 0.52))
+
+	var random := RandomNumberGenerator.new()
+	random.seed = _plan.seed_value ^ 0x91e
+	for floor_row: int in JungleGenerator.FLOORS:
+		var x := 2.0 * T
+		while x < size.x - 4 * T:
+			var feet := Vector2(x, floor_row * T)
+			# Nothing stands over the drop where the cart goes out.
+			var drop: bool = floor_row == JungleGenerator.FLOORS[2] \
+				and x > (JungleGenerator.TUNNEL - 2) * T
+			match -1 if drop else random.randi_range(0, 3):
+				0:
+					_picture_at("mine/pillar_%d" % random.randi_range(1, 3),
+						feet - Vector2(0, 6 * T), 6.0 * T / 1024.0, -19, Color(0.55, 0.5, 0.48))
+				1:
+					var colour: String = ["blue", "orange", "purple"][random.randi_range(0, 2)]
+					var crystal := Art.standing("mine/crystal_" + colour, feet + Vector2(0, 6),
+						0.7, -18)
+					crystal.modulate = Color(0.85, 0.82, 0.9, 0.85)
+					backdrop.add_child(crystal)
+				2:
+					_picture_at("mine/chain", feet - Vector2(7, 5.0 * T), 0.5, -17, Color.WHITE)
+					_picture_at("mine/lamp", feet - Vector2(48, 3.4 * T), 0.5, -16, Color.WHITE)
+				3:
+					var boulder := Art.standing("mine/boulder_%d" % random.randi_range(2, 4),
+						feet + Vector2(0, 6), 0.55, -17)
+					boulder.modulate = Color(0.45, 0.4, 0.38)
+					backdrop.add_child(boulder)
+			x += random.randf_range(3.5, 5.5) * T
+
+
+func _picture_at(path: String, corner: Vector2, size: float, z: int, shade: Color) -> void:
+	var sprite := Sprite2D.new()
+	sprite.texture = Art.tex(path)
+	sprite.centered = false
+	sprite.position = corner
+	sprite.scale = Vector2(size, size)
+	sprite.z_index = z
+	sprite.modulate = shade
+	backdrop.add_child(sprite)
+
+
+func _draw_rock(column: int, row: int) -> void:
+	var left := not _rock(column - 1, row)
+	var right := not _rock(column + 1, row)
+	var up := not _rock(column, row - 1)
+	var down := not _rock(column, row + 1)
+	var side := "left" if left else ("right" if right else "")
+	var name := "center_01" if (column + 2 * row) % 3 else "center_04"
+	if up or down:
+		var edge := "top" if up else "bottom"
+		name = "%s_%s" % [edge, side] if side != "" else edge + "_edge"
+	elif side != "":
+		name = side + "_edge"
+	var sprite := Sprite2D.new()
+	sprite.texture = Art.tex("mine/rock_" + name)
+	sprite.centered = false
+	sprite.position = Vector2(column, row) * T
+	sprite.scale = Vector2(Art.TILE_SCALE, Art.TILE_SCALE)
+	sprite.modulate = ROCK_TINT
+	sprite.z_index = -10
+	add_child(sprite)
+
+
+# Planks, with their stubs of beams below.
+func _ledge_art(width: float, blues: Array) -> Node2D:
+	var art := Node2D.new()
+	var count := maxi(1, roundi(width / (2.0 * T)))
+	var piece := width / count
+	for i in count:
+		var sprite := Sprite2D.new()
+		sprite.texture = Art.tex("mine/wood_single_platform" if count == 1 else "mine/wood_center")
+		sprite.centered = false
+		sprite.position = Vector2(i * piece, -WOOD_TOP * 0.45)
+		sprite.scale = Vector2(piece / sprite.texture.get_width(), 0.45)
+		if blues == FRAGILE:    # pale and dry: not to be trusted
+			sprite.modulate = Color(1.0, 0.72, 0.55, 0.9)
+		art.add_child(sprite)
+	return art

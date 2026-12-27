@@ -11,12 +11,12 @@ OFF,off,coupée,关
 LANGUAGE,Language: English,Langue : Français,语言：中文
 HOW_TO_PLAY,How to play,Comment jouer,玩法说明
 BACK,Back,Retour,返回
-GOAL,"Take the cat to the chest at the end of each level, and collect coins on the way. Water, spiders, bats, spikes and falling ice are deadly.","Menez le chat jusqu'au coffre au bout de chaque niveau, et ramassez des pièces en chemin. L'eau, les araignées, les chauves-souris, les piques et la glace qui tombe sont mortelles.",带小猫走到每一关终点的宝箱，沿途收集金币。水、蜘蛛、蝙蝠、尖刺和坠落的冰块都会致命。
-KEY_UP,"Pull a lever, in the ice caverns","Tirer un levier, dans les grottes de glace",在冰洞里拉动拉杆
+GOAL,"Take the cat to the chest at the end of each level, and collect coins on the way. Water, lava, spiders, bats, spikes, saws and falling ice are deadly.","Menez le chat jusqu'au coffre au bout de chaque niveau, et ramassez des pièces en chemin. L'eau, la lave, les araignées, les chauves-souris, les piques, les scies et la glace qui tombe sont mortelles.",带小猫走到每一关终点的宝箱，沿途收集金币。水、岩浆、蜘蛛、蝙蝠、尖刺、电锯和坠落的冰块都会致命。
+KEY_UP,Pull a lever,Tirer un levier,拉动拉杆
 KEY_DOWN,Drop to the floor below,Descendre à l'étage du dessous,跳到下面一层
 KEY_LEFT,Walk to the left,Aller à gauche,向左走
 KEY_RIGHT,Walk to the right,Aller à droite,向右走
-KEY_SPACE,Jump (hold it to jump higher),Sauter (gardez la touche pour sauter plus haut),跳跃（按住可以跳得更高）
+KEY_SPACE,"Jump (hold it to jump higher), fire a cannon","Sauter (gardez la touche pour sauter plus haut), tirer au canon",跳跃（按住可以跳得更高），开炮
 KEY_ENTER,"Go on after the chest, choose in the menus","Continuer après le coffre, valider dans les menus",打开宝箱后继续，在菜单中确认
 OTHER_KEYS,Esc: menu      M: music on or off      R: new map (easy only),Échap : menu      M : musique      R : nouvelle carte (mode facile),Esc：菜单      M：开关音乐      R：换新地图（仅限简单难度）
 DIFFICULTY,Difficulty: {0},Difficulté : {0},难度：{0}
@@ -27,6 +27,8 @@ MAX_LIVES,Lives full,Vies au maximum,生命已满
 TIME_UP,Time up!,Temps écoulé !,时间到！
 GAME_OVER,Game over,Partie terminée,游戏结束
 HELP_CAVE,Up: lever,Haut : levier,上：拉杆
+HELP_CASTLE,Up: lever,Haut : levier,上：拉杆
+CANNON_HINT,Space: fire!,Espace : feu !,空格：开炮！
 LEVER_HINT,Up: pull the lever,Haut : tirer le levier,上：拉动拉杆
 LEVER_FAR,Gate {0} opened somewhere,La grille {0} s'est ouverte quelque part,远处的 {0} 号闸门打开了
 DOOR_LOCKED_YELLOW,Locked: find the yellow key,Fermée : trouvez la clé jaune,门锁着：去找黄色钥匙
@@ -58,7 +60,30 @@ CAT_BLACK_WHITE,Black and white,Noir et blanc,黑白相间
 CAT_GREY,Grey,Gris,灰色
 CAT_SANDY,Sandy,Sable,沙色
 CAT_TAN,Tan,Brun,棕褐色
+LEVER_BRIDGE_DOWN,The drawbridge comes down!,Le pont-levis s'abaisse !,吊桥放下来了！
+LEVER_GATE_UP,The portcullis of the keep opens!,La herse du donjon s'ouvre !,主塔的铁闸门打开了！
+CART_GO,Space: off you go!,Espace : c'est parti !,空格：出发！
+CART_STATUS,{0} / {1} coins   bumps: {2}   speed: {3},{0} / {1} pièces   chocs : {2}   vitesse : {3},{0} / {1} 金币   碰撞：{2}   速度：{3}
+CART_HELP,Space: hop   Down: duck   Left/Right: speed   R: again   Esc: quit,Espace : sauter   Bas : se baisser   Gauche/Droite : vitesse   R : recommencer   Échap : quitter,空格：跳   下：低头   左/右：速度   R：重来   Esc：退出
+CART_DONE,"Out of the mine!
+{0} / {1} coins, {2} bumps
+Press Enter to ride again","Sorti de la mine !
+{0} / {1} pièces, {2} chocs
+Appuyez sur Entrée pour recommencer","冲出矿井了！
+金币 {0} / {1}，碰撞 {2} 次
+按回车键再玩一次"
+HELP_JUNGLE,Up: lever and mine door,Haut : levier et porte de la mine,上：拉杆和矿井门
+MINE_DOOR_HINT,Up: go down into the mine,Haut : descendre dans la mine,上：下到矿井里
+MINE_EXIT_HINT,Up: go back outside,Haut : ressortir,上：回到外面
+KEY_FOUND_GOLD,You have the key of the trees!,Vous avez la clé des arbres !,拿到树上的钥匙了！
+KEY_FOUND_BLUE,Mine key! Get in the cart,Clé de la mine ! Au wagonnet !,拿到矿井钥匙了！快上矿车
+DOOR_NEEDS_KEY,Find the keys: trees and mine,Trouvez les clés : arbres et mine,去找钥匙：树上和矿井里
+LAMP_ONE,One lamp is lit: find the other lever,Une lampe est allumée : trouvez l'autre levier,一盏灯亮了：去找另一个拉杆
+VAULT_OPEN,Both lamps are lit: the vault is open,Les deux lampes sont allumées : le coffre-fort est ouvert,两盏灯都亮了：宝库打开了
+JUNGLE_OUT,Out of the mine!,Sortis de la mine !,出矿井了！
+FISH,Golden fish {0} / {1},Poissons d'or {0} / {1},金鱼 {0} / {1}
+ALL_FISH,All three golden fish!,Les trois poissons d'or !,三条金鱼都找到了！
 PET,Pet: {0},Animal : {0},宠物：{0}
 PET_CAT,Cat,Chat,小猫
 PET_DOG,Dog,Chien,小狗
-GOAL_DOG,"Take the dog to the chest at the end of each level, and collect coins on the way. Water, spiders, bats, spikes and falling ice are deadly.","Menez le chien jusqu'au coffre au bout de chaque niveau, et ramassez des pièces en chemin. L'eau, les araignées, les chauves-souris, les piques et la glace qui tombe sont mortelles.",带小狗走到每一关终点的宝箱，沿途收集金币。水、蜘蛛、蝙蝠、尖刺和坠落的冰块都会致命。
+GOAL_DOG,"Take the dog to the chest at the end of each level, and collect coins on the way. Water, lava, spiders, bats, spikes, saws and falling ice are deadly.","Menez le chien jusqu'au coffre au bout de chaque niveau, et ramassez des pièces en chemin. L'eau, la lave, les araignées, les chauves-souris, les piques, les scies et la glace qui tombe sont mortelles.",带小狗走到每一关终点的宝箱，沿途收集金币。水、岩浆、蜘蛛、蝙蝠、尖刺、电锯和坠落的冰块都会致命。

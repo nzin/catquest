@@ -32,6 +32,35 @@ static func build(parent: Node, open_sky := false) -> void:
 	_place(hills, "bg/foreground_hill_01_light_green", Vector2(1850, Art.GROUND_Y + 292), 0.33)
 
 
+# A sky full of smoke and glow, with volcanoes far off.
+static func build_volcano(parent: Node) -> void:
+	var sky := CanvasLayer.new()
+	sky.layer = -10
+	var colors := Gradient.new()
+	colors.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	colors.colors = PackedColorArray([Color("1d0f2e"), Color("5e1c2c"), Color("c2541c")])
+	var gradient := GradientTexture2D.new()
+	gradient.gradient = colors
+	gradient.fill_from = Vector2(0, 0)
+	gradient.fill_to = Vector2(0, 1)
+	var fill := TextureRect.new()
+	fill.texture = gradient
+	fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sky.add_child(fill)
+	parent.add_child(sky)
+
+	var far := _layer(parent, 0.1, 2400, -103, 0.04)
+	_place(far, "castle/volcano_3", Vector2(500, 660), 0.8)
+	_place(far, "castle/volcano_1", Vector2(1500, 620), 0.7)
+	_place(far, "castle/volcano_4", Vector2(2150, 670), 0.6)
+	far.modulate = Color(0.42, 0.26, 0.36, 0.45)    # faint: not a thing to walk into
+	var near := _layer(parent, 0.22, 2000, -102, 0.1)
+	_place(near, "castle/volcano_2", Vector2(200, 790), 0.65)
+	_place(near, "castle/volcano_5", Vector2(1300, 810), 0.55)
+	near.modulate = Color(0.6, 0.36, 0.38, 0.45)
+
+
 # Big clouds and distant islands. They barely move when the view climbs, so the
 # sky stays full up there.
 static func _build_island_sky(parent: Node) -> void:

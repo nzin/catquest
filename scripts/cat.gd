@@ -29,6 +29,11 @@ var _blink_left := 0.0
 var _scratch_left := 0.0
 var _dropped: Array = []     # floors being dropped through: [floor, height left from]
 var _art_shift := 0.0        # how far left of the middle the body is drawn, in the files
+var _size := Vector2.ONE      # of the sprite, standing: see load_look
+var held := false            # inside a cannon
+var riding := false          # in a mine cart
+var _thrown := false         # by a spring or a cannon, until it lands
+var _gliding := false        # thrown far: it keeps its speed sideways
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
 
@@ -54,7 +59,7 @@ func load_look() -> void:
 		Art.add_animation(frames, "scratch", folder + "/scratch_", 8, 14, false)    # a bark
 		Art.add_animation(frames, "sit_down", folder + "/sit_down_", 6, 12, false)
 		Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
-		_sprite.scale = Vector2(0.25, 0.25)
+		_size = Vector2(0.25, 0.25)
 		_sprite.offset.y = -225
 		_art_shift = 42
 	else:
@@ -66,9 +71,10 @@ func load_look() -> void:
 		Art.add_animation(frames, "scratch", folder + "/scratch_", 10, 18, false)
 		Art.add_animation(frames, "sit_down", folder + "/sit_down_", 5, 10, false)
 		Art.add_animation(frames, "sitting", folder + "/sitting_", 20, 10, true)
-		_sprite.scale = Vector2(0.28, 0.28)
+		_size = Vector2(0.28, 0.28)
 		_sprite.offset.y = -232
 		_art_shift = 0
+	_sprite.scale = _size
 	_face(_sprite.flip_h)
 	var animation := _sprite.animation
 	_sprite.sprite_frames = frames
@@ -89,14 +95,73 @@ func scratch(at_x: float) -> void:
 	_sprite.play("scratch")
 
 
-## Back on solid ground, blinking for a moment.
-func respawn(at: Vector2) -> void:
+## Goes out of sight, such as into the barrel of a cannon, until launched.
+func hold(at: Vector2) -> void:
+	held = true
+	position = at
+	velocity = Vector2.ZERO
+	visible = false
+
+
+## Thrown into the air. With `far`, it flies on until the player steers against it.
+func launch(speed: Vector2, far: bool) -> void:
+	held = false
+	visible = true
+	velocity = speed
+	_thrown = true
+	_gliding = far
+	_coyote_left = 0.0
+	_buffer_left = 0.0
+	if speed.x != 0:
+		_face(speed.x > 0)
+	reset_physics_interpolation()
+
+
+## Sits in a mine cart, which moves it from then on.
+func ride() -> void:
+	riding = true
+	velocity = Vector2.ZERO
+	_face(true)
+	_sprite.play("sitting")
+
+
+## Out of the cart, on its own four paws again.
+func unride() -> void:
+	riding = false
+	rotation = 0.0
+	crouch(0.0)
+	_sprite.modulate = Color.WHITE
+
+
+## Carried through the air, in sight, such as by the great cannon.
+func fly(at: Vector2) -> void:
+	held = true
+	visible = true
+	position = at
+	velocity = Vector2.ZERO
+	_sprite.animation = &"jump"
+	_sprite.pause()
+	_sprite.frame = 6
+
+
+## Ducking down in the cart: from 0, upright, to 1.
+func crouch(amount: float) -> void:
+	_sprite.scale = _size * Vector2(1.0 + 0.12 * amount, 1.0 - 0.45 * amount)
+
+
+## Back on solid ground, blinking for a moment if it has just died.
+func respawn(at: Vector2, blink := true) -> void:
 	_restore_floors(true)
+	held = false
+	visible = true
+	_thrown = false
+	_gliding = false
 	position = at
 	velocity = Vector2.ZERO
 	reset_physics_interpolation()
 
-	_blink_left = blink_seconds
+	_blink_left = blink_seconds if blink else 0.0
+	_sprite.modulate = Color.WHITE
 	_scratch_left = 0.0
 	_coyote_left = 0.0
 	_buffer_left = 0.0
@@ -111,6 +176,8 @@ func show_blink(time_left: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if held or riding:
+		return
 	_scratch_left -= delta
 	var playing := state == Mood.PLAYING and _scratch_left <= 0
 
@@ -130,21 +197,26 @@ func _physics_process(delta: float) -> void:
 
 	var direction := Input.get_axis("move_left", "move_right") if playing else 0.0
 
-	velocity.x = move_toward(velocity.x, direction * run_speed, acceleration * delta)
+	# Thrown far, only steering against the flight, or catching up, changes it.
+	var keeps := _gliding and (direction == 0 or (direction * velocity.x > 0
+		and absf(velocity.x) > run_speed))
+	if not keeps:
+		velocity.x = move_toward(velocity.x, direction * run_speed, acceleration * delta)
 	velocity.y = minf(velocity.y + gravity * delta, MAX_FALL_SPEED)
 
 	_coyote_left = COYOTE_TIME if is_on_floor() else _coyote_left - delta
 	_buffer_left = JUMP_BUFFER if playing and Input.is_action_just_pressed("jump") \
 		else _buffer_left - delta
 
-	if playing and _buffer_left > 0 and _coyote_left > 0:
+	# Not in the frame a cannon or a spring throws it: its own jump would replace the throw.
+	if playing and not _thrown and _buffer_left > 0 and _coyote_left > 0:
 		velocity.y = -jump_speed
 		_buffer_left = 0.0
 		_coyote_left = 0.0
 		Sound.play("jump", -4)
 
 	# Short tap = small hop, long press = full jump.
-	if Input.is_action_just_released("jump") and velocity.y < -jump_speed * 0.45:
+	if not _thrown and Input.is_action_just_released("jump") and velocity.y < -jump_speed * 0.45:
 		velocity.y = -jump_speed * 0.45
 
 	if playing and is_on_floor() and Input.is_action_just_pressed("move_down") and _drop_down():
@@ -153,6 +225,9 @@ func _physics_process(delta: float) -> void:
 	var was_airborne := not is_on_floor()
 	var fall_speed := velocity.y
 	move_and_slide()
+	if _thrown and (is_on_floor() or is_on_wall()):
+		_thrown = false
+		_gliding = false
 	if was_airborne and is_on_floor() and fall_speed > 300:
 		Sound.play("land", -3)
 	_restore_floors(false)

@@ -1,0 +1,1044 @@
+class_name JungleLevel
+extends Node2D
+## Level 9, the Jungle and the Mine: builds what JungleGenerator laid out and
+## runs it. A castle with two locked doors: one key is at the far end of the
+## trees, the other deep in the mine.
+##
+## There are three places, one at a time: "above" (the floor, the trees and the
+## castle gate), the "mine", and the cart "ride" out of it. The one not in play
+## is hidden and stopped. Main asks `hurts`, `fell`, `checkpoint`, `spiders`,
+## and for the camera `move_view` and `view_at`.
+
+signal told(key: String)       # something to say on screen
+signal coins_changed
+signal extra_life
+signal moved                   # the cat was taken somewhere else
+
+const T := Art.TILE
+const VIEW_Y := 360.0          # the view on the floor
+const FADE := 0.35             # to black, and again back
+const RIDE_SPEED := 550.0
+const LANDED_SECONDS := 0.4    # landed, before the cat hops out
+const HOP_SECONDS := 0.45
+const LONG_SECONDS := 4.5      # in the air, out of the great cannon
+const DOOR_NEAR := 130.0
+const OUTLINE := Color("2a1638")
+const SKY_HIGH := Color("78cbe6")
+const SKY_LOW := Color("e6fbdc")
+const STONE := Color("8d93a8")
+
+var cat: Cat:
+	set(value):
+		cat = value
+		if _mine != null:
+			_mine.cat = value
+var spawn: Vector2
+var area := "above"
+var keys := {"gold": false, "blue": false}
+var used := 0                  # keys spent on the doors
+var fish := 0                  # golden fish found
+
+var _plan: LevelPlan
+var _data: Dictionary          # LevelPlan.jungle
+var _on_coin: Callable
+var _random := RandomNumberGenerator.new()
+var _art := {}                 # what _draw uses, by path: see _tex
+var _backdrop: Array = []      # the sky and the far jungle
+var _above: Node2D
+var _mine: MineCave
+var _ride: CartRide
+
+var _springs: Array[CastleParts.Spring] = []
+var _buds: Array = []          # the springboards of the floor not there yet
+var _boards: Array = []        # every floor of boards, as [x, h, width]
+var _trees: Node2D             # what is drawn under them
+var _cannons: Array[CastleParts.Cannon] = []
+var _ferries: Array[JungleParts.Ferry] = []
+var _crumbles: Array[JungleParts.Crumble] = []
+var _thorns: Array[JungleParts.Thorns] = []
+var _spiders: Array[Spider] = []
+var _doors: Array[CastleParts.Portcullis] = []
+var _fish_above: Array[JungleParts.Fish] = []
+var _fish_below: JungleParts.Fish
+var _gold_key: JungleParts.Key
+var _blue_key: JungleParts.Key
+
+var _great: Node2D             # the cannon that fires across the whole jungle
+var _great_hint: Label
+var _loaded := false           # the cat is in it
+var _flight := -1.0            # seconds in the air out of it, or -1
+var _mine_door: Sprite2D
+var _mine_hint: Label
+var _exit_hint: Label
+var _outside := false          # the ride has been moved to where it comes out
+var _hop := -1.0               # seconds into the hop out of the cart, or -1
+var _hop_from: Vector2
+var _hop_to: Vector2
+var _blend := 1.0              # of the view, on its way from one place to another
+var _blend_seconds := 1.0
+var _blend_from: Vector2
+var _lamps: Node2D
+var _lit := [false, false]
+var _refused := 0.0            # before saying again that a door is locked
+
+var _fade: ColorRect
+var _fading := -1.0            # seconds into the fade, or -1
+var _then: Callable            # what happens in the dark
+var _ride_done := 0.0
+var _view_y := VIEW_Y
+var _view_target := VIEW_Y
+var _key_icons := {}
+var _fish_label: Label
+var _hint: Label
+
+
+static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> JungleLevel:
+	var level := JungleLevel.new()
+	level._plan = plan
+	level._data = plan.jungle
+	level._on_coin = on_coin
+	level._random.seed = plan.seed_value ^ 0x70b1
+	level.process_physics_priority = 5    # after the cat has moved, before Main
+	level.spawn = CastleParts.px(plan.spawn_column + 0.5, 0.0)
+	level._build_backdrop()
+	level._build_above(on_chest)
+	level._build_mine()
+	level._build_hud()
+	return level
+
+
+func _physics_process(delta: float) -> void:
+	if cat == null:
+		return
+	_refused -= delta
+	if _fading >= 0:
+		_step_fade(delta)
+		return
+	match area:
+		"above":
+			_step_above(delta)
+		"mine":
+			_step_mine(delta)
+		"ride":
+			_step_ride(delta)
+
+
+# ------------------------------------------------------------- what Main asks
+
+func spiders() -> Array[Spider]:
+	var none: Array[Spider] = []
+	return _spiders if area == "above" else none
+
+
+func hurts(body: Rect2) -> bool:
+	match area:
+		"above":
+			return _thorns.any(func(t: JungleParts.Thorns) -> bool: return t.hurts(body))
+		"mine":
+			return _mine.hurts(body)
+	return false
+
+
+func fell(at: Vector2) -> bool:
+	return area == "above" and at.y > Art.GROUND_Y + 60
+
+
+## Where to come back to: the floor at the start of the piece of the trees, the
+## end of the mine's room the cat came in by, or the last safe spot of the floor.
+func checkpoint(at: Vector2, current: Vector2) -> Vector2:
+	var column := at.x / T
+	if area == "mine":
+		var row := at.y / T
+		for room: Dictionary in _data.mine.rooms:
+			if column >= room.from and column < room.to and row <= room.floor + 0.1 \
+					and row > room.floor - 6:
+				# The end it last stood at: the one it came in by.
+				if column < room.from + 3:
+					return Vector2(room.from + 0.5, room.floor) * T
+				if column >= room.to - 3:
+					return Vector2(room.to - 0.5, room.floor) * T
+				return current
+		for floor_row: int in JungleGenerator.FLOORS:
+			if absf(row - floor_row) < 0.05:
+				return Vector2(JungleGenerator.SPAWN_COLUMN + 0.5, floor_row) * T
+		return current
+	if area == "ride":
+		return current
+
+	var h := (Art.GROUND_Y - at.y) / T
+	for entry: Dictionary in _data.entries:
+		if absf(h - entry.h) < 0.1 and column > entry.from + 0.3 and column < entry.to - 0.3:
+			return CastleParts.px(entry.x, entry.h)
+	var level := roundi(h)
+	if absf(h - level) > 0.05 or level < 0 or level > 1:
+		return current
+	var c := floori(column)
+	var wide := range(c - 1, c + 2).all(func(i: int) -> bool:
+		return _plan.elevation_at(i) >= level)
+	var crate := _plan.crates.any(func(k: Vector2i) -> bool: return absi(k.x - c) <= 1)
+	var spider: bool = _data.spiders.any(func(s: Array) -> bool:
+		return s[1] == level and c >= s[0] - 2 and c <= s[0] + s[2] + 1)
+	return CastleParts.px(c + 0.5, level) if wide and not crate and not spider else current
+
+
+## After a death: the traps are back. Keys, levers and doors stay as they are.
+func reset() -> void:
+	_loaded = false
+	_flight = -1.0
+	for cannon in _cannons:
+		cannon.reset()
+	for crumble in _crumbles:
+		crumble.reset()
+	for ferry in _ferries:
+		ferry.reset()
+	_mine.reset()
+	if area == "ride":    # out of time on the rails: back to the vault
+		_end_ride()
+		_park_ride()
+		_above.z_index = 0
+		_mine_door.texture = Art.tex("mine/door_open")
+		_mine.backdrop.modulate.a = 1.0
+		_show_area("mine")
+
+
+func riding_coins() -> int:
+	return _ride.coins_taken if _ride != null else 0
+
+
+func move_view(delta: float) -> void:
+	_blend = minf(1.0, _blend + delta / _blend_seconds)
+	if area == "ride":
+		return
+	if cat.is_on_floor() or _flight >= 0:
+		_view_target = cat.position.y - 100
+	var goal := _within(_view_target)
+	_view_y = lerpf(_view_y, goal, 1.0 - exp(-6.0 * delta))
+	# A long fall or a high flight must not leave the screen.
+	if area == "mine":
+		_view_y = clampf(_view_y, cat.position.y - 260, cat.position.y + 220)
+	else:
+		_view_y = clampf(_view_y, _within(cat.position.y - 240), _within(cat.position.y + 200))
+
+
+func view_at() -> Vector2:
+	if _blend >= 1.0:
+		return _view_of_area()
+	return _blend_from.lerp(_view_of_area(), smoothstep(0.0, 1.0, _blend))
+
+
+# The view goes on from `from` to where it now belongs, without a jump.
+func _glide_from(from: Vector2, seconds: float) -> void:
+	_blend_from = from
+	_blend_seconds = seconds
+	_blend = 0.0
+
+
+func _view_of_area() -> Vector2:
+	var half := get_viewport_rect().size / 2.0
+	if area == "ride":
+		return _ride.view(half)
+	var x := cat.position.x
+	if area == "mine":
+		var wide := JungleGenerator.MINE_WIDE * T
+		x = clampf(x, half.x - T, maxf(half.x - T, wide + T - half.x))
+	return Vector2(x, _view_y)
+
+
+func reset_view() -> void:
+	_blend = 1.0
+	_view_target = cat.position.y - 100 if cat != null else spawn.y - 100
+	_view_y = _within(_view_target)
+
+
+func _within(y: float) -> float:
+	if area == "mine":
+		var half := get_viewport_rect().size.y / 2.0 if is_inside_tree() else 360.0
+		return clampf(y, half, maxf(half, _mine.height - half))
+	return minf(VIEW_Y, y)
+
+
+# ---------------------------------------------------------------------- above
+
+func _step_above(delta: float) -> void:
+	if _flight >= 0:
+		_fly(delta)
+		return
+	for spring in _springs:
+		spring.step(cat, delta)
+	for cannon in _cannons:
+		cannon.step(cat, delta)
+	for ferry in _ferries:
+		ferry.step(cat, delta)
+	for crumble in _crumbles:
+		crumble.step(cat, delta)
+	for door in _doors:
+		door.step(cat, delta)
+	for one in _fish_above:
+		one.step(cat, delta)
+	_gold_key.step(cat, delta)
+	_open_buds()
+	_step_doors()
+	_step_great_cannon()
+
+	var near: bool = not keys.blue and cat.is_on_floor() \
+		and absf(cat.position.x - _mine_door.position.x) < 70 \
+		and absf(cat.position.y - Art.GROUND_Y) < 8
+	_mine_hint.visible = near
+	if near and cat.state == Cat.Mood.PLAYING and Input.is_action_just_pressed("use"):
+		_go(_enter_mine)
+
+
+# A springboard of the floor, on its board, is only there once the cat has stood
+# in its grove.
+func _open_buds() -> void:
+	for bud: Dictionary in _buds.duplicate():
+		var grove: Dictionary = _data.groves[bud.grove]
+		if cat.is_on_floor() and cat.position.y < Art.surface_y(3.4) \
+				and cat.position.x > grove.left * T and cat.position.x < grove.right * T:
+			_buds.erase(bud)
+			_add_board([bud.x - 0.8, bud.h, 1.6])
+			_trees.queue_redraw()    # for its stilts
+			_add_spring({"x": bud.x, "h": bud.h, "kind": "up", "dir": 1})
+			Sound.play("life", -8)
+
+
+func _step_doors() -> void:
+	if used >= _doors.size():
+		return
+	var door := _doors[used]
+	if absf(cat.position.x - door.position.x) > DOOR_NEAR \
+			or absf(cat.position.y - Art.GROUND_Y) > 100:
+		return
+	var found := int(keys.gold) + int(keys.blue)
+	if found > used:
+		door.raise_for_good()
+		used += 1
+		_show_keys()
+	elif _refused <= 0:
+		_refused = 4.0
+		told.emit("DOOR_NEEDS_KEY")
+
+
+func _step_great_cannon() -> void:
+	if _loaded:
+		_great_hint.visible = true
+		if Input.is_action_just_pressed("jump"):
+			_loaded = false
+			_great_hint.visible = false
+			_flight = 0.0
+			Sound.play("boom")
+	elif absf(cat.position.x - _great.position.x) < 60 \
+			and absf(cat.position.y - _great.position.y) < 40 \
+			and not cat.held and cat.state == Cat.Mood.PLAYING and cat.is_on_floor():
+		_loaded = true
+		cat.hold(_great.position + Vector2(0, -90))
+		Sound.play("lever")
+
+
+# A shot no cannon could make: along a set path, over all the groves.
+func _fly(delta: float) -> void:
+	_flight = minf(_flight + delta, LONG_SECONDS)
+	var t := _flight / LONG_SECONDS
+	var shot: Dictionary = _data.long_shot
+	var at := Vector2(lerpf(shot.from.x, shot.to.x, t),
+		lerpf(shot.from.y, shot.to.y, t) + shot.arc * 4.0 * t * (1.0 - t))
+	cat.fly(CastleParts.px(at.x, at.y))
+	cat.rotation = lerpf(-0.5, 0.5, t)
+	if t >= 1.0:
+		_flight = -1.0
+		cat.rotation = 0.0
+		cat.launch(Vector2(0, 100), false)
+		Sound.play("land")
+
+
+# ----------------------------------------------------------------------- moves
+
+func _go(then: Callable) -> void:
+	_fading = 0.0
+	_then = then
+	cat.held = true
+	cat.velocity = Vector2.ZERO
+
+
+func _step_fade(delta: float) -> void:
+	_fading += delta
+	_fade.color.a = clampf(1.0 - absf(_fading - FADE) / FADE, 0.0, 1.0)
+	if _then.is_valid() and _fading >= FADE:
+		var then := _then
+		_then = Callable()
+		then.call()
+		moved.emit()
+	if _fading >= 2 * FADE:
+		_fading = -1.0
+		_fade.color.a = 0.0
+
+
+func _show_area(name: String) -> void:
+	area = name
+	_above.visible = name == "above"
+	_mine.visible = name != "above"    # the ride sets off from it
+	for thing: Array in [[_above, "above"], [_mine, "mine"]]:
+		thing[0].process_mode = Node.PROCESS_MODE_INHERIT if name == thing[1] \
+			else Node.PROCESS_MODE_DISABLED
+	if _ride != null:
+		_ride.visible = name != "above"
+	for part: Node in _backdrop:
+		part.set("visible", name == "above")
+	_mine_hint.visible = false
+	_exit_hint.visible = false
+	_hint.text = ""
+
+
+# The cat stands at `at`, on a floor.
+func _stand(at: Vector2) -> void:
+	cat.respawn(at, false)
+
+
+func _enter_mine() -> void:
+	_show_area("mine")
+	_stand(Vector2(JungleGenerator.SPAWN_COLUMN + 0.5, JungleGenerator.FLOORS[0]) * T)
+	Sound.start_music("cave_music")
+
+
+func _leave_mine() -> void:
+	_show_area("above")
+	_stand(Vector2(_mine_door.position.x, Art.GROUND_Y))
+	Sound.start_music("music")
+
+
+# The cart waits in the vault, its rails running on into the tunnel.
+func _park_ride() -> void:
+	_ride = CartRide.new(CartTrack.ride(), RIDE_SPEED, true)
+	_ride.position = Vector2((JungleGenerator.VAULT_CART + 0.5) * T,
+		JungleGenerator.FLOORS[2] * T - 18)
+	_ride.changed.connect(func() -> void: coins_changed.emit())
+	_ride.visible = area != "above"
+	add_child(_ride)
+
+
+# The cat gets in: the ride begins where the cart stands.
+func _start_ride() -> void:
+	var from := view_at()
+	_show_area("ride")
+	_ride.board(cat)
+	_glide_from(from, 0.8)
+	_outside = false
+	_ride_done = 0.0
+	_hop = -1.0
+	_hint.text = tr("CART_GO")
+
+
+func _step_ride(delta: float) -> void:
+	if _hop >= 0:
+		_step_hop(delta)
+		return
+	if _ride.state != CartRide.Run.WAITING:
+		_hint.text = ""
+	# What was behind in the vault gives way to what is behind along the tunnel.
+	_mine.backdrop.modulate.a = move_toward(_mine.backdrop.modulate.a, 0.0, delta)
+	var unseen := _ride.mouth() - get_viewport_rect().size.x + CartRide.BEHIND * T - 100
+	if not _outside and _ride.cart.x >= unseen:
+		_come_outside()
+	if _ride.state == CartRide.Run.DONE:
+		_ride_done += delta
+		if _ride_done >= LANDED_SECONDS:
+			_hop = 0.0
+			_hop_from = cat.position
+			_hop_to = Vector2(_ride.to_global(_ride.landing()).x + 1.05 * T, Art.GROUND_Y)
+			cat.unride()
+
+
+# Before the mouth of the mine comes in sight, the whole ride is moved so that the
+# cart lands by the castle. Only the tunnel is on screen then, so nothing shows.
+func _come_outside() -> void:
+	_outside = true
+	var stop := CastleParts.px(_data.gate + JungleGenerator.LANDING - 0.5, 0.0)
+	_ride.position += stop - _ride.to_global(_ride.landing())
+	_ride.settle()
+	_mine.visible = false
+	_above.visible = true    # behind the tunnel, and still stopped
+	_above.z_index = -40
+	for part: Node in _backdrop:
+		part.set("visible", true)
+	_mine_door.texture = Art.tex("mine/door_closed")    # still out of sight
+	moved.emit()
+
+
+# The cat hops out of the cart, towards the castle.
+func _step_hop(delta: float) -> void:
+	_hop = minf(_hop + delta, HOP_SECONDS)
+	var t := _hop / HOP_SECONDS
+	cat.fly(_hop_from.lerp(_hop_to, t) + Vector2(0, -90.0 * 4.0 * t * (1.0 - t)))
+	if t >= 1.0:
+		_leave_ride()
+
+
+# On foot by the castle gate; the cart stays where it stopped.
+func _leave_ride() -> void:
+	var from := view_at()
+	var parked := CartRide.cart_picture()
+	parked.position = _ride.to_global(_ride.landing())
+	parked.z_index = -2    # behind the cat
+	var taken := _ride.coins_taken
+	_end_ride()
+	_above.add_child(parked)
+	_above.z_index = 0
+	for i in taken:
+		_on_coin.call()
+	coins_changed.emit()
+	_show_area("above")
+	_stand(_hop_to)
+	_hop = -1.0
+	_view_target = cat.position.y - 100
+	_view_y = _within(_view_target)
+	_glide_from(from, 1.2)
+	Sound.start_music("music")
+	told.emit("JUNGLE_OUT")
+
+
+func _end_ride() -> void:
+	if _ride == null:
+		return
+	remove_child(_ride)
+	_ride.queue_free()
+	_ride = null
+	cat.unride()
+	cat.visible = true
+
+
+# ----------------------------------------------------------------------- the mine
+
+func _step_mine(delta: float) -> void:
+	var near := cat.is_on_floor() \
+		and absf(cat.position.x - (JungleGenerator.EXIT_DOOR_COLUMN + 0.5) * T) < 70 \
+		and absf(cat.position.y - JungleGenerator.FLOORS[0] * T) < 8
+	_exit_hint.visible = near
+	if near and cat.state == Cat.Mood.PLAYING and Input.is_action_just_pressed("use"):
+		_go(_leave_mine)
+		return
+
+	var lit := [_mine.pulled(JungleGenerator.LAMP_WIRES[0]),
+		_mine.pulled(JungleGenerator.LAMP_WIRES[1])]
+	if lit != _lit:
+		_lit = lit
+		_lamps.queue_redraw()
+		if lit[0] and lit[1]:
+			_mine.set_gates(JungleGenerator.VAULT_WIRE, true)
+			told.emit("VAULT_OPEN")
+		else:
+			told.emit("LAMP_ONE")
+
+	_blue_key.step(cat, delta)
+	_fish_below.step(cat, delta)
+	if keys.blue and cat.is_on_floor() and absf(cat.position.x - _ride.position.x) < 50 \
+			and absf(cat.position.y - JungleGenerator.FLOORS[2] * T) < 8:
+		_start_ride()
+
+
+# ----------------------------------------------------------------- keys and fish
+
+func _take_key(colour: String) -> void:
+	keys[colour] = true
+	_show_keys()
+	extra_life.emit()
+	told.emit("KEY_FOUND_" + colour.to_upper())
+
+
+func _take_fish() -> void:
+	fish += 1
+	_fish_label.text = tr("FISH").format([fish, 3])
+	if fish >= 3:
+		extra_life.emit()
+		told.emit("ALL_FISH")
+
+
+func _add_fish(parent: Node, at: Vector2) -> JungleParts.Fish:
+	var one := JungleParts.Fish.new()
+	one.position = at
+	one.taken.connect(_take_fish)
+	parent.add_child(one)
+	return one
+
+
+func _add_key(parent: Node, colour: String, at: Vector2) -> JungleParts.Key:
+	var key := JungleParts.Key.new(colour)
+	key.position = at
+	key.taken.connect(_take_key.bind(colour))
+	parent.add_child(key)
+	return key
+
+
+func _add_coin(parent: Node, at: Vector2) -> void:
+	var coin := Coin.new()
+	coin.position = at
+	coin.collected.connect(_on_coin)
+	parent.add_child(coin)
+
+
+func _build_hud() -> void:
+	var cover := CanvasLayer.new()    # under the HUD of Main, which comes after
+	add_child(cover)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.add_child(_fade)
+
+	var x := 44.0
+	for colour: String in ["gold", "blue"]:
+		var icon := Sprite2D.new()
+		icon.texture = Art.tex("jungle/key_" + colour)
+		icon.scale = Vector2(0.45, 0.45)
+		icon.position = Vector2(x, 182)
+		x += 40
+		cover.add_child(icon)
+		_key_icons[colour] = icon
+	_show_keys()
+
+	_fish_label = Label.new()
+	_fish_label.position = Vector2(24, 204)
+	_style(_fish_label, 22)
+	cover.add_child(_fish_label)
+
+	_hint = Label.new()
+	_style(_hint, 36)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.anchor_right = 1.0
+	_hint.offset_top = 110
+	_hint.offset_bottom = 170
+	cover.add_child(_hint)
+
+
+static func _style(label: Label, size: int) -> void:
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_color_override("font_outline_color", OUTLINE)
+	label.add_theme_constant_override("outline_size", size / 4)
+
+
+# A key is bright while the cat holds it, and dim once it is in its door.
+func _show_keys() -> void:
+	var spent := used
+	for colour: String in _key_icons:
+		var icon: Sprite2D = _key_icons[colour]
+		icon.visible = keys[colour]
+		icon.modulate.a = 0.35 if keys[colour] and spent > 0 else 1.0
+		if keys[colour]:
+			spent -= 1
+
+
+# ---------------------------------------------------------------------- building
+
+func _build_mine() -> void:
+	var mine: Dictionary = _data.mine
+	var plan := LevelPlan.new()
+	plan.seed_value = _plan.seed_value
+	plan.cave = mine.cave
+	plan.maze = {"wires": mine.wires}
+	_mine = MineCave.create_mine(plan, _on_coin)
+	add_child(_mine)
+
+	var top: int = JungleGenerator.FLOORS[0]
+	var door := Art.standing("mine/door_open",
+		Vector2((JungleGenerator.EXIT_DOOR_COLUMN + 0.5) * T, top * T + 4), 0.75, -5)
+	_mine.add_child(door)
+	_exit_hint = Cave._hint("MINE_EXIT_HINT", 220)
+	_exit_hint.position += Vector2(door.position.x, top * T)
+	_mine.add_child(_exit_hint)
+
+	var bottom: int = JungleGenerator.FLOORS[2]
+	_blue_key = _add_key(_mine, "blue", Vector2(JungleGenerator.VAULT_KEY + 0.5,
+		bottom - 0.55) * T)
+	_fish_below = _add_fish(_mine, mine.fish * T)
+
+	# The tunnel is for the cart only: the cat stops where the floor does.
+	_mine.add_child(CastleParts.box(Rect2(JungleGenerator.TUNNEL * T,
+		(bottom - 6) * T, 20, 6 * T), false))
+	_park_ride()
+
+	# The two lamps over the vault gate, one for each lever.
+	_lamps = Node2D.new()
+	_lamps.z_index = -4
+	_lamps.draw.connect(_draw_lamps)
+	_mine.add_child(_lamps)
+
+	_mine.visible = false
+	_mine.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _draw_lamps() -> void:
+	var lamp := _tex("mine/lamp")
+	var chain := _tex("mine/chain")
+	for i in 2:
+		var at: Vector2 = _data.mine.lamps[i] * T
+		_lamps.draw_texture_rect(chain, Rect2(at.x - 6, at.y - 90, 12, 90), false)
+		if _lit[i]:
+			_lamps.draw_circle(at + Vector2(0, 40), 62, Color(1.0, 0.85, 0.35, 0.25))
+			_lamps.draw_circle(at + Vector2(0, 40), 34, Color(1.0, 0.9, 0.5, 0.45))
+		var size := lamp.get_size() * (80.0 / lamp.get_height())
+		_lamps.draw_texture_rect(lamp, Rect2(at - Vector2(size.x / 2, 0), size), false,
+			Color.WHITE if _lit[i] else Color(0.35, 0.35, 0.45))
+
+
+func _build_backdrop() -> void:
+	var sky := CanvasLayer.new()
+	sky.layer = -10
+	var colours := Gradient.new()
+	colours.offsets = PackedFloat32Array([0.0, 1.0])
+	colours.colors = PackedColorArray([SKY_HIGH, SKY_LOW])
+	var gradient := GradientTexture2D.new()
+	gradient.gradient = colours
+	gradient.fill_from = Vector2(0, 0)
+	gradient.fill_to = Vector2(0, 1)
+	var fill := TextureRect.new()
+	fill.texture = gradient
+	fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sky.add_child(fill)
+	add_child(sky)
+	_backdrop.append(sky)
+
+	# Hills, vines and trunks, the farthest first and palest.
+	for depth: Array in [["jungle/far_1", 0.12, 0.25, 0.55, -103],
+			["jungle/far_2", 0.25, 0.4, 0.6, -102], ["jungle/far_3", 0.45, 0.6, 0.8, -101]]:
+		var picture := Art.tex(depth[0])
+		var layer := Parallax2D.new()
+		layer.scroll_scale = Vector2(depth[1], depth[2])
+		layer.repeat_size = Vector2(picture.get_width(), 0)
+		layer.repeat_times = 5
+		layer.z_index = depth[4]
+		var sprite := Sprite2D.new()
+		sprite.texture = picture
+		sprite.centered = false
+		sprite.position = Vector2(0, Art.GROUND_Y + 90 - picture.get_height())
+		sprite.modulate.a = depth[3]
+		layer.add_child(sprite)
+		if depth[0] != "jungle/far_1":    # its trunks would stop short in the sky
+			# The same again above, mirrored. The top row of pixels is half clear:
+			# left out, or it shows as a line where the two meet.
+			sprite.region_enabled = true
+			sprite.region_filter_clip_enabled = true
+			sprite.region_rect = Rect2(0, 1, picture.get_width(), picture.get_height() - 1)
+			sprite.position.y += 1
+			var above := sprite.duplicate() as Sprite2D
+			above.flip_v = true
+			above.position.y -= picture.get_height() - 1
+			layer.add_child(above)
+		add_child(layer)
+		_backdrop.append(layer)
+
+
+func _build_above(on_chest: Callable) -> void:
+	_above = Node2D.new()
+	add_child(_above)
+	LevelBuilder._build_water(_above, _plan)
+	LevelBuilder._build_colliders(_above, _plan, true)
+	_layer(-10, _draw_ground)
+	_trees = _layer(-14, _draw_trees)
+	_decorate()
+	_build_islands()
+	for crate in _plan.crates:
+		LevelBuilder._build_crate(_above, crate.x, crate.y)
+
+	for d: Array in _data.decks:
+		_add_board(d)
+	for c: Array in _data.crumbles:
+		var crumble := JungleParts.Crumble.new({"x": c[0], "h": c[1], "w": c[2]})
+		_above.add_child(crumble)
+		_crumbles.append(crumble)
+	for patch: Array in _data.thorns:
+		var thorns := JungleParts.Thorns.new(patch)
+		_above.add_child(thorns)
+		_thorns.append(thorns)
+	for spring: Dictionary in _data.springs:
+		_add_spring(spring)
+	_buds = _data.buds.duplicate()
+	for data: Dictionary in _data.cannons:
+		var cannon := CastleParts.Cannon.new()
+		cannon.dir = data.dir
+		cannon.folder = "jungle"
+		cannon.position = CastleParts.px(data.x, data.h)
+		_above.add_child(cannon)
+		_cannons.append(cannon)
+	for data: Dictionary in _data.ferries:
+		var ferry := JungleParts.Ferry.new(data)
+		_above.add_child(ferry)
+		_ferries.append(ferry)
+	_layer(-6, _draw_ropes)
+	for walk: Array in _data.spiders:
+		var spider := Spider.create(walk[0] * T, (walk[0] + walk[2]) * T,
+			Art.surface_y(walk[1]), _random.randf(), 1.0 if _random.randi_range(0, 1) else -1.0)
+		_above.add_child(spider)
+		_spiders.append(spider)
+	for coin: Vector2 in _data.coins:
+		_add_coin(_above, CastleParts.px(coin.x, coin.y))
+	for at: Vector2 in _data.fish:
+		_fish_above.append(_add_fish(_above, CastleParts.px(at.x, at.y)))
+	_gold_key = _add_key(_above, "gold", CastleParts.px(_data.key.x, _data.key.y))
+	_build_great_cannon()
+	_build_gate(on_chest)
+	_build_signs()
+
+
+# Wooden signs with an arrow painted on: see JungleGenerator._signs.
+func _build_signs() -> void:
+	var shape := PackedVector2Array([Vector2(-85, -26), Vector2(5, -26), Vector2(5, -60),
+		Vector2(85, 0), Vector2(5, 60), Vector2(5, 26), Vector2(-85, 26)])
+	for data: Dictionary in _data.signs:
+		var post := Art.standing("props/sign_post_dark",
+			CastleParts.px(data.column + 0.5, 0.0) + Vector2(0, 4), 0.3, -3)
+		_above.add_child(post)
+		var arrow := Polygon2D.new()
+		arrow.polygon = shape
+		arrow.color = Color("ffe28a")
+		var outline := Line2D.new()
+		outline.points = shape
+		outline.closed = true
+		outline.width = 12.0
+		outline.default_color = Color("2a1638")
+		outline.joint_mode = Line2D.LINE_JOINT_ROUND
+		arrow.add_child(outline)
+		arrow.position = Vector2(0, -86)    # the middle of the board
+		if data.up:
+			arrow.rotation = -PI / 2.0
+			arrow.scale = Vector2(0.9, 0.9)
+		post.add_child(arrow)
+
+
+# Floating islands like those of levels 3 and 4, over the clearing.
+func _build_islands() -> void:
+	var plan := LevelPlan.new()
+	plan.seed_value = _plan.seed_value
+	for island: Dictionary in _data.islands:
+		plan.sky_islands.append(island)
+		LevelBuilder._build_sky_island(_above, island.column, island.elevation, island.width,
+			island.art)
+	LevelBuilder._decorate_islands(_above, plan)
+
+
+func _add_board(d: Array) -> void:
+	var width: float = d[2] * T
+	var at := CastleParts.px(d[0], d[1])
+	var art := JungleParts.planks(width)
+	art.position = at
+	art.z_index = -4
+	_above.add_child(art)
+	var body := CastleParts.box(Rect2(at.x, at.y, width, 20), true)
+	body.add_to_group(Cat.DROPPABLE_GROUP)
+	_above.add_child(body)
+	_boards.append(d)
+
+
+func _add_spring(data: Dictionary) -> void:
+	var spring := CastleParts.Spring.new(data)
+	_above.add_child(spring)
+	_springs.append(spring)
+
+
+func _build_great_cannon() -> void:
+	_great = Node2D.new()
+	_great.position = CastleParts.px(_data.long_cannon.x, _data.long_cannon.y)
+	_great.z_index = 2
+	var barrel := Sprite2D.new()
+	barrel.texture = Art.tex("jungle/cannon_barrel")
+	barrel.scale = Vector2.ONE * (230.0 / barrel.texture.get_width())
+	barrel.position = Vector2(38, -128)
+	barrel.rotation = deg_to_rad(-38)
+	_great.add_child(barrel)
+	var base := Sprite2D.new()
+	base.texture = Art.tex("jungle/cannon_base")
+	base.scale = Vector2.ONE * (196.0 / base.texture.get_width())
+	base.position.y = -base.texture.get_height() * base.scale.y / 2
+	_great.add_child(base)
+	_great_hint = Cave._hint("CANNON_HINT", 250)
+	_great.add_child(_great_hint)
+	_above.add_child(_great)
+
+
+func _build_gate(on_chest: Callable) -> void:
+	var gate: float = _data.gate
+	_layer(-9, _draw_castle)
+
+	# The giant tree of the springboard to the first grove.
+	var tree: float = (gate + JungleGenerator.GIANT_SPRING) * T
+	for part: Array in [["jungle/trunk_2", Vector2(tree - 20, Art.GROUND_Y + 6), 0.82, -11],
+			["jungle/leaves_dark", Vector2(tree - 110, Art.surface_y(4.1)), 0.9, -10],
+			["jungle/leaves_light", Vector2(tree + 90, Art.surface_y(3.7)), 0.7, -10]]:
+		_above.add_child(Art.standing(part[0], part[1], part[2], part[3]))
+
+	_mine_door = Art.standing("mine/door_open",
+		CastleParts.px(gate + JungleGenerator.MINE_DOOR, 0) + Vector2(0, 4), 0.75, -5)
+	_mine_door.position.y = Art.GROUND_Y + 4 - _mine_door.texture.get_height() * 0.75 / 2
+	_above.add_child(_mine_door)
+	_mine_hint = Cave._hint("MINE_DOOR_HINT", 220)
+	_mine_hint.position += Vector2(_mine_door.position.x, Art.GROUND_Y)
+	_above.add_child(_mine_hint)
+
+	for x: float in [JungleGenerator.DOOR_1, JungleGenerator.DOOR_2]:
+		var door := CastleParts.Portcullis.new(0.0)
+		door.position = CastleParts.px(gate + x, 0)
+		_above.add_child(door)
+		_doors.append(door)
+		# No way over: the wall goes on up out of reach.
+		_above.add_child(CastleParts.box(Rect2(door.position.x - 45, Art.surface_y(20), 90,
+			17 * T), false))
+
+	var chest := Chest.new()
+	chest.position = CastleParts.px(gate + JungleGenerator.CHEST, 0)
+	chest.opened.connect(on_chest)
+	_above.add_child(chest)
+
+
+func _layer(z: int, painter: Callable) -> Node2D:
+	var node := Node2D.new()
+	node.z_index = z
+	node.draw.connect(painter.bind(node))
+	_above.add_child(node)
+	return node
+
+
+# A drawing does not keep its textures: without this they would be freed, and
+# show as white.
+func _tex(path: String) -> Texture2D:
+	if not _art.has(path):
+		_art[path] = Art.tex(path)
+	return _art[path]
+
+
+# The ground: blocks of the jungle pack, two tiles to a picture.
+func _draw_ground(node: Node2D) -> void:
+	var tops: Array[Texture2D] = [_tex("jungle/ground_top_1"), _tex("jungle/ground_top_2")]
+	var fill := _tex("jungle/ground_fill")
+	for column in _plan.width():
+		var h := _plan.elevation_at(column)
+		if h == LevelPlan.GAP:
+			continue
+		var x := column * T
+		var y := Art.surface_y(h)
+		var half := Rect2((column % 2) * 256.0, 0, 256, 256)
+		for row in range(1, h + 5):
+			node.draw_texture_rect_region(fill, Rect2(x, y + row * T - 10, T, T), half)
+		node.draw_texture_rect_region(tops[(column / 2) % 2], Rect2(x, y - 10, T, T), half)
+
+
+# Under the trees: a trunk and leaves below each floor where a piece begins,
+# and vines and leaves here and there.
+func _draw_trees(node: Node2D) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = _plan.seed_value ^ 0x7ee
+	var trunks: Array[Texture2D] = [_tex("jungle/trunk_1"), _tex("jungle/trunk_2")]
+	var leaves: Array[Texture2D] = [_tex("jungle/leaves_dark"), _tex("jungle/leaves_light")]
+	var vine := _tex("jungle/vine_straight")
+	for entry: Dictionary in _data.entries:
+		var top := Art.surface_y(entry.h)
+		var trunk := trunks[random.randi_range(0, 1)]
+		var size := trunk.get_size() * ((Art.GROUND_Y - top + 30) / trunk.get_height())
+		var x: float = entry.x * T
+		node.draw_texture_rect(trunk, Rect2(Vector2(x - size.x * 0.55, top - 10), size), false,
+			Color(0.82, 0.8, 0.78))
+	var stilt := _tex("mine/stilt")
+	for d: Array in _boards:
+		if d[1] < JungleGenerator.BUD_H + 1.0:    # a low board over the floor
+			for part: float in [0.2, 0.8]:
+				var x: float = (d[0] + d[2] * part) * T
+				var foot := Art.surface_y(_plan.elevation_at(floori(x / T))) + 8
+				node.draw_texture_rect(stilt, Rect2(x - 11, Art.surface_y(d[1]) + 14, 22,
+					foot - Art.surface_y(d[1]) - 14), false)
+			continue
+		var at := CastleParts.px(d[0] + d[2] / 2.0, d[1])
+		var cluster := leaves[random.randi_range(0, 1)]
+		var size := cluster.get_size() * random.randf_range(0.45, 0.7)
+		node.draw_texture_rect(cluster, Rect2(at + Vector2(-size.x / 2, -20), size), false,
+			Color(0.85, 0.9, 0.85))
+		if random.randi_range(0, 1):
+			var hang := vine.get_size() * random.randf_range(0.3, 0.55)
+			node.draw_texture_rect(vine, Rect2(at + Vector2(random.randf_range(-d[2], d[2]) * T / 3,
+				18), hang), false, Color(1, 1, 1, 0.9))
+
+
+func _draw_ropes(node: Node2D) -> void:
+	var rope := _tex("jungle/rope")
+	for ferry in _ferries:
+		var y := ferry.rope_y()
+		var x := minf(ferry.from, ferry.to) - 0.6 * T
+		var end := maxf(ferry.from, ferry.to) + ferry.width + 0.6 * T
+		var piece := 140.0
+		for post: float in [x, end]:
+			_draw_post(node, post, y - 30, Art.surface_y(JungleGenerator.BASE_H) + 10)
+		while x < end:
+			var wide := minf(piece, end - x)
+			node.draw_texture_rect_region(rope, Rect2(x, y - 6, wide, 13),
+				Rect2(0, 0, rope.get_width() * wide / piece, rope.get_height()))
+			x += piece
+
+
+# A post with a rope's coil at its head, its foot at `foot`: the plain wood
+# below the coil is drawn as long as needed.
+func _draw_post(node: Node2D, x: float, head: float, foot: float) -> void:
+	var post := _tex("mine/post_2")
+	var size := post.get_size()
+	var coil := 0.6    # of the picture, from the top
+	var tall := 118.0 * coil
+	node.draw_texture_rect_region(post, Rect2(x - 22, head, 44, tall),
+		Rect2(0, 0, size.x, size.y * coil))
+	node.draw_texture_rect_region(post, Rect2(x - 22, head + tall, 44, foot - head - tall),
+		Rect2(0, size.y * coil, size.x, size.y * (1.0 - coil)))
+
+
+# The wall of the castle, behind its two gates and the chest.
+func _draw_castle(node: Node2D) -> void:
+	var fill := _tex("castle/wall_fill_02")
+	var other := _tex("castle/wall_fill_03")
+	var top := _tex("castle/wall_battlement_repeating")
+	var end_left := _tex("castle/wall_outer_wall_end_left")
+	var end_right := _tex("castle/wall_outer_wall_end_right")
+	var from: float = (_data.gate + JungleGenerator.DOOR_1 - 1.5) * T
+	for i in 14:
+		var x := from + i * T
+		for h in range(1, 6):
+			var stone := fill if (i * 5 + h * 3) % 7 else other
+			if i == 0:
+				stone = end_left
+			elif i == 13:
+				stone = end_right
+			node.draw_texture_rect(stone, Rect2(x, Art.surface_y(h), T, T), false)
+		node.draw_texture_rect(top, Rect2(x, Art.surface_y(6), T, T), false)
+	var window := _tex("castle/window")
+	for i: int in [3, 7, 12]:
+		node.draw_texture_rect(window, Rect2(from + i * T + 16, Art.surface_y(4.6), 64,
+			64 * window.get_height() / float(window.get_width())), false)
+	var pole := _tex("castle/flag_pole")
+	var flag := _tex("castle/flag")
+	for i: int in [1, 7, 12]:
+		var x := from + i * T
+		node.draw_texture_rect(pole, Rect2(x, Art.surface_y(6) - 96, 30, 96), false)
+		node.draw_texture_rect(flag, Rect2(x + 18, Art.surface_y(6) - 96, 96, 41), false)
+
+
+# Rocks, bushes and flowers on the floor. All behind the cat.
+func _decorate() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = _plan.seed_value ^ 0x5eed
+	# picture, scale
+	var plants := [["jungle/bush", 0.6], ["jungle/bush_2", 0.45], ["jungle/plant", 0.55],
+		["jungle/ground_leaves", 0.6], ["jungle/flower_1", 0.28], ["jungle/flower_2", 0.28],
+		["jungle/flower_3", 0.28], ["jungle/rock_7", 0.45], ["jungle/rock_9", 0.4],
+		["jungle/rock_5", 0.35], ["jungle/log", 0.45]]
+	var door: float = _data.gate + JungleGenerator.MINE_DOOR
+	for column in range(1, _data.gate + 8):
+		var h := _plan.elevation_at(column)
+		if h == LevelPlan.GAP or _plan.elevation_at(column - 1) != h \
+				or _plan.elevation_at(column + 1) != h:
+			continue
+		var crate := _plan.crates.any(func(k: Vector2i) -> bool:
+			return absi(k.x - column) <= 1)
+		if random.randf() < 0.5 and absf(column - door) > 3 and not crate:
+			var plant: Array = plants[random.randi_range(0, plants.size() - 1)]
+			_above.add_child(Art.standing(plant[0], Vector2((column + random.randf()) * T,
+				Art.surface_y(h) + 8), plant[1], -7))
+		if column % 13 == 5 and h == 0 and column < _data.gate - 6:
+			var stone := Art.standing("jungle/rock_head" if random.randi_range(0, 2) == 0
+				else "jungle/rock_%d" % [2, 3][random.randi_range(0, 1)],
+				Vector2(column * T, Art.GROUND_Y + 10), 0.5, -12)
+			stone.modulate = Color(0.8, 0.85, 0.85)
+			_above.add_child(stone)

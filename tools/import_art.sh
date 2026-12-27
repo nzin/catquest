@@ -32,7 +32,7 @@ for t in $tiles; do
 done
 
 cp "$spring"/platformer_props/spinning_coin/gold_coin_*.png art/props/
-cp "$spring"/platformer_props/{chest_closed,chest_open,crate_01,sign_post_light_with_paper}.png art/props/
+cp "$spring"/platformer_props/{chest_closed,chest_open,crate_01,sign_post_light_with_paper,sign_post_dark}.png art/props/
 cp "$spring"/environmental_props/trees/*.png art/env/
 cp "$spring"/environmental_props/bushes/*.png art/env/
 cp "$spring"/environmental_props/flowers/{tulip_red,tulip_yellow,tulip_white,snowdrop_pink,dogwood_blue}.png art/env/
@@ -79,5 +79,14 @@ tools/import_dog_art.sh
 
 # The Ice Caverns of level 5.
 tools/import_cave_art.sh
+
+# The art of level 10.
+tools/import_castle_art.sh
+
+# The mine cart ride.
+tools/import_mine_art.sh
+
+# Level 9, the jungle and the mine.
+tools/import_jungle_art.sh
 
 echo "Art imported."
