@@ -777,6 +777,32 @@ func _build_above(on_chest: Callable) -> void:
 	_gold_key = _add_key(_above, "gold", CastleParts.px(_data.key.x, _data.key.y))
 	_build_great_cannon()
 	_build_gate(on_chest)
+	_build_signs()
+
+
+# Wooden signs with an arrow painted on: see JungleGenerator._signs.
+func _build_signs() -> void:
+	var shape := PackedVector2Array([Vector2(-85, -26), Vector2(5, -26), Vector2(5, -60),
+		Vector2(85, 0), Vector2(5, 60), Vector2(5, 26), Vector2(-85, 26)])
+	for data: Dictionary in _data.signs:
+		var post := Art.standing("props/sign_post_dark",
+			CastleParts.px(data.column + 0.5, 0.0) + Vector2(0, 4), 0.3, -3)
+		_above.add_child(post)
+		var arrow := Polygon2D.new()
+		arrow.polygon = shape
+		arrow.color = Color("ffe28a")
+		var outline := Line2D.new()
+		outline.points = shape
+		outline.closed = true
+		outline.width = 12.0
+		outline.default_color = Color("2a1638")
+		outline.joint_mode = Line2D.LINE_JOINT_ROUND
+		arrow.add_child(outline)
+		arrow.position = Vector2(0, -86)    # the middle of the board
+		if data.up:
+			arrow.rotation = -PI / 2.0
+			arrow.scale = Vector2(0.9, 0.9)
+		post.add_child(arrow)
 
 
 # Floating islands like those of levels 3 and 4, over the clearing.

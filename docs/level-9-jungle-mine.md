@@ -62,6 +62,10 @@ A normal platform level, about 120 tiles.
 - **Castle gate:** the two doors, the mine door and the giant tree with its
   springboard, all on one screen or two. A short look at the doors says what to do.
 
+The trees are in sight from the start but cannot be reached from there: **arrow
+signs** on the floor lead right to the giant tree by the castle, and the last one
+points up at its springboard.
+
 ### 2. The jungle (about 4 to 5 min)
 
 Each grove is three or four pieces, and each teaches one thing.

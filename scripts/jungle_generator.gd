@@ -20,6 +20,7 @@ const GIANT_SPRING := 0.5
 const MINE_DOOR := 6.0
 const LANDING := 9.0      # where the great cannon sets the cat down
 const DOOR_1 := 12.0
+const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
 const DOOR_2 := 17.0
 const CHEST := 21.5
 const END := 23.5
@@ -47,7 +48,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 
 	var jungle := {"decks": [], "crumbles": [], "thorns": [], "springs": [], "cannons": [],
 		"spiders": [], "coins": [], "ferries": [], "buds": [], "entries": [], "groves": [],
-		"fish": [], "islands": [], "route": {}}
+		"fish": [], "islands": [], "signs": [], "route": {}}
 	var picks: Array = []
 	var length := 0.0
 	for slots: Array in JunglePieces.GROVES:
@@ -65,6 +66,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	_floor(plan, jungle, random, gate)
 	_gate(jungle, gate)
 	_clearing_islands(jungle, random)
+	_signs(plan, jungle, gate)
 	jungle.mine = _mine(random)
 
 	# Coins in the order they count: the ride's are counted with them.
@@ -145,6 +147,26 @@ static func _clearing_islands(jungle: Dictionary, random: RandomNumberGenerator)
 	jungle.route.islands = {"name": "islands", "ops": [["hop", 9.6, 11.2], ["hop", 11.8, 14.8],
 		["hop", 15.8, 18.8], ["hop", 19.8, 22.8], ["hop", 27.2, 30.2], ["hop", 33.8, 37.5],
 		["warp", 9.5, 0.0]]}
+
+
+# The trees are seen from the start, but the way up is the giant tree by the
+# castle: arrow signs lead along the floor to it, the last one pointing up. They
+# stand on flat ground, clear of crates, low coins and boards.
+static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:
+	var clear := func(c: int) -> bool:
+		return range(c - 1, c + 2).all(func(i: int) -> bool:
+				return plan.ground[i] == 0 and not plan.crates.has(Vector2i(i, 0))) \
+			and not jungle.coins.any(func(at: Vector2) -> bool:
+				return at.y < 1.7 and absf(at.x - c - 0.5) < 1.0) \
+			and not jungle.buds.any(func(b: Dictionary) -> bool: return absf(b.x - c) < 3.0)
+	var wanted: Array = range(8, gate - 10, SIGN_EVERY)
+	wanted.append(gate - 2)
+	for i in wanted.size():
+		for step: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]:
+			if clear.call(wanted[i] + step):
+				jungle.signs.append({"column": wanted[i] + step,
+					"up": i == wanted.size() - 1})
+				break
 
 
 # One piece, its u = 0 at x = `at`, going left. Returns its route, in x.
