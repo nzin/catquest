@@ -18,7 +18,8 @@ const T := Art.TILE
 const VIEW_Y := 360.0          # the view on the floor
 const FADE := 0.35             # to black, and again back
 const RIDE_SPEED := 550.0
-const LANDED_SECONDS := 1.8    # in the daylight, before going on
+const LANDED_SECONDS := 0.4    # landed, before the cat hops out
+const HOP_SECONDS := 0.45
 const LONG_SECONDS := 4.5      # in the air, out of the great cannon
 const DOOR_NEAR := 130.0
 const OUTLINE := Color("2a1638")
@@ -48,7 +49,9 @@ var _mine: MineCave
 var _ride: CartRide
 
 var _springs: Array[CastleParts.Spring] = []
-var _buds: Array[Dictionary] = []      # {data, node}
+var _buds: Array = []          # the springboards of the floor not there yet
+var _boards: Array = []        # every floor of boards, as [x, h, width]
+var _trees: Node2D             # what is drawn under them
 var _cannons: Array[CastleParts.Cannon] = []
 var _ferries: Array[JungleParts.Ferry] = []
 var _crumbles: Array[JungleParts.Crumble] = []
@@ -67,7 +70,13 @@ var _flight := -1.0            # seconds in the air out of it, or -1
 var _mine_door: Sprite2D
 var _mine_hint: Label
 var _exit_hint: Label
-var _cart: Node2D              # waiting in the vault
+var _outside := false          # the ride has been moved to where it comes out
+var _hop := -1.0               # seconds into the hop out of the cart, or -1
+var _hop_from: Vector2
+var _hop_to: Vector2
+var _blend := 1.0              # of the view, on its way from one place to another
+var _blend_seconds := 1.0
+var _blend_from: Vector2
 var _lamps: Node2D
 var _lit := [false, false]
 var _refused := 0.0            # before saying again that a door is locked
@@ -185,6 +194,10 @@ func reset() -> void:
 	_mine.reset()
 	if area == "ride":    # out of time on the rails: back to the vault
 		_end_ride()
+		_park_ride()
+		_above.z_index = 0
+		_mine_door.texture = Art.tex("mine/door_open")
+		_mine.backdrop.modulate.a = 1.0
 		_show_area("mine")
 
 
@@ -193,6 +206,7 @@ func riding_coins() -> int:
 
 
 func move_view(delta: float) -> void:
+	_blend = minf(1.0, _blend + delta / _blend_seconds)
 	if area == "ride":
 		return
 	if cat.is_on_floor() or _flight >= 0:
@@ -207,6 +221,19 @@ func move_view(delta: float) -> void:
 
 
 func view_at() -> Vector2:
+	if _blend >= 1.0:
+		return _view_of_area()
+	return _blend_from.lerp(_view_of_area(), smoothstep(0.0, 1.0, _blend))
+
+
+# The view goes on from `from` to where it now belongs, without a jump.
+func _glide_from(from: Vector2, seconds: float) -> void:
+	_blend_from = from
+	_blend_seconds = seconds
+	_blend = 0.0
+
+
+func _view_of_area() -> Vector2:
 	var half := get_viewport_rect().size / 2.0
 	if area == "ride":
 		return _ride.view(half)
@@ -218,6 +245,7 @@ func view_at() -> Vector2:
 
 
 func reset_view() -> void:
+	_blend = 1.0
 	_view_target = cat.position.y - 100 if cat != null else spawn.y - 100
 	_view_y = _within(_view_target)
 
@@ -260,17 +288,17 @@ func _step_above(delta: float) -> void:
 		_go(_enter_mine)
 
 
-# A springboard of the floor opens once the cat has stood in its grove.
+# A springboard of the floor, on its board, is only there once the cat has stood
+# in its grove.
 func _open_buds() -> void:
-	for bud: Dictionary in _buds:
-		if bud.node == null:
-			continue
-		var grove: Dictionary = _data.groves[bud.data.grove]
+	for bud: Dictionary in _buds.duplicate():
+		var grove: Dictionary = _data.groves[bud.grove]
 		if cat.is_on_floor() and cat.position.y < Art.surface_y(3.4) \
 				and cat.position.x > grove.left * T and cat.position.x < grove.right * T:
-			bud.node.queue_free()
-			bud.node = null
-			_add_spring({"x": bud.data.x, "h": bud.data.h, "kind": "up", "dir": 1})
+			_buds.erase(bud)
+			_add_board([bud.x - 0.8, bud.h, 1.6])
+			_trees.queue_redraw()    # for its stilts
+			_add_spring({"x": bud.x, "h": bud.h, "kind": "up", "dir": 1})
 			Sound.play("life", -8)
 
 
@@ -347,10 +375,13 @@ func _step_fade(delta: float) -> void:
 
 func _show_area(name: String) -> void:
 	area = name
+	_above.visible = name == "above"
+	_mine.visible = name != "above"    # the ride sets off from it
 	for thing: Array in [[_above, "above"], [_mine, "mine"]]:
-		thing[0].visible = name == thing[1]
 		thing[0].process_mode = Node.PROCESS_MODE_INHERIT if name == thing[1] \
 			else Node.PROCESS_MODE_DISABLED
+	if _ride != null:
+		_ride.visible = name != "above"
 	for part: Node in _backdrop:
 		part.set("visible", name == "above")
 	_mine_hint.visible = false
@@ -375,36 +406,92 @@ func _leave_mine() -> void:
 	Sound.start_music("music")
 
 
-func _start_ride() -> void:
-	_show_area("ride")
-	cat.held = false
-	_ride = CartRide.new(CartTrack.ride(), RIDE_SPEED)
-	add_child(_ride)
-	_ride.board(cat)
+# The cart waits in the vault, its rails running on into the tunnel.
+func _park_ride() -> void:
+	_ride = CartRide.new(CartTrack.ride(), RIDE_SPEED, true)
+	_ride.position = Vector2((JungleGenerator.VAULT_CART + 0.5) * T,
+		JungleGenerator.FLOORS[2] * T - 18)
 	_ride.changed.connect(func() -> void: coins_changed.emit())
+	_ride.visible = area != "above"
+	add_child(_ride)
+
+
+# The cat gets in: the ride begins where the cart stands.
+func _start_ride() -> void:
+	var from := view_at()
+	_show_area("ride")
+	_ride.board(cat)
+	_glide_from(from, 0.8)
+	_outside = false
 	_ride_done = 0.0
+	_hop = -1.0
 	_hint.text = tr("CART_GO")
 
 
 func _step_ride(delta: float) -> void:
+	if _hop >= 0:
+		_step_hop(delta)
+		return
 	if _ride.state != CartRide.Run.WAITING:
 		_hint.text = ""
+	# What was behind in the vault gives way to what is behind along the tunnel.
+	_mine.backdrop.modulate.a = move_toward(_mine.backdrop.modulate.a, 0.0, delta)
+	var unseen := _ride.mouth() - get_viewport_rect().size.x + CartRide.BEHIND * T - 100
+	if not _outside and _ride.cart.x >= unseen:
+		_come_outside()
 	if _ride.state == CartRide.Run.DONE:
 		_ride_done += delta
 		if _ride_done >= LANDED_SECONDS:
-			_go(_leave_ride)
+			_hop = 0.0
+			_hop_from = cat.position
+			_hop_to = Vector2(_ride.to_global(_ride.landing()).x + 1.05 * T, Art.GROUND_Y)
+			cat.unride()
 
 
-# The cart has come down outside: by the castle gate.
+# Before the mouth of the mine comes in sight, the whole ride is moved so that the
+# cart lands by the castle. Only the tunnel is on screen then, so nothing shows.
+func _come_outside() -> void:
+	_outside = true
+	var stop := CastleParts.px(_data.gate + JungleGenerator.LANDING - 0.5, 0.0)
+	_ride.position += stop - _ride.to_global(_ride.landing())
+	_ride.settle()
+	_mine.visible = false
+	_above.visible = true    # behind the tunnel, and still stopped
+	_above.z_index = -40
+	for part: Node in _backdrop:
+		part.set("visible", true)
+	_mine_door.texture = Art.tex("mine/door_closed")    # still out of sight
+	moved.emit()
+
+
+# The cat hops out of the cart, towards the castle.
+func _step_hop(delta: float) -> void:
+	_hop = minf(_hop + delta, HOP_SECONDS)
+	var t := _hop / HOP_SECONDS
+	cat.fly(_hop_from.lerp(_hop_to, t) + Vector2(0, -90.0 * 4.0 * t * (1.0 - t)))
+	if t >= 1.0:
+		_leave_ride()
+
+
+# On foot by the castle gate; the cart stays where it stopped.
 func _leave_ride() -> void:
+	var from := view_at()
+	var parked := CartRide.cart_picture()
+	parked.position = _ride.to_global(_ride.landing())
+	parked.z_index = -2    # behind the cat
 	var taken := _ride.coins_taken
 	_end_ride()
+	_above.add_child(parked)
+	_above.z_index = 0
 	for i in taken:
 		_on_coin.call()
 	coins_changed.emit()
 	_show_area("above")
-	_stand(CastleParts.px(_data.gate + JungleGenerator.LANDING - 1.0, 0.0))
-	_mine_door.texture = Art.tex("mine/door_closed")
+	_stand(_hop_to)
+	_hop = -1.0
+	_view_target = cat.position.y - 100
+	_view_y = _within(_view_target)
+	_glide_from(from, 1.2)
 	Sound.start_music("music")
 	told.emit("JUNGLE_OUT")
 
@@ -443,9 +530,9 @@ func _step_mine(delta: float) -> void:
 
 	_blue_key.step(cat, delta)
 	_fish_below.step(cat, delta)
-	if keys.blue and cat.is_on_floor() and absf(cat.position.x - _cart.position.x) < 50 \
-			and absf(cat.position.y - _cart.position.y) < 8:
-		_go(_start_ride)
+	if keys.blue and cat.is_on_floor() and absf(cat.position.x - _ride.position.x) < 50 \
+			and absf(cat.position.y - JungleGenerator.FLOORS[2] * T) < 8:
+		_start_ride()
 
 
 # ----------------------------------------------------------------- keys and fish
@@ -564,31 +651,10 @@ func _build_mine() -> void:
 		bottom - 0.55) * T)
 	_fish_below = _add_fish(_mine, mine.fish * T)
 
-	# The cart, waiting on a length of rail.
-	_cart = Node2D.new()
-	_cart.position = Vector2(JungleGenerator.VAULT_CART + 0.5, bottom) * T
-	_cart.z_index = -2
-	for i in range(-1, 3):
-		var rail := Sprite2D.new()
-		rail.texture = Art.tex("mine/rail_1")
-		rail.centered = false
-		rail.position = Vector2((i - 0.5) * T, -20)
-		rail.scale = Vector2(T / rail.texture.get_width(), 25.0 / rail.texture.get_height())
-		_cart.add_child(rail)
-	var tub := Sprite2D.new()
-	tub.texture = Art.tex("mine/cart")
-	var size := CartRide.CART_WIDTH / tub.texture.get_width()
-	tub.scale = Vector2(size, size)
-	tub.position = Vector2(0, -28 - tub.texture.get_height() * size / 2.0)
-	_cart.add_child(tub)
-	for x in [-CartRide.AXLES, CartRide.AXLES]:
-		var wheel := Sprite2D.new()
-		wheel.texture = Art.tex("mine/wheel")
-		var across := CartRide.WHEEL / wheel.texture.get_width()
-		wheel.scale = Vector2(across, across)
-		wheel.position = Vector2(x, -13.0 - CartRide.WHEEL / 2.0)
-		_cart.add_child(wheel)
-	_mine.add_child(_cart)
+	# The tunnel is for the cart only: the cat stops where the floor does.
+	_mine.add_child(CastleParts.box(Rect2(JungleGenerator.TUNNEL * T,
+		(bottom - 6) * T, 20, 6 * T), false))
+	_park_ride()
 
 	# The two lamps over the vault gate, one for each lever.
 	_lamps = Node2D.new()
@@ -647,6 +713,17 @@ func _build_backdrop() -> void:
 		sprite.position = Vector2(0, Art.GROUND_Y + 90 - picture.get_height())
 		sprite.modulate.a = depth[3]
 		layer.add_child(sprite)
+		if depth[0] != "jungle/far_1":    # its trunks would stop short in the sky
+			# The same again above, mirrored. The top row of pixels is half clear:
+			# left out, or it shows as a line where the two meet.
+			sprite.region_enabled = true
+			sprite.region_filter_clip_enabled = true
+			sprite.region_rect = Rect2(0, 1, picture.get_width(), picture.get_height() - 1)
+			sprite.position.y += 1
+			var above := sprite.duplicate() as Sprite2D
+			above.flip_v = true
+			above.position.y -= picture.get_height() - 1
+			layer.add_child(above)
 		add_child(layer)
 		_backdrop.append(layer)
 
@@ -657,21 +734,14 @@ func _build_above(on_chest: Callable) -> void:
 	LevelBuilder._build_water(_above, _plan)
 	LevelBuilder._build_colliders(_above, _plan, true)
 	_layer(-10, _draw_ground)
-	_layer(-14, _draw_trees)
+	_trees = _layer(-14, _draw_trees)
 	_decorate()
+	_build_islands()
 	for crate in _plan.crates:
 		LevelBuilder._build_crate(_above, crate.x, crate.y)
 
 	for d: Array in _data.decks:
-		var width: float = d[2] * T
-		var at := CastleParts.px(d[0], d[1])
-		var art := JungleParts.planks(width)
-		art.position = at
-		art.z_index = -4
-		_above.add_child(art)
-		var body := CastleParts.box(Rect2(at.x, at.y, width, 20), true)
-		body.add_to_group(Cat.DROPPABLE_GROUP)
-		_above.add_child(body)
+		_add_board(d)
 	for c: Array in _data.crumbles:
 		var crumble := JungleParts.Crumble.new({"x": c[0], "h": c[1], "w": c[2]})
 		_above.add_child(crumble)
@@ -682,13 +752,7 @@ func _build_above(on_chest: Callable) -> void:
 		_thorns.append(thorns)
 	for spring: Dictionary in _data.springs:
 		_add_spring(spring)
-	for data: Dictionary in _data.buds:
-		var node := Node2D.new()
-		node.position = CastleParts.px(data.x, data.h)
-		node.add_child(Art.standing("jungle/leaves_light", Vector2(0, 14), 0.24, -1))
-		node.add_child(Art.standing("jungle/bud_1", Vector2.ZERO, 0.38, 0))
-		_above.add_child(node)
-		_buds.append({"data": data, "node": node})
+	_buds = _data.buds.duplicate()
 	for data: Dictionary in _data.cannons:
 		var cannon := CastleParts.Cannon.new()
 		cannon.dir = data.dir
@@ -713,6 +777,30 @@ func _build_above(on_chest: Callable) -> void:
 	_gold_key = _add_key(_above, "gold", CastleParts.px(_data.key.x, _data.key.y))
 	_build_great_cannon()
 	_build_gate(on_chest)
+
+
+# Floating islands like those of levels 3 and 4, over the clearing.
+func _build_islands() -> void:
+	var plan := LevelPlan.new()
+	plan.seed_value = _plan.seed_value
+	for island: Dictionary in _data.islands:
+		plan.sky_islands.append(island)
+		LevelBuilder._build_sky_island(_above, island.column, island.elevation, island.width,
+			island.art)
+	LevelBuilder._decorate_islands(_above, plan)
+
+
+func _add_board(d: Array) -> void:
+	var width: float = d[2] * T
+	var at := CastleParts.px(d[0], d[1])
+	var art := JungleParts.planks(width)
+	art.position = at
+	art.z_index = -4
+	_above.add_child(art)
+	var body := CastleParts.box(Rect2(at.x, at.y, width, 20), true)
+	body.add_to_group(Cat.DROPPABLE_GROUP)
+	_above.add_child(body)
+	_boards.append(d)
 
 
 func _add_spring(data: Dictionary) -> void:
@@ -775,11 +863,12 @@ func _build_gate(on_chest: Callable) -> void:
 	_above.add_child(chest)
 
 
-func _layer(z: int, painter: Callable) -> void:
+func _layer(z: int, painter: Callable) -> Node2D:
 	var node := Node2D.new()
 	node.z_index = z
 	node.draw.connect(painter.bind(node))
 	_above.add_child(node)
+	return node
 
 
 # A drawing does not keep its textures: without this they would be freed, and
@@ -821,8 +910,14 @@ func _draw_trees(node: Node2D) -> void:
 		var x: float = entry.x * T
 		node.draw_texture_rect(trunk, Rect2(Vector2(x - size.x * 0.55, top - 10), size), false,
 			Color(0.82, 0.8, 0.78))
-	for d: Array in _data.decks:
-		if d[1] < JungleGenerator.BUD_H + 1.0:
+	var stilt := _tex("mine/stilt")
+	for d: Array in _boards:
+		if d[1] < JungleGenerator.BUD_H + 1.0:    # a low board over the floor
+			for part: float in [0.2, 0.8]:
+				var x: float = (d[0] + d[2] * part) * T
+				var foot := Art.surface_y(_plan.elevation_at(floori(x / T))) + 8
+				node.draw_texture_rect(stilt, Rect2(x - 11, Art.surface_y(d[1]) + 14, 22,
+					foot - Art.surface_y(d[1]) - 14), false)
 			continue
 		var at := CastleParts.px(d[0] + d[2] / 2.0, d[1])
 		var cluster := leaves[random.randi_range(0, 1)]
@@ -842,13 +937,26 @@ func _draw_ropes(node: Node2D) -> void:
 		var x := minf(ferry.from, ferry.to) - 0.6 * T
 		var end := maxf(ferry.from, ferry.to) + ferry.width + 0.6 * T
 		var piece := 140.0
-		for post in [x, end]:
-			node.draw_texture_rect(_tex("mine/post_2"), Rect2(post - 22, y - 30, 44, 118), false)
+		for post: float in [x, end]:
+			_draw_post(node, post, y - 30, Art.surface_y(JungleGenerator.BASE_H) + 10)
 		while x < end:
 			var wide := minf(piece, end - x)
 			node.draw_texture_rect_region(rope, Rect2(x, y - 6, wide, 13),
 				Rect2(0, 0, rope.get_width() * wide / piece, rope.get_height()))
 			x += piece
+
+
+# A post with a rope's coil at its head, its foot at `foot`: the plain wood
+# below the coil is drawn as long as needed.
+func _draw_post(node: Node2D, x: float, head: float, foot: float) -> void:
+	var post := _tex("mine/post_2")
+	var size := post.get_size()
+	var coil := 0.6    # of the picture, from the top
+	var tall := 118.0 * coil
+	node.draw_texture_rect_region(post, Rect2(x - 22, head, 44, tall),
+		Rect2(0, 0, size.x, size.y * coil))
+	node.draw_texture_rect_region(post, Rect2(x - 22, head + tall, 44, foot - head - tall),
+		Rect2(0, size.y * coil, size.x, size.y * (1.0 - coil)))
 
 
 # The wall of the castle, behind its two gates and the chest.

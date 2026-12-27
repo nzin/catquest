@@ -115,11 +115,12 @@ func _route(mine_first: bool) -> Array:
 	for grove in 3:
 		trees.append_array(data.route["grove_%d" % grove])
 	var chest := {"name": "chest", "ops": [["travel", gate + generator.CHEST]]}
+	var start: Array = [data.route.islands, data.route.floor]
 	if mine_first:
-		return [data.route.floor] + mine + [{"name": "first door",
+		return start + mine + [{"name": "first door",
 			"ops": [["travel", gate + generator.DOOR_1 - 1.0], ["pause", 90]]}] \
 			+ trees + [chest]
-	return [data.route.floor] + trees + mine + [chest]
+	return start + trees + mine + [chest]
 
 
 func _segment(segment: Dictionary) -> bool:
@@ -246,6 +247,10 @@ func _do(op: Array) -> bool:
 			return true
 		"ride":
 			return await _ride()
+		"warp":    # back to where the way through goes on from, after a side route
+			_release()
+			cat.respawn(Vector2(op[1], 6.5 - op[2]) * TILE, false)
+			return await _wait(func() -> bool: return cat.is_on_floor())
 	return false
 
 

@@ -55,9 +55,9 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
    by the castle: a lever in each of two branches lights a lamp, both lamps open
    the vault, and a mine cart carries the cat out (Space hops it, Down ducks;
    nothing on the ride can kill, a miss costs coins). Either key can be fetched
-   first. Three golden fish are hidden on the way. Falling from the trees is
-   safe. The map number picks the pieces of the groves and the rooms of the
-   mine.
+   first. Three golden fish are hidden on the way. Floating islands over the
+   floor at the start make an optional way. Falling from the trees is safe. The
+   map number picks the pieces of the groves and the rooms of the mine.
 10. The Sky Castle: a maze of islands in the air over a sea of lava, different
    for each map number. Twelve islands on three heights make three zones: black
    rock where the cat starts, a tower in the middle, climbed from inside and the

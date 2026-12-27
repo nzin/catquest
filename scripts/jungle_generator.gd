@@ -12,7 +12,8 @@ const FERRY_WIDE := 2.5
 const ENTRY := 7.0        # of wooden floor where a grove begins
 const EXIT := 4.0         # and where the conveyor leaves it
 const CLEARING := 36      # the floor before the trees: the only deadly part of it
-const BUD_H := 1.5        # the little boards the springboards of the floor sit on
+const BUD_H := 1.5        # the little boards the springboards of the floor sit on;
+# those of the second and third groves ("buds") appear once the grove is reached
 
 # The castle gate, from its first tile.
 const GIANT_SPRING := 0.5
@@ -32,6 +33,7 @@ const SPAWN_COLUMN := 40
 const EXIT_DOOR_COLUMN := 37
 const VAULT_KEY := 53
 const VAULT_CART := 56
+const TUNNEL := 60        # from this column the cart's way out, over a drop
 const LAMP_WIRES := [10, 11]    # the levers that light them
 const VAULT_WIRE := 12
 
@@ -45,7 +47,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 
 	var jungle := {"decks": [], "crumbles": [], "thorns": [], "springs": [], "cannons": [],
 		"spiders": [], "coins": [], "ferries": [], "buds": [], "entries": [], "groves": [],
-		"fish": [], "route": {}}
+		"fish": [], "islands": [], "route": {}}
 	var picks: Array = []
 	var length := 0.0
 	for slots: Array in JunglePieces.GROVES:
@@ -62,6 +64,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	_groves(jungle, picks, gate + 2.0)
 	_floor(plan, jungle, random, gate)
 	_gate(jungle, gate)
+	_clearing_islands(jungle, random)
 	jungle.mine = _mine(random)
 
 	# Coins in the order they count: the ride's are counted with them.
@@ -128,6 +131,20 @@ static func _groves(jungle: Dictionary, picks: Array, start: float) -> void:
 	jungle.fish.append(Vector2(leave + 3.2, BASE_H + 3.7))
 	jungle.route.grove_1.insert(jungle.route.grove_1.size() - 1, {"name": "tree fish",
 		"ops": [["hop", leave + 3.5, leave + 1.3], ["hop", leave + 1.7, leave + 3.2], ["drop"]]})
+
+
+# Little rocks up to two islands over the clearing, like the sky routes of levels
+# 3 and 4. They stop well short of the trees: no way to the key from there.
+static func _clearing_islands(jungle: Dictionary, random: RandomNumberGenerator) -> void:
+	for island: Array in [[10, 1.5, 2], [14, 3.0, 2], [18, 4.5, 2], [22, 6.0, 5], [29, 6.0, 5]]:
+		jungle.islands.append({"column": island[0], "elevation": island[1], "width": island[2],
+			"art": random.randi_range(1, 3)})
+		if island[2] > 2:
+			for i in island[2]:
+				jungle.coins.append(Vector2(island[0] + i + 0.5, island[1] + 0.5))
+	jungle.route.islands = {"name": "islands", "ops": [["hop", 9.6, 11.2], ["hop", 11.8, 14.8],
+		["hop", 15.8, 18.8], ["hop", 19.8, 22.8], ["hop", 27.2, 30.2], ["hop", 33.8, 37.5],
+		["warp", 9.5, 0.0]]}
 
 
 # One piece, its u = 0 at x = `at`, going left. Returns its route, in x.
@@ -224,16 +241,11 @@ static func _gate(jungle: Dictionary, gate: int) -> void:
 	# The giant tree: a springboard on a board, high enough to walk under.
 	jungle.springs.append({"x": gate + GIANT_SPRING, "h": BUD_H, "kind": "up", "dir": 1})
 	jungle.decks.append([gate + GIANT_SPRING - 0.8, BUD_H, 1.6])
-	for bud: Dictionary in jungle.buds:
-		jungle.decks.append([bud.x - 0.8, BUD_H, 1.6])
 	var spring: float = gate + GIANT_SPRING
-	# The flight out of the great cannon, with coins all along it.
+	# The flight out of the great cannon.
 	var from: Vector2 = jungle.long_cannon + Vector2(0, 1.2)
 	var to := Vector2(gate + LANDING, 0)
 	jungle.long_shot = {"from": from, "to": to, "arc": 5.0}
-	for i in range(1, 13):
-		var t := i / 13.0
-		jungle.coins.append(from.lerp(to, t) + Vector2(0, 20.0 * t * (1.0 - t) + 0.4))
 
 	jungle.route.floor = {"name": "floor",
 		"ops": jungle.route.floor_fish + [["travel", gate - 4.0]]}
@@ -350,6 +362,8 @@ static func _mine(random: RandomNumberGenerator) -> Dictionary:
 	put.call(49, FLOORS[2] - 1, "o")
 	put.call(50, FLOORS[2] - 1, "o")
 	mine.rooms.append({"name": "vault", "from": SHAFT[1], "to": 60, "floor": FLOORS[2]})
+	for r in range(FLOORS[2] - 5, MINE_HIGH):    # the way out for the cart
+		put.call(TUNNEL, r, ".".repeat(MINE_WIDE - TUNNEL))
 	mine.lamps = [Vector2(SHAFT[1] - 1.4, FLOORS[2] - 4), Vector2(SHAFT[1] + 2.4, FLOORS[2] - 4)]
 	mine.route.append({"name": "vault", "ops": [["run", VAULT_KEY + 0.5],
 		["run", VAULT_CART], ["ride"]]})

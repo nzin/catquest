@@ -3,6 +3,9 @@ extends Node2D
 ## The mine cart ride: draws the track, carries the cat along it, and ends with
 ## the cart flying out of the hillside into the jungle. The track starts at this
 ## node's origin; `view` says where the camera should look.
+##
+## Everything it draws stays on its own side of the mouth of the mine, so that
+## level 9 (`embedded`) can have its own jungle beyond it, and no cut.
 
 signal finished
 signal changed    # a coin taken, or a miss
@@ -38,6 +41,7 @@ var state := Run.WAITING
 var coins_taken := 0
 var coins_total := 0
 var bumps := 0
+var embedded := false    # the jungle past the mouth is level 9's, not drawn here
 
 var _hurt := 0.0
 var _spilled: Array[Dictionary] = []    # {coin, speed, age}
@@ -49,17 +53,19 @@ var _body: Node2D
 var _wheels: Array[Sprite2D] = []
 var _coins: Array[Sprite2D] = []
 var _art := {}           # what _draw uses, by path: see _tex
+var _tunnel: Array[Node2D] = []    # the layers behind the rails
 
 
-func _init(on: CartTrack, cruise: float) -> void:
+func _init(on: CartTrack, cruise: float, part_of_level := false) -> void:
 	track = on
 	cart = Cart.new(on, cruise)
+	embedded = part_of_level
 
 
 func _ready() -> void:
-	_build_mine()
+	_build_tunnel()
 	_layer(-20, _draw_outside)
-	_layer(-1, _draw_trestle)
+	_layer(-12, _draw_trestle)    # behind the rock of the vault it starts in
 	_layer(0, _draw_track)
 	_layer(3, _draw_hanging)    # in front of the cat
 	_build_cart()
@@ -67,6 +73,7 @@ func _ready() -> void:
 		_coins.append(_coin(place))
 	coins_total = _coins.size()
 	_view_y = -150.0
+	_move_tunnel()
 
 
 ## Puts the cat in the cart, waiting at the start.
@@ -100,6 +107,35 @@ func view(half: Vector2) -> Vector2:
 	return to_global(Vector2(cart.x + half.x - BEHIND * T, _view_y))
 
 
+## Where the mouth of the mine is, along the track.
+func mouth() -> float:
+	return track.end + 1.5 * T
+
+
+## Where the cart will come to rest outside: the flight and the braking of
+## `_fly`, worked out ahead.
+func landing() -> Vector2:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var at := Vector2(track.end, track.height(track.end))
+	var ground := at.y + DROP_OUT
+	var speed := _leap()
+	while at.y < ground or speed.y < 0:
+		speed.y += Cart.GRAVITY * delta
+		at.y += speed.y * delta
+		at.x += speed.x * delta
+	while speed.x > 0:
+		speed.x = move_toward(speed.x, 0.0, 450.0 * delta)
+		at.x += speed.x * delta
+	return Vector2(at.x, ground)
+
+
+## Puts the cat and the cart where they are now, after the ride has been moved.
+func settle() -> void:
+	_place(0.0)
+	reset_physics_interpolation()
+	cat.reset_physics_interpolation()
+
+
 ## How far along the ride, from 0 to 1.
 func progress() -> float:
 	return clampf(cart.x / track.end, 0.0, 1.0)
@@ -123,8 +159,14 @@ func _roll(delta: float) -> void:
 	if cart.x >= track.end:
 		# Off the end of the rails, out into the daylight.
 		state = Run.FLYING
-		_flight = Vector2(cart.speed * 1.1, -900.0)
+		_flight = _leap()
 		Sound.play("bounce")
+
+
+# The speed it leaves the rails at: the same whatever happened on the way, so
+# that where it lands is known.
+func _leap() -> Vector2:
+	return Vector2(cart.cruise * 1.1, -900.0)
 
 
 # A miss: the cat blinks and some coins fly out of the cart.
@@ -203,6 +245,7 @@ func _place(delta: float) -> void:
 	# The view follows the rails, not the hops.
 	var follow := cart.y if state >= Run.FLYING else track.height(cart.x + 2 * T)
 	_view_y = lerpf(_view_y, follow - 150.0, 1.0 - exp(-5.0 * delta))
+	_move_tunnel()
 
 
 # No sliding across the screen when the cat gets in.
@@ -228,25 +271,32 @@ func _take_coins() -> void:
 
 # ----------------------------------------------------------------------- the cart
 
-# The body and, in front of it, two wheels that turn. The cat sits behind both.
-func _build_cart() -> void:
-	_body = Node2D.new()
-	_body.z_index = 2
-	add_child(_body)
+## The cart: the body and, in front of it, two wheels, its origin under them.
+static func cart_picture() -> Node2D:
+	var picture := Node2D.new()
 	var tub := Sprite2D.new()
 	tub.texture = Art.tex("mine/cart")
 	var size := CART_WIDTH / tub.texture.get_width()
 	tub.scale = Vector2(size, size)
 	tub.position = Vector2(0, -15 - tub.texture.get_height() * size / 2.0)
-	_body.add_child(tub)
-	for x in [-AXLES, AXLES]:
+	picture.add_child(tub)
+	for x: float in [-AXLES, AXLES]:
 		var wheel := Sprite2D.new()
 		wheel.texture = Art.tex("mine/wheel")
 		var across := WHEEL / wheel.texture.get_width()
 		wheel.scale = Vector2(across, across)
 		wheel.position = Vector2(x, -WHEEL / 2.0)
-		_body.add_child(wheel)
-		_wheels.append(wheel)
+		picture.add_child(wheel)
+	return picture
+
+
+# The wheels turn; the cat sits behind them and the body.
+func _build_cart() -> void:
+	_body = cart_picture()
+	_body.z_index = 2
+	add_child(_body)
+	for i in [1, 2]:
+		_wheels.append(_body.get_child(i))
 
 
 # ----------------------------------------------------------------------- the mine
@@ -259,63 +309,60 @@ func _layer(z: int, painter: Callable) -> Node2D:
 	return node
 
 
-# A layer behind the track, going by at `speed` of its pace. It stays put up and
-# down: its y is the screen's.
-func _far_layer(speed: float, every: float, z: int, shade: Color) -> Node2D:
-	var layer := Parallax2D.new()
-	layer.scroll_scale = Vector2(speed, 0.0)
-	layer.repeat_size = Vector2(every, 0)
-	layer.repeat_times = 5
-	layer.z_index = z
-	add_child(layer)
-	var node := Node2D.new()
-	node.modulate = shade
-	layer.add_child(node)
-	return node
+# Behind the track: the rock wall, pillars with crystals, lamps and the roof.
+# Each goes by at its own pace, which shows the speed. They are drawn here, and
+# not as parallax layers, to stop at the mouth of the mine.
+func _build_tunnel() -> void:
+	_tunnel.append(_layer(-35, _draw_dark))
+	# pace, how often it comes again, shade, [picture, x, y on the screen, size]
+	var layers := [
+		[0.15, 1024.0, Color(0.6, 0.55, 0.52), [["mine/wall", 0, 0, 1.0],
+			["mine/wall", 0, 768, 1.0]]],
+		[0.35, 1600.0, Color(0.62, 0.57, 0.55), [["mine/pillar_1", 60, -40, 0.85],
+			["mine/pillar_3", 640, -40, 0.8], ["mine/pillar_2", 1160, -40, 0.85]]],
+		[0.35, 1600.0, Color(0.85, 0.82, 0.9, 0.85), [["mine/crystal_purple", 430, 555, 0.9],
+			["mine/crystal_blue", 1010, 600, 0.75], ["mine/crystal_orange", 1520, 575, 0.6]]],
+		[0.6, 1370.0, Color.WHITE, [["mine/chain", 253, -50, 0.5], ["mine/lamp", 212, 112, 0.5],
+			["mine/chain", 973, 20, 0.5], ["mine/lamp", 932, 182, 0.5]]],
+		[0.75, 1022.0, Color(0.7, 0.64, 0.58), [["mine/roof", 0, -16, 1.0]]]]
+	for i in layers.size():
+		var layer: Array = layers[i]
+		_tunnel.append(_layer(-34 + i, _draw_far.bind(layer[0], layer[1], layer[2], layer[3])))
 
 
-# The rock wall, pillars with crystals, lamps and the roof. Each goes by at its
-# own pace, which shows the speed.
-func _build_mine() -> void:
-	var back := CanvasLayer.new()
-	back.layer = -10
-	var fill := ColorRect.new()
-	fill.color = Color("1b1612")
-	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.add_child(fill)
-	add_child(back)
-
-	var wall := _far_layer(0.15, 1024, -64, Color(0.6, 0.55, 0.52))
-	_picture(wall, "mine/wall", Vector2(0, 0), 1.0)
-	_picture(wall, "mine/wall", Vector2(0, 768), 1.0)
-
-	var pillars := _far_layer(0.35, 1600, -63, Color(0.62, 0.57, 0.55))
-	_picture(pillars, "mine/pillar_1", Vector2(60, -40), 0.85)
-	_picture(pillars, "mine/pillar_3", Vector2(640, -40), 0.8)
-	_picture(pillars, "mine/pillar_2", Vector2(1160, -40), 0.85)
-	var crystals := _far_layer(0.35, 1600, -62, Color(0.85, 0.82, 0.9, 0.85))
-	_picture(crystals, "mine/crystal_purple", Vector2(430, 555), 0.9)
-	_picture(crystals, "mine/crystal_blue", Vector2(1010, 600), 0.75)
-	_picture(crystals, "mine/crystal_orange", Vector2(1520, 575), 0.6)
-
-	var lamps := _far_layer(0.6, 1370, -61, Color.WHITE)
-	for drop: Array in [[260.0, 120.0], [980.0, 190.0]]:
-		var x: float = drop[0]
-		var down: float = drop[1]
-		_picture(lamps, "mine/chain", Vector2(x - 7, down - 170), 0.5)
-		_picture(lamps, "mine/lamp", Vector2(x - 48, down - 8), 0.5)
-
-	var roof := _far_layer(0.75, 1022, -60, Color(0.7, 0.64, 0.58))
-	_picture(roof, "mine/roof", Vector2(0, -16), 1.0)
+# The layers follow the view: what they show slides inside them.
+func _move_tunnel() -> void:
+	var half := get_viewport_rect().size / 2.0
+	var corner := Vector2(cart.x + half.x - BEHIND * T, _view_y) - half
+	for layer in _tunnel:
+		layer.position = corner
+		layer.queue_redraw()
 
 
-static func _picture(parent: Node, path: String, corner: Vector2, size: float) -> void:
-	var sprite := Sprite2D.new()
-	sprite.texture = Art.tex(path)
-	sprite.centered = false
-	sprite.position = corner
-	sprite.scale = Vector2(size, size)
-	parent.add_child(sprite)
+# The margins cover a camera still on its way to this view.
+func _draw_dark(node: Node2D) -> void:
+	var size := get_viewport_rect().size
+	var right := minf(size.x + 500, mouth() - node.position.x)
+	if right > -500:
+		node.draw_rect(Rect2(-500, -400, right + 500, size.y + 800), Color("1b1612"))
+
+
+func _draw_far(node: Node2D, pace: float, every: float, shade: Color,
+		pictures: Array) -> void:
+	var width := get_viewport_rect().size.x
+	var edge := mouth() - node.position.x    # nothing is drawn past it
+	var slid := fposmod(node.position.x * pace, every)
+	for turn in range(-2, ceili((width + 500) / every) + 1):
+		for one: Array in pictures:
+			var picture := _tex(one[0])
+			var size: float = one[3]
+			var at := Vector2(turn * every - slid + one[1], one[2])
+			var wide := minf(picture.get_width() * size, edge - at.x)
+			if wide <= 0 or at.x + wide < -500:
+				continue
+			node.draw_texture_rect_region(picture,
+				Rect2(at, Vector2(wide, picture.get_height() * size)),
+				Rect2(0, 0, wide / size, picture.get_height()), shade)
 
 
 # A drawing does not keep its textures: without this they would be freed, and
@@ -417,7 +464,8 @@ func _draw_outside(node: Node2D) -> void:
 			Vector2(mouth, ground + 600), Vector2(mouth - 7 * T, ground + 600)]),
 		PackedColorArray([Color(SKY_LOW, 0.0), Color(SKY_LOW, 0.4), Color(SKY_LOW, 0.4),
 			Color(SKY_LOW, 0.0)]))
-	_draw_jungle(node, mouth, far, top, ground)
+	if not embedded:
+		_draw_jungle(node, mouth, far, top, ground)
 
 	# The cliff, over the mouth and under the last rails.
 	_draw_rocks(node, Rect2(mouth - 4 * T, top, 5 * T, low - 300.0 - top), false)

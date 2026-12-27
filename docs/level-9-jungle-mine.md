@@ -74,12 +74,12 @@ Each grove is three or four pieces, and each teaches one thing.
 
 - **Rope conveyor** between groves: a platform that waits for the cat, carries it
   across with coins on the way, and comes back if the cat gets off. A breather.
-- **Way back up:** each grove has a springboard at floor level that stays closed
-  (a bud) until the cat has reached that grove, then opens. A fall costs one
-  bounce, and no grove can be skipped.
+- **Way back up:** the second and third groves each have a springboard at floor
+  level that is not there until the cat has reached that grove: it then appears
+  on its board. A fall costs one bounce, and no grove can be skipped.
 - **The cannon shot:** taking the key, the cat hops into a last big cannon and
-  flies over the three groves to the castle gate, along a trail of coins. It is a
-  scripted flight: a real ballistic shot cannot go 100 tiles.
+  flies over the three groves to the castle gate. It is a scripted flight: a real
+  ballistic shot cannot go 100 tiles.
 
 ### 3. The mine (about 4 to 5 min)
 
@@ -111,7 +111,12 @@ sinks the cat into it, under a low beam.
 Order of the ride: an easy hop over a tiny gap (coins draw the arc), a high beam
 to duck, each a few times, then hop and duck close together, a downhill, and the
 cart **flies off the end of the track** out of the hillside into daylight, landing
-at the castle gate.
+at the castle gate. The cat hops out and the cart stays there.
+
+The ride has no cut: the cart sets off from the vault, its rails running on into
+the tunnel. The tunnel is not really under the castle, so the whole ride is moved
+there just before the mouth of the mine comes in sight, while only tunnel is on
+screen (`_come_outside` in `scripts/jungle_level.gd`).
 
 A missed hop bounces the cart out of the gap, and a hit beam knocks the cat down:
 both spill coins, and the ride goes on. Hanging ropes come first, to learn the
@@ -170,6 +175,9 @@ Where the build differs from the plan above:
   over the crumbling planks only covers the middle: with its full sweep there was
   no fair moment to cross.
 - No new music or sounds: the mine and the ride use the cave music.
+- Added after the first play: floating islands (the art of levels 3 and 4) over
+  the floor at the start. An upper canopy above the groves was tried and taken
+  out again.
 
 ## Still to do
 

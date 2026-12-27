@@ -31,8 +31,13 @@ func pulled(wire: int) -> bool:
 		return piece is Lever and piece.room == wire and piece._on)
 
 
+var backdrop: Node2D    # all that is behind, to fade away as the cart leaves
+
+
 # Dark brown rock behind, pillars, crystals and lamps: nothing touches the cat.
 func _build_background() -> void:
+	backdrop = Node2D.new()
+	add_child(backdrop)
 	var size := Vector2(_plan.cave[0].length() * T, height)
 	var dark := ColorRect.new()
 	dark.color = Color("1b1612")
@@ -40,7 +45,7 @@ func _build_background() -> void:
 	dark.size = size + Vector2(40 * T, 24 * T)
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dark.z_index = -22
-	add_child(dark)
+	backdrop.add_child(dark)
 
 	for x in range(0, int(size.x), 1024):
 		for y in range(0, int(size.y), 768):
@@ -52,7 +57,10 @@ func _build_background() -> void:
 		var x := 2.0 * T
 		while x < size.x - 4 * T:
 			var feet := Vector2(x, floor_row * T)
-			match random.randi_range(0, 3):
+			# Nothing stands over the drop where the cart goes out.
+			var drop: bool = floor_row == JungleGenerator.FLOORS[2] \
+				and x > (JungleGenerator.TUNNEL - 2) * T
+			match -1 if drop else random.randi_range(0, 3):
 				0:
 					_picture_at("mine/pillar_%d" % random.randi_range(1, 3),
 						feet - Vector2(0, 6 * T), 6.0 * T / 1024.0, -19, Color(0.55, 0.5, 0.48))
@@ -61,15 +69,15 @@ func _build_background() -> void:
 					var crystal := Art.standing("mine/crystal_" + colour, feet + Vector2(0, 6),
 						0.7, -18)
 					crystal.modulate = Color(0.85, 0.82, 0.9, 0.85)
-					add_child(crystal)
+					backdrop.add_child(crystal)
 				2:
 					_picture_at("mine/chain", feet - Vector2(7, 5.0 * T), 0.5, -17, Color.WHITE)
 					_picture_at("mine/lamp", feet - Vector2(48, 3.4 * T), 0.5, -16, Color.WHITE)
-				_:
+				3:
 					var boulder := Art.standing("mine/boulder_%d" % random.randi_range(2, 4),
 						feet + Vector2(0, 6), 0.55, -17)
 					boulder.modulate = Color(0.45, 0.4, 0.38)
-					add_child(boulder)
+					backdrop.add_child(boulder)
 			x += random.randf_range(3.5, 5.5) * T
 
 
@@ -81,7 +89,7 @@ func _picture_at(path: String, corner: Vector2, size: float, z: int, shade: Colo
 	sprite.scale = Vector2(size, size)
 	sprite.z_index = z
 	sprite.modulate = shade
-	add_child(sprite)
+	backdrop.add_child(sprite)
 
 
 func _draw_rock(column: int, row: int) -> void:
