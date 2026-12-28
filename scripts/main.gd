@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200, 10: 900}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 const NEWS_SECONDS := 3.0      # how long a piece of news stays up
 
@@ -24,7 +24,7 @@ static var _life_coins := 0    # towards the next life
 
 var _plan: LevelPlan
 var _cave: Cave              # the Ice Caverns, or null outdoors
-var _jungle: JungleLevel     # the Jungle and the Mine, or null elsewhere
+var _story: StoryLevel       # levels 9 and 10, which run themselves, or null
 var _cat: Cat
 var _camera: Camera2D
 var _coin_label: Label
@@ -65,11 +65,14 @@ func _ready() -> void:
 	_time_left = TIME_LIMITS[_plan.level]
 
 	if not _plan.jungle.is_empty():
-		_jungle = JungleLevel.create(_plan, _on_coin, _on_chest)
-		add_child(_jungle)
-		_jungle.told.connect(_tell)
-		_jungle.coins_changed.connect(_update_coin_label)
-		_jungle.extra_life.connect(_on_extra_life)
+		_story = JungleLevel.create(_plan, _on_coin, _on_chest)
+	elif not _plan.escape.is_empty():
+		_story = EscapeLevel.create(_plan, _on_coin, _on_chest)
+	if _story != null:
+		add_child(_story)
+		_story.told.connect(_tell)
+		_story.coins_changed.connect(_update_coin_label)
+		_story.extra_life.connect(_on_extra_life)
 	elif _plan.cave.is_empty():
 		Background.build(self, not _plan.sky_islands.is_empty())
 		_spiders = LevelBuilder.build(self, _plan, _on_coin, _on_chest)
@@ -79,9 +82,9 @@ func _ready() -> void:
 		_spiders = _cave.spiders
 
 	_cat = load("res://scenes/Cat.tscn").instantiate()
-	if _jungle != null:
-		_checkpoint = _jungle.spawn
-		_jungle.cat = _cat
+	if _story != null:
+		_checkpoint = _story.spawn
+		_story.give(_cat)
 	elif _cave == null:
 		_checkpoint = Vector2((_plan.spawn_column + 0.5) * Art.TILE,
 			Art.surface_y(_plan.elevation_at(_plan.spawn_column)))
@@ -114,15 +117,15 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	# Below ground level there is only water: freeze, then come back.
 	var fell := _cave == null and _cat.position.y > Art.GROUND_Y + 60
-	if _jungle != null:
-		fell = not _cat.held and _jungle.fell(_cat.position)
+	if _story != null:
+		fell = not _cat.held and _story.fell(_cat.position)
 	if fell:
 		Sound.play("splash")
 		_die()
 		return
 
 	var body := Rect2(_cat.position - Vector2(28, 72), Vector2(56, 72))    # as in Cat.tscn
-	for spider in _spiders if _jungle == null else _jungle.spiders():
+	for spider in _spiders if _story == null else _story.spiders():
 		if spider.touches(body):
 			Sound.play("bite")
 			spider.bite(_cat.position.x)
@@ -131,7 +134,7 @@ func _physics_process(delta: float) -> void:
 			return
 
 	if (_cave != null and _cave.hurts(body)) \
-			or (_jungle != null and not _cat.held and _jungle.hurts(body)):
+			or (_story != null and not _cat.held and _story.hurts(body)):
 		Sound.cry()
 		_die()
 		return
@@ -202,8 +205,8 @@ func _respawn() -> void:
 	_cat.respawn(_checkpoint)    # on the ground, where no spider goes (see below)
 	if _cave != null:
 		_cave.reset()
-	if _jungle != null:
-		_jungle.reset()
+	if _story != null:
+		_story.reset()
 	if _biter != null:
 		_biter.calm()
 		_biter = null
@@ -219,8 +222,8 @@ func _respawn() -> void:
 
 # Checkpoints are all on a ground floor.
 func _reset_view() -> void:
-	if _jungle != null:
-		_jungle.reset_view()
+	if _story != null:
+		_story.reset_view()
 		return
 	_view_target = VIEW_Y if _cave == null else _cave_view(_checkpoint.y - 100)
 	_view_y = _view_target
@@ -236,8 +239,8 @@ func _cave_view(y: float) -> float:
 # Up in the sky, the view rises with the floor the cat lands on. It does not move
 # during a jump.
 func _move_view(delta: float) -> void:
-	if _jungle != null:
-		_jungle.move_view(delta)
+	if _story != null:
+		_story.move_view(delta)
 		return
 
 	if _cave != null:
@@ -257,8 +260,9 @@ func _move_view(delta: float) -> void:
 
 # Sideways the cat is always in the middle of the screen: the world scrolls.
 func _follow_cat() -> void:
-	_camera.position = Vector2(_cat.position.x, _view_y) if _jungle == null \
-		else _jungle.view_at()
+	_camera.position = Vector2(_cat.position.x, _view_y) if _story == null \
+		else _story.view_at()
+	_camera.zoom = Vector2.ONE * (1.0 if _story == null else _story.view_zoom())
 	_camera.force_update_scroll()
 
 
@@ -267,8 +271,8 @@ func _follow_cat() -> void:
 func _remember_safe_spot() -> void:
 	if not _cat.is_on_floor():
 		return
-	if _jungle != null:
-		_checkpoint = _jungle.checkpoint(_cat.position, _checkpoint)
+	if _story != null:
+		_checkpoint = _story.checkpoint(_cat.position, _checkpoint)
 		return
 	if _cave != null:
 		_checkpoint = _cave.entrance(_cat.position)    # of the room
@@ -420,8 +424,8 @@ func _show_texts() -> void:
 	# The maze of level 7 has no lever.
 	if _cave != null and (_plan.maze.is_empty() or _plan.maze.has("levers")):
 		help += "   " + tr("HELP_CAVE")
-	if _jungle != null:
-		help += "   " + tr("HELP_JUNGLE")
+	if _story != null:
+		help += "   " + tr(_story.help_key())
 	_help.text = "%s      %s" % [help, tr("MAP").format([_plan.seed_value])]
 	_update_medium_hud()
 	_message.text = tr("TIME_UP") if _time_up else ("" if _news.is_empty() else tr(_news))
@@ -431,7 +435,7 @@ func _show_texts() -> void:
 
 
 func _update_coin_label() -> void:
-	var riding := _jungle.riding_coins() if _jungle != null else 0
+	var riding := _story.riding_coins() if _story != null else 0
 	_coin_label.text = "%d / %d" % [_coins + riding, _plan.coins.size()]
 
 

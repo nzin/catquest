@@ -84,3 +84,17 @@ PET,Pet: {0},Animal : {0},宠物：{0}
 PET_CAT,Cat,Chat,小猫
 PET_DOG,Dog,Chien,小狗
 GOAL_DOG,"Take the dog to the chest at the end of each level, and collect coins on the way. Water, lava, spiders, bats, spikes, saws and falling ice are deadly.","Menez le chien jusqu'au coffre au bout de chaque niveau, et ramassez des pièces en chemin. L'eau, la lave, les araignées, les chauves-souris, les piques, les scies et la glace qui tombe sont mortelles.",带小狗走到每一关终点的宝箱，沿途收集金币。水、岩浆、蜘蛛、蝙蝠、尖刺、电锯和坠落的冰块都会致命。
+HELP_ESCAPE,Up: lever or rail,Haut : levier ou rail,上：拉杆或铺轨
+RAIL_FOUND,A rail! Take it to the broken line,Un rail ! Portez-le à la voie cassée,找到一段铁轨！拿去修好轨道
+RAIL_LAID,Rail laid,Rail posé,铁轨铺好了
+LAY_HINT,Up: lay the rail,Haut : poser le rail,上：铺轨
+NEED_RAIL,A rail is missing here,Il manque un rail ici,这里缺一段铁轨
+KEY_BRAKE,You have the key of the brake!,Vous avez la clé du frein !,拿到刹车钥匙了！
+LINE_NOT_READY,"The cart needs 2 rails, the gate open and the brake key","Il faut 2 rails, la grille ouverte et la clé du frein",矿车还缺：两段铁轨、打开闸门和刹车钥匙
+LINE_READY,The line is ready: to the cart!,La voie est prête : au wagonnet !,轨道修好了：快上矿车！
+LOG_GO,Space: push off!,Espace : larguez les amarres !,空格：出发！
+LOG_OFF,The winch house: pull the lever,La cabane du treuil : tirez le levier,到了绞车房：拉下拉杆
+ESCAPE_OUT,Out of the mine at last!,Enfin sortis de la mine !,终于逃出矿井了！
+SIGN_DOWN,Down: to the deep mine,Bas : vers le fond de la mine,下：去矿井深处
+SIGN_DOCK,The river →,La rivière →,河 →
+SIGN_HATCH,Down: to the cart,Bas : vers le wagonnet,下：去矿车那里

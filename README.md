@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 9 then goes on with new maps.
+Finishing a level leads to the next; level 10 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -61,6 +61,15 @@ Finishing a level leads to the next; level 9 then goes on with new maps.
    be fetched first. Three golden fish are hidden on the way. Floating islands
    over the floor at the start make an optional way. Falling from the trees is
    safe. The map number picks the pieces of the groves and draws the mine.
+10. The Last Cart: get out of an old mine by cart. The line has two holes, the
+   gate of its tunnel is shut and its brake is locked. Lever 1, in the deep mine,
+   opens the shaft to the surface; one rail and the key of the brake are down
+   there, the other rail up on the surface. A ride on a log down the river (Space
+   hops the boulders) leads to the winch house with
+   lever 2, and a hatch drops back to the line. Up lays a rail. Then the cart
+   runs straight out of the mine, through the cliff and over a wooden bridge
+   that falls behind it. The map number changes the order of the pieces of both
+   rides; the map itself is always the same. `make check-escape` plays it.
 
 ### The rooms of levels 6 to 8
 

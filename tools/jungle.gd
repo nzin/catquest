@@ -61,7 +61,7 @@ func _play_map(seed_value: int) -> bool:
 	main._menu.visible = false
 	paused = false
 	cat = main._cat
-	level = main._jungle
+	level = main._story
 	data = main._plan.jungle
 	cave = level._mine
 	origin = cave.position
