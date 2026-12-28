@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="160" viewBox="0 0 72 160">
+  <!-- The open end, facing left; axis at y 80. The right edge joins pipe_body.svg. -->
+  <!-- neck: the same bands as the body -->
+  <rect x="34" y="24" width="38" height="112" fill="#1f140f"/>
+  <rect x="34" y="31" width="38" height="98" fill="#cf7440"/>
+  <rect x="34" y="36" width="38" height="24" fill="#e8955a"/>
+  <rect x="34" y="92" width="38" height="37" fill="#a85132"/>
+  <rect x="34" y="110" width="38" height="19" fill="#7e3427"/>
+  <rect x="34" y="118" width="38" height="6" fill="#a85132"/>
+  <rect x="34" y="41" width="38" height="8" fill="#ffd3a1"/>
+  <!-- flange: its thickness -->
+  <path d="M24 8 H39 A20 72 0 0 1 39 152 H24 Z" fill="#46948c"/>
+  <path d="M30 11 H39 C46 12 52 22 55 36 L46 36 C43 22 38 13 30 11 Z" fill="#79c4b4"/>
+  <path d="M59 80 C59 124 50 152 39 152 H26 C36 150 46 124 46 92 L59 92 Z" fill="#2f6b68"/>
+  <path d="M24 8 H39 A20 72 0 0 1 39 152 H24" fill="none" stroke="#1f140f" stroke-width="7" stroke-linejoin="round"/>
+  <!-- flange: its face -->
+  <ellipse cx="24" cy="80" rx="20" ry="72" fill="#5fb0a2" stroke="#1f140f" stroke-width="7"/>
+  <path d="M7 68 C8 38 14 16 23 12 C17 24 13 44 12 68 Z" fill="#b9ead9"/>
+  <!-- the dark inside -->
+  <ellipse cx="24" cy="80" rx="12" ry="51" fill="#7e3427"/>
+  <path d="M27.5 31.2 A12 51 0 0 1 27.5 128.8 A12 51 0 0 1 27.5 31.2 Z" fill="#2a100c"/>
+  <ellipse cx="24" cy="80" rx="12" ry="51" fill="none" stroke="#1f140f" stroke-width="5"/>
+  <!-- rivets -->
+  <g fill="#c9f2e4" stroke="#1f140f" stroke-width="2.5">
+    <circle cx="24" cy="19" r="4.5"/>
+    <circle cx="35.5" cy="41" r="4"/>
+    <circle cx="12.5" cy="41" r="4"/>
+    <circle cx="35.5" cy="119" r="4"/>
+    <circle cx="12.5" cy="119" r="4"/>
+    <circle cx="24" cy="141" r="4.5"/>
+  </g>
+  <!-- a little moss -->
+  <path d="M22 8 C24 3 31 2 35 5 C41 2 48 6 48 12 C54 14 54 22 49 22 C45 22 45 17 41 17 C40 23 39 28 35 28 C31 28 33 19 31 15 C27 14 20 13 22 8 Z" fill="#86b52c" stroke="#1f140f" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M26 8 C29 5 33 7 36 8 C40 6 45 9 45 12 C40 11 37 12 34 11 C31 10 28 10 26 8 Z" fill="#b4dc3c"/>
+</svg>

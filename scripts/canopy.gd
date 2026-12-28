@@ -3,16 +3,12 @@ extends Node2D
 ## The way through the tree tops of level 10, far above the ground, made of what
 ## the groves of level 9 are made of: planks, crumbling planks, a rope conveyor,
 ## a springboard, a spider, thorns and a cannon. The second rail is at its end,
-## and there a great cannon that flies the cat down to the dock of the river.
+## and there the way down to the river begins (TreeSlide).
 ## Places are in columns, and tiles over the floor of the canopy.
 
 const T := Art.TILE
-const LONG_SECONDS := 3.6    # in the air, out of the great cannon
-const OUTLINE := Color("2a1638")
-
 var spiders: Array[Spider] = []
-var flying := false
-var armed := false           # does the great cannon take the cat? Not before the rail
+var slide: TreeSlide         # the way down
 
 var _data: Dictionary        # EscapeGenerator's canopy
 var _crumbles: Array[JungleParts.Crumble] = []
@@ -20,15 +16,13 @@ var _ferry: JungleParts.Ferry
 var _spring: CastleParts.Spring
 var _cannon: CastleParts.Cannon
 var _thorns: JungleParts.Thorns
-var _great: Node2D
-var _great_hint: Label
-var _loaded := false         # the cat is in the great cannon
-var _flight := 0.0
+var _on_coin: Callable
 var _art := {}               # what _draw uses, by path: see _tex
 
 
-func _init(data: Dictionary) -> void:
+func _init(data: Dictionary, on_coin: Callable) -> void:
 	_data = data
+	_on_coin = on_coin
 
 
 func _ready() -> void:
@@ -67,7 +61,13 @@ func _ready() -> void:
 		random.randf(), 1.0)
 	add_child(spider)
 	spiders.append(spider)
-	_build_great_cannon()
+	for one: Array in _data.coins:
+		var coin := Coin.new()
+		coin.position = place(one[0], one[1])
+		coin.collected.connect(_on_coin)
+		add_child(coin)
+	slide = TreeSlide.new(EscapeGenerator.SLIDE, _on_coin)
+	add_child(slide)
 
 
 ## A spot on the canopy: the column, and tiles over its floor.
@@ -85,28 +85,14 @@ func hurts(body: Rect2) -> bool:
 
 
 func step(cat: Cat, delta: float) -> void:
-	if flying:
-		_fly(cat, delta)
+	slide.step(cat, delta)
+	if slide.riding:
 		return
 	for crumble in _crumbles:
 		crumble.step(cat, delta)
 	_ferry.step(cat, delta)
 	_spring.step(cat, delta)
 	_cannon.step(cat, delta)
-	if _loaded:
-		if Input.is_action_just_pressed("jump"):
-			_loaded = false
-			_great_hint.visible = false
-			flying = true
-			_flight = 0.0
-			Sound.play("boom")
-	elif armed and absf(cat.position.x - _great.position.x) < 60 \
-			and absf(cat.position.y - _great.position.y) < 40 \
-			and not cat.held and cat.state == Cat.Mood.PLAYING and cat.is_on_floor():
-		_loaded = true
-		_great_hint.visible = true
-		cat.hold(_great.position + Vector2(0, -90))
-		Sound.play("lever")
 
 
 ## After a death.
@@ -115,47 +101,7 @@ func reset() -> void:
 		crumble.reset()
 	_ferry.reset()
 	_cannon.reset()
-	_loaded = false
-	_great_hint.visible = false
-	flying = false
-
-
-# A shot no cannon could make, along a set path, down to the dock.
-func _fly(cat: Cat, delta: float) -> void:
-	_flight = minf(_flight + delta, LONG_SECONDS)
-	var t := _flight / LONG_SECONDS
-	var from := _great.position + Vector2(0, -90)
-	var to := Vector2(_data.landing * T, EscapeGenerator.DOCK * T)
-	cat.fly(from.lerp(to, t) + Vector2(0, -5.0 * T * 4.0 * t * (1.0 - t)))
-	cat.rotation = lerpf(0.5, -0.5, t)
-	if t >= 1.0:
-		flying = false
-		cat.rotation = 0.0
-		cat.launch(Vector2(0, 100), false)
-		Sound.play("land")
-
-
-# It points back the way the cat came, and up.
-func _build_great_cannon() -> void:
-	_great = Node2D.new()
-	_great.position = place(_data.great[0], _data.great[1])
-	_great.z_index = 2
-	var barrel := Sprite2D.new()
-	barrel.texture = Art.tex("jungle/cannon_barrel")
-	barrel.scale = Vector2.ONE * (230.0 / barrel.texture.get_width())
-	barrel.scale.x *= -1.0
-	barrel.position = Vector2(-38, -128)
-	barrel.rotation = deg_to_rad(38)
-	_great.add_child(barrel)
-	var base := Sprite2D.new()
-	base.texture = Art.tex("jungle/cannon_base")
-	base.scale = Vector2.ONE * (196.0 / base.texture.get_width())
-	base.flip_h = true
-	base.position.y = -base.texture.get_height() * base.scale.y / 2
-	_great.add_child(base)
-	_great_hint = Cave._hint("CANNON_HINT", 250)
-	_great.add_child(_great_hint)
-	add_child(_great)
+	slide.reset()
 
 
 func _layer(z: int, painter: Callable) -> Node2D:

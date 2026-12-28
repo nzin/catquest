@@ -96,7 +96,7 @@ func hurts(body: Rect2) -> bool:
 
 ## Into the water: the pools and the river.
 func fell(at: Vector2) -> bool:
-	if area == "log" or area == "cart" or _hop >= 0 or _canopy.flying or _lift.riding:
+	if area == "log" or area == "cart" or _hop >= 0 or _canopy.slide.riding or _lift.riding:
 		return false
 	for pool: Array in _data.pools:
 		var water: float = pool[2] * T + EscapeGenerator.WATER_BELOW
@@ -152,7 +152,7 @@ func move_view(delta: float) -> void:
 	_blend = minf(1.0, _blend + delta / _blend_seconds)
 	if area == "log" or area == "cart":
 		return
-	if cat.is_on_floor() or _lift.riding:
+	if cat.is_on_floor() or _lift.riding or _canopy.slide.riding:
 		_view_target = cat.position.y - 100
 	_view_y = lerpf(_view_y, _within(_view_target), 1.0 - exp(-6.0 * delta))
 	# A long fall or a high jump must not leave the screen.
@@ -212,11 +212,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_walking(delta: float) -> void:
-	# The lift and the great cannon move the cat themselves.
+	# The lift and the way down move the cat themselves.
 	_lift.step(cat, delta)
-	# A shot of the cannon before may bring the cat down beyond the rail: the great
-	# one must not send it away without.
-	_canopy.armed = not _pieces[1].visible
+	# A shot of the cannon may bring the cat down beyond the rail: the way down must
+	# not take it without.
+	_canopy.slide.armed = not _pieces[1].visible
 	_canopy.step(cat, delta)
 	if _world.pulled(EscapeGenerator.LIFT_WIRE) and not _freed:
 		_freed = true
@@ -564,7 +564,7 @@ func _build_tree() -> void:
 	_lift.position.x = middle
 	_lift.z_index = -2    # behind the cat
 	add_child(_lift)
-	_canopy = Canopy.new(EscapeGenerator.TREES)
+	_canopy = Canopy.new(EscapeGenerator.TREES, _on_coin)
 	add_child(_canopy)
 	_spiders.assign(_world.spiders + _canopy.spiders)
 
@@ -632,19 +632,22 @@ func _draw_hills(node: Node2D) -> void:
 		var wide := float(picture.get_width())
 		var x := view.x - half.x - 100 - fposmod((view.x - half.x) * (1.0 - depth[1]), wide)
 		var top: float = ground + depth[3] - picture.get_height()
+		# The top rows of the pictures are more see-through: left out where they are
+		# repeated, or they would show as a line between two copies.
+		var repeated: bool = depth[0] != "jungle/far_1"
+		var skip := 2.0 if repeated else 0.0
 		while x < view.x + half.x + 100:
 			var shade := Color(1, 1, 1, depth[2])
-			node.draw_texture_rect(picture, Rect2(Vector2(x, top), picture.get_size()), false, shade)
-			if depth[0] != "jungle/far_1":    # and again, up to the canopy
-				for turn in [2, 3, 4, 5]:
-					var at := Rect2(x, top - turn * (picture.get_height() - 1), wide,
-						picture.get_height() * (1.0 if turn % 2 == 0 else -1.0))
-					node.draw_texture_rect(picture, at, false, shade)
-			# The same again above, mirrored, so the trunks do not stop in the sky. (Not
-			# the farthest.) A negative height flips the picture where it is.
-			if depth[0] != "jungle/far_1":
-				node.draw_texture_rect(picture, Rect2(x, top - picture.get_height() + 1, wide,
-					-picture.get_height()), false, shade)
+			node.draw_texture_rect_region(picture, Rect2(x, top + skip, wide,
+				picture.get_height() - skip), Rect2(0, skip, wide, picture.get_height() - skip), shade)
+			# The same again above, up to the canopy, every other one mirrored, so the
+			# trunks go on. (Not the farthest.) Without the strip of ground at the foot
+			# of the middle one, which would show as a band across the sky.
+			if repeated:
+				var tall := picture.get_height() - skip - (60.0 if depth[0] == "jungle/far_2" else 0.0)
+				for turn in [1, 2, 3, 4, 5]:
+					node.draw_texture_rect_region(picture, Rect2(x, top + skip - turn * tall, wide,
+						tall * (-1.0 if turn % 2 == 1 else 1.0)), Rect2(0, skip, wide, tall), shade)
 			x += wide
 
 

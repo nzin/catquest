@@ -105,6 +105,8 @@ func _ready() -> void:
 
 	_build_hud()
 	_menu = GameMenu.new()
+	_menu.level = _plan.level
+	_menu.level_chosen.connect(_start_at)
 	_menu.pet_changed.connect(_cat.load_look)
 	_menu.pet_changed.connect(_update_medium_hud)
 	_menu.difficulty_changed.connect(_update_medium_hud)
@@ -183,6 +185,14 @@ func _new_map() -> void:
 # A game started from the main menu begins at the first level again.
 func _back_to_start() -> void:
 	_level = 0
+	_lives = START_LIVES
+	_life_coins = 0
+	_new_map()
+
+
+# The level picked on the start screen: a new game from there, without the menu.
+func _start_at(level: int) -> void:
+	_level = level
 	_lives = START_LIVES
 	_life_coins = 0
 	_new_map()

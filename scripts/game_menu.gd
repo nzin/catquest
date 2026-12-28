@@ -6,6 +6,7 @@ extends CanvasLayer
 signal pet_changed    # cat or dog, or the cat's color
 signal difficulty_changed
 signal abandoned    # back to the main menu
+signal level_chosen(level: int)    # Start, with another level than the one shown
 
 # The six keys of the instructions, with the text key of what each one does.
 const KEYS := [
@@ -20,8 +21,12 @@ const KEYS := [
 # Survives level reloads, so the start screen only shows at launch.
 static var _started := false
 
+var level := 1    # the one behind the menu, set before it is added
+
 var _title: Label
 var _play: Button
+var _level: Button    # hidden: J on the start screen shows it
+var _level_wanted := 1
 var _difficulty: Button
 var _quit: Button
 var _preview: TextureRect
@@ -80,6 +85,9 @@ func _ready() -> void:
 
 	_play = _add_button(column)
 	_play.pressed.connect(_on_play)
+	_level = _add_choice(column, func(step: int) -> void:
+		_level_wanted = posmod(_level_wanted - 1 + step, LevelGenerator.LEVEL_COUNT) + 1
+		_show_texts())
 	_how = _add_button(column)
 	_how.pressed.connect(_show_help.bind(true))
 	_difficulty = _add_choice(column, func(step: int) -> void:
@@ -141,6 +149,13 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# A key that is not told: J on the start screen to choose where to start.
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_J \
+			and visible and _column.visible and not _paused and not _over:
+		_show_level_choice(not _level.visible)
+		get_viewport().set_input_as_handled()
+		return
 	# Esc leaves the instructions first, from the start screen too.
 	if _help.visible and visible and event.is_action_pressed("pause"):
 		_show_help(false)
@@ -168,6 +183,7 @@ func _open() -> void:
 	_column.visible = true
 	_main_menu.visible = _paused
 	_quit.visible = not _web
+	_show_level_choice(false)
 	_show_texts()
 	_wrap_focus()
 	visible = true
@@ -176,11 +192,24 @@ func _open() -> void:
 	(_main_menu if _over else _play).grab_focus()
 
 
+func _show_level_choice(shown: bool) -> void:
+	_level.visible = shown
+	_level_wanted = level
+	# A smaller picture, so that one more entry still fits on the screen.
+	_preview.custom_minimum_size.y = 60 if shown else 100
+	_show_texts()
+	_wrap_focus()
+	if visible:
+		(_level if shown else _play).grab_focus()
+
+
 func _on_play() -> void:
 	# Browsers only allow full screen in answer to a click or a key press.
 	if _web:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_close()
+	if _level.visible and _level_wanted != level:
+		level_chosen.emit(_level_wanted)
 
 
 func _close() -> void:
@@ -196,6 +225,7 @@ func _show_texts() -> void:
 	_play.text = tr("CONTINUE" if _paused else "START")
 	_main_menu.text = tr("MAIN_MENU")
 	_how.text = tr("HOW_TO_PLAY")
+	_level.text = "<  %s  >" % tr("LEVEL").format([_level_wanted])
 	_help_title.text = tr("HOW_TO_PLAY")
 	_goal.text = tr("GOAL_DOG" if Settings.is_dog() else "GOAL")
 	for i in KEYS.size():

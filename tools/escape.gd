@@ -2,8 +2,8 @@ extends SceneTree
 ## Plays level 10 by pressing its keys, map after map, to show that it can be
 ## finished:  godot --headless --fixed-fps 60 --path . -s tools/escape.gd -- 4
 ## From the hollow tree down the lift; the deep mine (lever of the lift, first rail,
-## key), then up through the tree to the tree tops and the second rail, the great
-## cannon to the dock, the log, the lever of the tunnel, down the hatch, both holes
+## key), then up through the tree to the tree tops and the second rail, the
+## logs and chutes to the dock, the log, the lever of the tunnel, down the hatch, both holes
 ## of the line, and the cart to the chest. A death is a failure: the route knows the way.
 ##
 ## With a window, `-- shots FOLDER` takes pictures of one map on the way.
@@ -61,6 +61,10 @@ func _play_map(seed_value: int) -> bool:
 	var frames := Engine.get_physics_frames()
 	var ok := true
 	var where := ""
+	var there := _coins_there()
+	if there != main._plan.coins.size():
+		ok = false
+		where = "%d coins to take, %d counted" % [there, main._plan.coins.size()]
 	for segment: Array in _route():
 		for op: Array in segment.slice(1):
 			ok = await _do(op)
@@ -117,7 +121,7 @@ func _route() -> Array:
 			["hop", 55.2, 58.2], ["leap", 58.9, 62.3]],
 		["the cannon", ["cannon", 30.0], ["picture", "far_tree"]],
 		["second rail", ["walk", 73.0], ["carried", 2]],
-		["the great cannon", ["great"], ["floor", 9]],
+		["the way down", ["slide"], ["floor", 9]],
 		["the log", ["picture", "dock"], ["walk", 36.9], ["area", "log"], ["ride", "log"],
 			["area", "surface"]],
 		["lever of the tunnel", ["walk", 84.5], ["picture", "winch"], ["use"], ["pulled", 0]],
@@ -177,8 +181,8 @@ func _do(op: Array) -> bool:
 			return await _spring(op[1], op[2])
 		"cannon":
 			return await _cannon(op[1])
-		"great":
-			return await _great()
+		"slide":
+			return await _slide()
 		"picture":
 			await _picture(op[1])
 			return true
@@ -296,19 +300,38 @@ func _cannon(degrees: float) -> bool:
 		return cat.is_on_floor() and not cat.held and absf(cat.velocity.x) < 20)
 
 
-# Into the great cannon, fires, and lands.
-func _great() -> bool:
-	var canopy: Node = level._canopy
+# Into the first log, down to the dock, hopping now and then on the way.
+func _slide() -> bool:
+	var slide: Node = level._canopy.slide
 	_hold("move_right", true)
-	if not await _until(func() -> bool: return canopy._loaded):
+	if not await _until(func() -> bool: return slide.riding):
 		return false
 	_release()
-	await _frames(20)
-	await _picture("great_cannon")
-	await _press("jump")
-	await _frames(100)
-	await _picture("flight")
-	return await _until(func() -> bool: return not canopy.flying and cat.is_on_floor())
+	var pictured := {}
+	for i in PATIENCE:
+		if not slide.riding:
+			return await _until(func() -> bool: return cat.is_on_floor())
+		if i % 30 == 0 and slide.on_chute():
+			Input.action_press("jump")
+		elif i % 30 == 5:
+			Input.action_release("jump")
+		for moment: Array in [["pipe", 3.0], ["chute", 12.0], ["second_chute", 33.0]]:
+			if slide.travelled > moment[1] * TILE and not pictured.has(moment[0]):
+				pictured[moment[0]] = true
+				await _picture(moment[0])
+		await physics_frame
+	_why = "still sliding"
+	return false
+
+
+# The coins there are to take: those lying about and those of the two rides.
+func _coins_there() -> int:
+	var count := 0
+	for node: Node in level.find_children("*", "Area2D", true, false):
+		var script: Script = node.get_script()    # by path: Coin needs the autoloads
+		if script != null and script.resource_path.ends_with("/coin.gd"):
+			count += 1
+	return count + level._log.track.coins().size() + level._cart.track.coins().size()
 
 
 # Sets off, hops every gap and ducks under all that hangs, to the end.
@@ -393,6 +416,6 @@ func _picture(name: String) -> void:
 	if _shots.is_empty():
 		return
 	await process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()    # a covered window is not drawn by itself
 	_taken += 1
 	root.get_texture().get_image().save_png("%s/%02d_%s.png" % [_shots, _taken, name])

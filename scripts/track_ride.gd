@@ -97,7 +97,8 @@ func _roll(delta: float) -> void:
 	var left := maxf(0.0, _stop - cart.x)
 	var limit := sqrt(2.0 * BRAKES * left)
 	cart.cruise = minf(_cruise, limit)
-	var events := cart.step(delta, Input.is_action_just_pressed("jump"),
+	# No new hop once there.
+	var events := cart.step(delta, left > 3.0 and Input.is_action_just_pressed("jump"),
 		Input.is_action_just_released("jump"), Input.is_action_pressed("move_down"))
 	cart.speed = minf(cart.speed, maxf(limit, 40.0))
 	if events.has("jump"):
@@ -110,7 +111,8 @@ func _roll(delta: float) -> void:
 		Sound.play("bounce")
 	if events.has("stumble") or events.has("bonk"):
 		_bump()
-	if left <= 3.0:
+	# In a hop, it comes down first: else it would stay in the air.
+	if left <= 3.0 and cart.grounded:
 		state = Run.DONE
 		finished.emit()
 

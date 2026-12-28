@@ -23,21 +23,31 @@ in the deep mine frees it. So the mine comes first.
 
 `TreeLift` hangs in the trunk and stops in the tree tops, in the house and in the
 station. It comes to the stop the cat stands on; Up and Down send it on.
+In the house and in the tree tops a trapdoor closes the shaft, so the cat is
+seen to have a floor there while the boards are elsewhere; it slides into the
+trunk to let them through.
 
 ## The tree tops
 
 `Canopy`, far above the ground, from the parts of level 9: planks over gaps, two
 crumbling planks, the rope conveyor, a springboard, a spider under an upper
-floor, thorns, a cannon, and the second rail. Past it a great cannon flies the cat
-down to the dock of the river; it takes the cat only once the rail is picked up.
-A fall is to the ground (walk back to the lift) or into the river (try again from
-the last floor).
+floor, thorns, a cannon, and the second rail. A fall is to the ground (walk back
+to the lift) or into the river (try again from the last floor).
+
+## The way down
+
+`TreeSlide`, past the second rail: four copper pipes and three wooden chutes in
+turn, down to the dock of the river. The cat walks into the first pipe (only once
+the rail is picked up) and is carried to the end. On a chute, Space hops for the
+coins above it; nothing hurts. The pipes are our own drawings (`art/slide/`): no
+bought pack has any. Each is one picture bent along its path, with a mouth at both
+ends and collars between.
 
 ## The way round
 
 ```
- tree tops        lift -> planks, rope, spring, spider, cannons --------.
-                   |                                                    | great cannon
+ tree tops        lift -> planks, rope, spring, spider, cannon --------.
+                   |                                                    | pipes, chutes
  ground    home, the lift            dock <-----------------------------'
                    |                  '===log===> winch house: lever
                    |                                   | hatch
@@ -46,7 +56,7 @@ the last floor).
  deep mine  rail <- lever of the lift -+-> pit, spiders, bats, plate gate -> key
 ```
 
-The loop never asks to walk back the way one came: the great cannon lands by the
+The loop never asks to walk back the way one came: the last pipe ends by the
 log, and the log ends beside the hatch that drops into the station, next to the
 gate its lever has just opened.
 
@@ -71,7 +81,7 @@ The map number changes the order of the pieces of both rides.
 | The map: rock, traps, where things are, the two rides | `scripts/escape_generator.gd` |
 | The level: jobs, camera, scenery, water | `scripts/escape_level.gd` |
 | Rock and traps (the Cave of the Ice Caverns, in mine and jungle art) | `scripts/escape_cave.gd` |
-| The lift and the tree tops | `scripts/tree_lift.gd`, `canopy.gd` |
+| The lift, the tree tops, the way down | `scripts/tree_lift.gd`, `canopy.gd`, `tree_slide.gd` |
 | What both rides share | `scripts/track_ride.gd` |
 | The log, the cart and the bridge | `scripts/log_ride.gd`, `escape_ride.gd` |
 | Plays the level by its keys | `tools/escape.gd` (`make check-escape`) |

@@ -2,7 +2,8 @@ class_name EscapeGenerator
 ## Level 10, the Last Cart: a mine to get out of by cart, once its line is mended.
 ##
 ## It begins where level 9 ended, in the hollow tree, where a lift (TreeLift)
-## goes down to the mine and up to the tree tops (Canopy).
+## goes down to the mine and up to the tree tops (Canopy), from which hollow logs
+## and chutes (TreeSlide) lead down to the river.
 ##
 ## The ground and what is under it is one grid of the characters of CaveRooms
 ## (see Cave), in tiles, row 0 at the top: the surface on top, the station of the
@@ -63,11 +64,26 @@ const TREES := {
 	"spider": [49.5, 4, 5],
 	"thorns": [59.5, 4, 2],
 	"cannon": [63.0, 4],
-	"great": [82.0, 4],    # far enough for the cat to slide to a stop first
-	"landing": 34.6,                       # the column where its shot comes down
 	"coins": [[12, 0.5], [13.5, 1.5], [15, 2.0], [17, 0.5], [20, 1.6], [24, 1.6], [28, 1.6],
 		[31, 0.5], [34, 0.7], [36, 0.7], [38, 0.7], [44.3, 2.5], [44.3, 3.8], [47, 4.5],
 		[51, 6.5], [53, 6.5], [60.5, 6.0], [66, 6.0], [68, 6.0], [75, 4.5], [79, 4.5]],
+}
+## The way down, from the far end of the canopy to the dock: hollow logs and
+## chutes, through [column, row] of the grid (rows over it are below 0). Coins are
+## [part, how far along it, how high over the chute in pixels].
+const SLIDE := {
+	"parts": [
+		["pipe", [[82.0, -14], [83.6, -13.8], [84.6, -12.6], [83.8, -11.3], [82.0, -11]]],
+		["chute", [[82.0, -11], [76.0, -9.8], [70.0, -7]]],
+		["pipe", [[70.0, -7], [68.0, -6], [66.0, -4.8], [63.5, -4.6]]],
+		["chute", [[63.5, -4.6], [57.0, -3.2], [52.0, -0.6], [48.5, -0.2], [45.0, 2.0]]],
+		["pipe", [[45.0, 2.0], [43.5, 3.0], [42.0, 3.3], [40.8, 3.8]]],
+		["chute", [[40.8, 3.8], [38.6, 6.0], [37.4, 7.4]]],
+		["pipe", [[37.4, 7.4], [36.6, 7.9], [35.8, 8.0]]],
+	],
+	"coins": [[1, 0.2, 0], [1, 0.35, 0], [1, 0.55, 90], [1, 0.75, 0],
+		[3, 0.12, 0], [3, 0.25, 90], [3, 0.4, 0], [3, 0.55, 0], [3, 0.7, 90], [3, 0.85, 0],
+		[5, 0.35, 0], [5, 0.65, 0]],
 }
 
 
@@ -104,7 +120,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	var coins := CartTrack.new(data.river).coins().size() + CartTrack.new(data.line).coins().size()
 	for row in plan.cave:
 		coins += row.count("o")
-	coins += TREES.coins.size()
+	coins += TREES.coins.size() + SLIDE.coins.size()
 	for i in coins:
 		plan.coins.append(Vector2.ZERO)
 	return plan

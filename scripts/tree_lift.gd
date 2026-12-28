@@ -3,8 +3,10 @@ extends Node2D
 ## The lift in the hollow tree of level 10: boards on a rope that stop in the
 ## canopy, in the house and in the station of the mine. It comes to whichever stop
 ## the cat stands on; there, Up and Down send it, with the cat, to the next one.
-## The way up to the canopy is stuck until `freed`. The node is in the middle of
-## the shaft, at y = 0 of the level.
+## The way up to the canopy is stuck until `freed`. At the house and in the canopy
+## a trapdoor closes the shaft, so the cat is seen to have a floor there when the
+## boards are elsewhere; it slides into the trunk to let them through. The node is
+## in the middle of the shaft, at y = 0 of the level.
 
 enum { CANOPY, HOUSE, STATION }
 
@@ -12,6 +14,9 @@ const T := Art.TILE
 const SPEED := 6.0 * T
 const WIDE := 3.0 * T
 const NEAR := 1.4 * T      # of the middle, to use it
+const HATCH_SHADE := Color(0.82, 0.74, 0.68)    # darker than the boards of the lift
+const HATCH_NEAR := 1.6 * T    # the boards this close, a trapdoor opens
+const HATCH_SECONDS := 0.12
 
 var stops: Array[float] = []    # the floor of each, in pixels, top first
 var freed := false              # may it go up to the canopy?
@@ -23,6 +28,7 @@ var _moving := false
 var _label := Cave._hint("", 150)
 var _boards: Node2D
 var _rope: Texture2D
+var _hatches: Array[Dictionary] = []    # {at, leaves: two, shut: 1 closed, 0 open}
 
 
 func _init(floors: Array[float]) -> void:
@@ -33,6 +39,8 @@ func _init(floors: Array[float]) -> void:
 
 func _ready() -> void:
 	_rope = Art.tex("mine/chain")
+	for stop in [CANOPY, HOUSE]:
+		_hatches.append(_hatch(stops[stop]))
 	_boards = JungleParts.planks(WIDE)
 	_boards.position = Vector2(-WIDE / 2.0, height)
 	add_child(_boards)
@@ -44,6 +52,7 @@ func _ready() -> void:
 
 
 func step(cat: Cat, delta: float) -> void:
+	_slide_hatches(delta)
 	if _moving:
 		_move(cat, delta)
 		return
@@ -80,6 +89,32 @@ func step(cat: Cat, delta: float) -> void:
 func reset() -> void:
 	riding = false
 	_moving = false
+	_slide_hatches(HATCH_SECONDS)
+
+
+# Two leaves of planks across the shaft, one from each side of the trunk.
+func _hatch(at: float) -> Dictionary:
+	var leaves: Array[Node2D] = []
+	for side: float in [-1.0, 1.0]:
+		var leaf := JungleParts.planks(WIDE / 2.0, HATCH_SHADE)
+		leaf.position = Vector2(side * WIDE / 2.0, at)
+		leaf.scale.x = -side
+		add_child(leaf)
+		leaves.append(leaf)
+	return {"at": at, "leaves": leaves, "shut": 1.0}
+
+
+# Open for the boards going by, or leaving with the cat or for another stop. They
+# stay shut under a cat that has only called the lift to it.
+func _slide_hatches(delta: float) -> void:
+	for hatch in _hatches:
+		var open: bool = _moving and absf(height - hatch.at) < HATCH_NEAR \
+			and (riding or _goal != hatch.at)
+		hatch.shut = move_toward(hatch.shut, 0.0 if open else 1.0, delta / HATCH_SECONDS)
+		for i in 2:
+			var leaf: Node2D = hatch.leaves[i]
+			leaf.visible = hatch.shut > 0.0
+			leaf.scale.x = (1.0 if i == 0 else -1.0) * hatch.shut
 
 
 # The stop the cat stands on, by the shaft, or -1.
@@ -108,8 +143,16 @@ func _move(cat: Cat, delta: float) -> void:
 		cat.respawn(Vector2(cat.position.x, height), false)
 
 
-# The rope from the pulley at the head of the tree.
+# The braces under the trapdoors, and the rope from the pulley at the head of the
+# tree.
 func _draw() -> void:
+	for stop in [CANOPY, HOUSE]:
+		for side: float in [-1.0, 1.0]:
+			var wall := Vector2(side * (WIDE / 2.0 - 5), stops[stop])
+			var foot := wall + Vector2(0, 66)
+			var tip := wall + Vector2(-side * 56, 14)
+			draw_line(foot, tip, Color("2a170c"), 18.0, true)
+			draw_line(foot, tip, Color("8a5326"), 9.0, true)
 	var head: float = stops[CANOPY] - 3.2 * T
 	var y := head
 	while y < height - 2.2 * T:
