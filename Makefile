@@ -13,6 +13,7 @@ PORT ?= 8000
 JOBS ?= 6
 MAZES ?= 40
 JUNGLES ?= 6
+ESCAPES ?= 4
 SPEED ?=
 
 WEB_DIR := build/web
@@ -20,7 +21,7 @@ IMPORT_STAMP := .godot/imported.stamp
 RESOURCES := $(shell find art audio i18n scenes scripts -type f ! -name '*.import' ! -name '*.translation' ! -name '*.uid' 2>/dev/null)
 
 .DEFAULT_GOAL := help
-.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-jungle cart check-cart clean check-godot
+.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-jungle cart check-cart check-escape clean check-godot
 
 help:
 	@echo "make run      start the game  (START_LEVEL=2, SEED=1234 to replay a map)"
@@ -32,6 +33,7 @@ help:
 	@echo "make check-rooms  play through the listed rooms again"
 	@echo "make check-maze   check the passages of many mazes, and play some (MAZES=40)"
 	@echo "make check-jungle  play many maps of level 9 (JUNGLES=6)"
+	@echo "make check-escape  play many maps of level 10 (ESCAPES=4)"
 	@echo "make cart     ride the mine cart of level 9 on its own (SPEED=600)"
 	@echo "make check-cart   check the mine cart ride and play it"
 	@echo "make art      copy the artwork again from assets/"
@@ -97,6 +99,10 @@ check-maze: check-godot import
 # Level 9, played by its keys: see tools/jungle.gd.
 check-jungle: check-godot import
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/jungle.gd -- $(JUNGLES)
+
+# Level 10, played by its keys: see tools/escape.gd.
+check-escape: check-godot import
+	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/escape.gd -- $(ESCAPES)
 
 # The mine cart ride of level 9, on its own.
 cart: check-godot import

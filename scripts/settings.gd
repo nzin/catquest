@@ -26,7 +26,7 @@ const MUSIC_LEVELS := [0, 20, 40, 60, 80, 100]
 const DIFFICULTIES := [["easy", "EASY"], ["medium", "MEDIUM"]]
 
 ## The columns of i18n/text.csv.
-const LANGUAGES := ["en", "fr", "zh"]
+const LANGUAGES := ["en", "fr", "es", "zh"]
 
 ## For the characters the default font does not have (Chinese). It comes with the
 ## game: a web page cannot borrow the fonts of the system.

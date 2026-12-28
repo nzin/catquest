@@ -15,7 +15,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 9 then goes on with new maps.
+Finishing a level leads to the next; level 10 then goes on with new maps.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -61,6 +61,17 @@ Finishing a level leads to the next; level 9 then goes on with new maps.
    be fetched first. Three golden fish are hidden on the way. Floating islands
    over the floor at the start make an optional way. Falling from the trees is
    safe. The map number picks the pieces of the groves and draws the mine.
+10. The Last Cart: it begins where level 9 ended, at home in the hollow tree.
+   A lift in the trunk goes down to an old mine, whose only way out is a cart.
+   The line has two holes, the gate of its tunnel is shut and its brake is
+   locked. In the deep mine are one rail, the key of the brake and a lever that
+   frees the lift to go up to the tree tops, where the other rail is: cross them
+   and pipes and chutes carry you down to the river. A ride on a log (Space hops
+   the boulders) leads to the winch house with the lever of the gate, and a hatch
+   drops back to the line. Up lays a rail. Then the cart runs straight out of the
+   mine, through the cliff and over a wooden bridge that falls behind it. The map
+   number changes the order of the pieces of both rides; the map itself is always
+   the same. `make check-escape` plays it.
 
 ### The rooms of levels 6 to 8
 
@@ -104,6 +115,9 @@ START_LEVEL=2 make run
 A new game from the main menu starts at that level too. The web version has no
 environment variables, so it always starts at level 1.
 
+In both, `J` on the start screen shows a hidden entry to choose the level: Left
+and Right pick it, then Start game.
+
 ## Difficulty
 
 Picked in the start menu.
@@ -137,8 +151,8 @@ and 10.
 Esc: menu (continue, back to the main menu, or exit). R: new map (easy only). Enter: go on after the chest. M: music on/off.
 
 The game starts in full screen, on a menu: start, how to play, difficulty, pet
-(cat or dog), cat color, music volume, language (English, French or Mandarin
-Chinese) or exit (up / down go round the entries, left / right change a value).
+(cat or dog), cat color, music volume, language (English, French, Spanish or
+Mandarin Chinese) or exit (up / down go round the entries, left / right change a value).
 The dog moves and jumps exactly like the cat. Choices are remembered. "How to
 play" gives the goal and what each key does; it is in the pause menu too. Falling
 in the water or the lava freezes the game for 1 second while the cat blinks, then
