@@ -2,11 +2,12 @@ class_name EscapeLevel
 extends StoryLevel
 ## Level 10, the Last Cart: builds what EscapeGenerator laid out and runs it.
 ##
-## The cart waits in the station of an old mine. It does not go until the two
-## holes of its line are filled with the rails found elsewhere, the gate of the
-## tunnel is open and the cat has the key of its brake. `area` says where the cat
-## is: in the "station", the deep "mine", on the "surface", on the "log", in the
-## "cart", or on the "far" cliff at the end.
+## The cat starts where level 9 ended, in the hollow tree. The cart waits in the
+## station of the mine under it. It does not go until the two holes of its line are
+## filled with the rails found elsewhere, the gate of the tunnel is open and the
+## cat has the key of its brake. `area` says where the cat is: in the "station",
+## the deep "mine", on the "surface", in the "canopy", on the "log", in the "cart",
+## or on the "far" cliff at the end.
 
 const T := Art.TILE
 const HOP_SECONDS := 0.35
@@ -17,8 +18,9 @@ const SKY_HIGH := Color("78cbe6")
 const SKY_LOW := Color("e6fbdc")
 const SPOT_NEAR := 80.0
 # Where the cat comes back to: column and floor row.
-const CHECKPOINTS := [[22, 24], [18, 31], [29, 31], [41, 31], [49, 31], [6, 24],
-	[12, 12], [18, 12], [26, 12], [34, 9], [81, 12], [87, 24]]
+const CHECKPOINTS := [[6, 12], [12, 12], [18, 12], [26, 12], [34, 9], [81, 12], [87, 24],
+	[11, 24], [22, 24], [18, 31], [29, 31], [41, 31], [49, 31],
+	[11, -10], [17, -10], [30, -10], [42, -10], [46, -14], [57, -14], [72, -14]]
 
 var area := ""
 var carried := 0          # rails in the cat's paws
@@ -38,6 +40,11 @@ var _cart: EscapeRide
 var _pieces: Array[RailPiece] = []
 var _spots: Array[RailSpot] = []
 var _key: JungleParts.Key
+var _lift: TreeLift
+var _canopy: Canopy
+var _spiders: Array[Spider] = []    # of the grid and the canopy
+var _freed := false      # has the lever of the lift been pulled?
+var _greeted := false
 var _fish: Array[JungleParts.Fish] = []
 var _water: Node2D
 var _scenery: Node2D
@@ -66,7 +73,7 @@ static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Es
 	level._data = plan.escape
 	level._on_coin = on_coin
 	level.process_physics_priority = 5    # after the cat has moved, before Main
-	level.spawn = Vector2((EscapeGenerator.START + 0.5) * T, EscapeGenerator.STATION * T)
+	level.spawn = Vector2((EscapeGenerator.START + 0.5) * T, EscapeGenerator.GROUND * T)
 	level._river = Vector2(EscapeGenerator.RIVER * T,
 		EscapeGenerator.DOCK * T + EscapeGenerator.WATER_BELOW)
 	level._track = CartTrack.new(plan.escape.river)
@@ -80,16 +87,16 @@ func give(player: Cat) -> void:
 
 
 func spiders() -> Array[Spider]:
-	return _world.spiders
+	return _spiders
 
 
 func hurts(body: Rect2) -> bool:
-	return area != "log" and area != "cart" and _world.hurts(body)
+	return area != "log" and area != "cart" and (_world.hurts(body) or _canopy.hurts(body))
 
 
 ## Into the water: the pools and the river.
 func fell(at: Vector2) -> bool:
-	if area == "log" or area == "cart" or _hop >= 0:
+	if area == "log" or area == "cart" or _hop >= 0 or _canopy.flying or _lift.riding:
 		return false
 	for pool: Array in _data.pools:
 		var water: float = pool[2] * T + EscapeGenerator.WATER_BELOW
@@ -116,6 +123,8 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 ## Nothing on a ride kills, but the clock can.
 func reset() -> void:
 	_world.reset()
+	_lift.reset()
+	_canopy.reset()
 	_hop = -1.0
 	_landed = 0.0
 	cat.unride()
@@ -143,7 +152,7 @@ func move_view(delta: float) -> void:
 	_blend = minf(1.0, _blend + delta / _blend_seconds)
 	if area == "log" or area == "cart":
 		return
-	if cat.is_on_floor():
+	if cat.is_on_floor() or _lift.riding:
 		_view_target = cat.position.y - 100
 	_view_y = lerpf(_view_y, _within(_view_target), 1.0 - exp(-6.0 * delta))
 	# A long fall or a high jump must not leave the screen.
@@ -183,6 +192,9 @@ func _physics_process(delta: float) -> void:
 	if cat == null:
 		return
 	_refused -= delta
+	if not _greeted and cat.state == Cat.Mood.PLAYING:
+		_greeted = true
+		told.emit("ESCAPE_START")
 	_scenery.queue_redraw()
 	_checklist.queue_redraw()
 	if _hop >= 0:
@@ -200,8 +212,21 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_walking(delta: float) -> void:
+	# The lift and the great cannon move the cat themselves.
+	_lift.step(cat, delta)
+	# A shot of the cannon before may bring the cat down beyond the rail: the great
+	# one must not send it away without.
+	_canopy.armed = not _pieces[1].visible
+	_canopy.step(cat, delta)
+	if _world.pulled(EscapeGenerator.LIFT_WIRE) and not _freed:
+		_freed = true
+		_lift.freed = true
+		told.emit("LIFT_FREED")
+
 	var now := "station"
-	if cat.position.y > (EscapeGenerator.STATION + 1.5) * T:
+	if cat.position.y < 0:
+		now = "canopy"
+	elif cat.position.y > (EscapeGenerator.STATION + 1.5) * T:
 		now = "mine"
 	elif cat.position.y < (EscapeGenerator.EARTH - 1) * T:
 		now = "surface"
@@ -258,7 +283,7 @@ func _enter(now: String) -> void:
 	if now == area:
 		return
 	area = now
-	Sound.start_music("music" if area in ["surface", "log"] else "cave_music")
+	Sound.start_music("music" if area in ["surface", "canopy", "log"] else "cave_music")
 
 
 # ---------------------------------------------------------------------- the log
@@ -383,7 +408,7 @@ func _within(y: float) -> float:
 	if area == "far":
 		return y
 	var half := get_viewport_rect().size.y / 2.0 if is_inside_tree() else 360.0
-	return clampf(y, half, EscapeGenerator.HIGH * T - half)
+	return clampf(y, (EscapeGenerator.CANOPY - 12) * T + half, EscapeGenerator.HIGH * T - half)
 
 
 # --------------------------------------------------------------------- building
@@ -408,12 +433,13 @@ func _build(on_chest: Callable) -> void:
 	_scenery = _layer(-40, _draw_hills)
 	_world = EscapeCave.create_escape(_plan, _on_coin)
 	add_child(_world)
+	_build_tree()
 	# The water of the pools is behind the cat; the river hides the keel of the log.
 	_water = _layer(1, _draw_water)
 
 	# The edges of the map.
 	for x: float in [2 * T - 20, (EscapeGenerator.WIDE - 2) * T]:
-		add_child(CastleParts.box(Rect2(x, -6 * T, 20, (EscapeGenerator.GROUND + 6) * T), false))
+		add_child(CastleParts.box(Rect2(x, -30 * T, 20, (EscapeGenerator.GROUND + 30) * T), false))
 
 	_new_log()
 	_new_cart()
@@ -516,6 +542,63 @@ func _build_winch_house() -> void:
 	hut.queue_redraw()
 
 
+# The hollow tree of level 9, turned to face east, its doors gone and its chest
+# open; over it the trunk goes on up to the canopy, with the lift inside.
+func _build_tree() -> void:
+	var ground := EscapeGenerator.GROUND * T
+	var front := EscapeGenerator.HOUSE_FRONT * T
+	var house := JungleHouse.new(Vector2(front, ground), front + 5.0 * T, front + 9.5 * T)
+	house.scale.x = -1.0
+	house.position.x = 2.0 * front
+	add_child(house)
+	var chest := Art.standing("props/chest_open",
+		Vector2(EscapeGenerator.HOUSE_CHEST * T, ground + 4), Chest.ART_SCALE, -7)
+	add_child(chest)
+
+	# The shaft: hollow from the head of the tree down to the station.
+	var middle := (EscapeGenerator.LIFT + 1.5) * T
+	var trunk := _layer(-8, _draw_shaft.bind(middle))
+	trunk.queue_redraw()
+	var floors: Array[float] = [EscapeGenerator.CANOPY * T, ground, EscapeGenerator.STATION * T]
+	_lift = TreeLift.new(floors)
+	_lift.position.x = middle
+	_lift.z_index = -2    # behind the cat
+	add_child(_lift)
+	_canopy = Canopy.new(EscapeGenerator.TREES)
+	add_child(_canopy)
+	_spiders.assign(_world.spiders + _canopy.spiders)
+
+
+func _draw_shaft(node: Node2D, middle: float) -> void:
+	var half := 1.5 * T
+	var top: float = (EscapeGenerator.CANOPY - 4) * T
+	var bottom: float = (EscapeGenerator.STATION - 4) * T
+	var bark := Color("8a5326")
+	var groove := Color("5e3516")
+	var edge := Color("2a170c")
+	# Above the house the bark; its pale wood shows inside.
+	var neck := (EscapeGenerator.GROUND - 3.0) * T
+	node.draw_rect(Rect2(middle - half - 90, top, 2 * half + 180, neck - top), bark)
+	node.draw_rect(Rect2(middle - half, top, 2 * half, bottom - top), Color("3b2414"))
+	for side: float in [-1.0, 1.0]:
+		var x := middle + side * half
+		node.draw_line(Vector2(x, top), Vector2(x, bottom), edge, 12.0)
+		node.draw_line(Vector2(x + side * 90, top), Vector2(x + side * 90, neck), edge, 11.0)
+		for i in 3:
+			var line := x + side * (22.0 + 24.0 * i)
+			var y: float = top + 40.0 * i
+			while y < neck - 200:
+				node.draw_line(Vector2(line, y), Vector2(line + side * 4, y + 150), groove, 8.0)
+				y += 230.0
+	# The crown, where the pulley hangs.
+	for leaf: Array in [["jungle/crown_dark", -2.2, -0.5, 2.0], ["jungle/crown_dark", 2.2, -0.5, 2.0],
+			["jungle/crown_bright", 0.0, -1.6, 1.6]]:
+		var picture := _tex(leaf[0])
+		var size: Vector2 = picture.get_size() * float(leaf[3])
+		node.draw_texture_rect(picture, Rect2(Vector2(middle + leaf[1] * T,
+			top + leaf[2] * T) - size / 2.0, size), false)
+
+
 func _layer(z: int, painter: Callable) -> Node2D:
 	var node := Node2D.new()
 	node.z_index = z
@@ -552,6 +635,11 @@ func _draw_hills(node: Node2D) -> void:
 		while x < view.x + half.x + 100:
 			var shade := Color(1, 1, 1, depth[2])
 			node.draw_texture_rect(picture, Rect2(Vector2(x, top), picture.get_size()), false, shade)
+			if depth[0] != "jungle/far_1":    # and again, up to the canopy
+				for turn in [2, 3, 4, 5]:
+					var at := Rect2(x, top - turn * (picture.get_height() - 1), wide,
+						picture.get_height() * (1.0 if turn % 2 == 0 else -1.0))
+					node.draw_texture_rect(picture, at, false, shade)
 			# The same again above, mirrored, so the trunks do not stop in the sky. (Not
 			# the farthest.) A negative height flips the picture where it is.
 			if depth[0] != "jungle/far_1":

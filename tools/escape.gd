@@ -1,9 +1,10 @@
 extends SceneTree
 ## Plays level 10 by pressing its keys, map after map, to show that it can be
 ## finished:  godot --headless --fixed-fps 60 --path . -s tools/escape.gd -- 4
-## The deep mine first (lever of the shaft, first rail, key), then up, the second
-## rail, the log, the lever of the tunnel, down the hatch, both holes of the line,
-## and the cart to the chest. A death is a failure: the route knows the way.
+## From the hollow tree down the lift; the deep mine (lever of the lift, first rail,
+## key), then up through the tree to the tree tops and the second rail, the great
+## cannon to the dock, the log, the lever of the tunnel, down the hatch, both holes
+## of the line, and the cart to the chest. A death is a failure: the route knows the way.
 ##
 ## With a window, `-- shots FOLDER` takes pictures of one map on the way.
 
@@ -90,9 +91,11 @@ func _play_map(seed_value: int) -> bool:
 func _route() -> Array:
 	return [
 		["start", ["picture", "start"]],
+		["the lift down", ["walk", 9.5], ["picture", "house"], ["lift", "move_down", 24],
+			["picture", "station"]],
 		["down the hole", ["walk", 15.5], ["down"], ["down"], ["floor", 31],
 			["picture", "deep"]],
-		["lever of the shaft", ["walk", 10.5], ["use"], ["pulled", 0]],
+		["lever of the lift", ["walk", 10.5], ["use"], ["pulled", 1]],
 		["first rail", ["leap", 8.7, 5.2], ["walk", 3.5], ["carried", 1],
 			["hop", 3.5, 2.8], ["walk", 4.7], ["floor", 31], ["leap", 5.3, 9.5]],
 		["the pit", ["walk", 20.0], ["leap", 21.7, 28.0]],
@@ -104,18 +107,20 @@ func _route() -> Array:
 			["walk", 41.5], ["hop", 41.4, 39.8], ["walk", 30.0], ["leap", 27.3, 20.0]],
 		["climb out", ["walk", 13.8], ["hop", 13.8, 13.8], ["hop", 14.4, 15.6],
 			["hop", 15.4, 14.5], ["hop", 14.5, 15.5], ["floor", 24]],
-		["the shaft", ["walk", 6.6], ["picture", "shaft"], ["hop", 6.6, 4.5],
-			["hop", 5.5, 7.0], ["hop", 6.5, 5.0], ["hop", 5.5, 7.0], ["hop", 6.5, 5.0],
-			["hop", 5.5, 7.0], ["floor", 12]],
-		["the surface", ["walk", 12.0], ["picture", "surface"], ["leap", 14.6, 17.6],
-			["hop", 17.6, 19.0], ["walk", 27.0], ["hop", 27.6, 29.5], ["hop", 29.5, 31.6],
-			["hop", 31.6, 32.6], ["floor", 9]],
-		["second rail", ["hop", 33.3, 31.6], ["walk", 29.2], ["hop", 29.2, 27.2],
-			["picture", "rail"], ["walk", 25.8], ["carried", 2], ["walk", 34.0],
-			["floor", 9]],
+		["up the tree", ["walk", 9.5], ["lift", "use", 12], ["lift", "use", -10],
+			["picture", "canopy"]],
+		["the planks", ["leap", 13.7, 17.0], ["leap", 18.7, 22.0], ["picture", "crumble"],
+			["hop", 22.0, 23.2], ["hop", 23.2, 25.8], ["leap", 26.6, 30.0]],
+		["the rope", ["walk", 33.5], ["ferry"], ["picture", "rope"], ["walk", 42.5]],
+		["the springboard", ["spring", 47.6, -14]],
+		["the spider", ["hop", 47.8, 49.8], ["picture", "tree_spider"], ["walk", 55.0],
+			["hop", 55.2, 58.2], ["leap", 58.9, 62.3]],
+		["the cannon", ["cannon", 30.0], ["picture", "far_tree"]],
+		["second rail", ["walk", 73.0], ["carried", 2]],
+		["the great cannon", ["great"], ["floor", 9]],
 		["the log", ["picture", "dock"], ["walk", 36.9], ["area", "log"], ["ride", "log"],
 			["area", "surface"]],
-		["lever of the tunnel", ["walk", 84.5], ["picture", "winch"], ["use"], ["pulled", 1]],
+		["lever of the tunnel", ["walk", 84.5], ["picture", "winch"], ["use"], ["pulled", 0]],
 		["the hatch", ["walk", 87.5], ["down"], ["floor", 24]],
 		["the line", ["walk", 67.0], ["picture", "hole"], ["use"], ["laid", 1],
 			["walk", 45.0], ["use"], ["laid", 2]],
@@ -164,6 +169,16 @@ func _do(op: Array) -> bool:
 		"chest":    # it stops the cat by itself
 			_hold("move_right", true)
 			return await _until(func() -> bool: return main._finished)
+		"lift":
+			return await _lift(op[1], op[2])
+		"ferry":
+			return await _until(func() -> bool: return level._canopy._ferry.along >= 1.0)
+		"spring":
+			return await _spring(op[1], op[2])
+		"cannon":
+			return await _cannon(op[1])
+		"great":
+			return await _great()
 		"picture":
 			await _picture(op[1])
 			return true
@@ -238,6 +253,62 @@ func _wait_bat(way: int) -> bool:
 		if way > 0:
 			return bat._direction > 0 and bat.position.x > 47.4 * TILE
 		return bat._direction < 0 and bat.position.x < 44.6 * TILE)
+
+
+# Waits for the lift to be there, sends it with `key`, and waits for the floor.
+func _lift(key: String, row: int) -> bool:
+	var lift: Node = level._lift
+	if not await _until(func() -> bool:
+			return not lift._moving and absf(lift.height - cat.position.y) < 2):
+		return false
+	await _frames(5)
+	await _press(key)
+	if not lift.riding:
+		_why = "the lift did not go"
+		return false
+	return await _until(func() -> bool:
+		return not lift.riding and absf(cat.position.y - row * TILE) < 6)
+
+
+# Walks right onto the springboard and steers on, to stand at `row`.
+func _spring(to: float, row: int) -> bool:
+	_hold("move_right", true)
+	if not await _until(func() -> bool:
+			return cat.position.x > to * TILE - 40 and cat.is_on_floor() \
+					and absf(cat.position.y - row * TILE) < 6):
+		return false
+	return await _walk(to)
+
+
+# Into the barrel, and fires when it points at `degrees`.
+func _cannon(degrees: float) -> bool:
+	var cannon: Node = level._canopy._cannon
+	_hold("move_right", true)
+	if not await _until(func() -> bool: return cannon.loaded != null):
+		return false
+	_release()
+	await _frames(20)
+	if not await _until(func() -> bool: return absf(cannon.angle - degrees) < 1.5):
+		return false
+	await _press("jump")
+	await _frames(10)
+	return await _until(func() -> bool:    # and has slid to a stop
+		return cat.is_on_floor() and not cat.held and absf(cat.velocity.x) < 20)
+
+
+# Into the great cannon, fires, and lands.
+func _great() -> bool:
+	var canopy: Node = level._canopy
+	_hold("move_right", true)
+	if not await _until(func() -> bool: return canopy._loaded):
+		return false
+	_release()
+	await _frames(20)
+	await _picture("great_cannon")
+	await _press("jump")
+	await _frames(100)
+	await _picture("flight")
+	return await _until(func() -> bool: return not canopy.flying and cat.is_on_floor())
 
 
 # Sets off, hops every gap and ducks under all that hangs, to the end.

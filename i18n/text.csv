@@ -98,3 +98,9 @@ ESCAPE_OUT,Out of the mine at last!,Enfin sortis de la mine !,终于逃出矿井
 SIGN_DOWN,Down: to the deep mine,Bas : vers le fond de la mine,下：去矿井深处
 SIGN_DOCK,The river →,La rivière →,河 →
 SIGN_HATCH,Down: to the cart,Bas : vers le wagonnet,下：去矿车那里
+ESCAPE_START,"Home! Now down to the mine, by the lift","À la maison ! Descendez à la mine par l'ascenseur",回家了！坐升降梯下到矿井
+LIFT_HOUSE,Up: the tree tops   Down: the mine,Haut : la cime   Bas : la mine,上：树顶   下：矿井
+LIFT_STUCK,Down: the mine   (the way up is stuck),Bas : la mine   (la montée est bloquée),下：矿井   （上行卡住了）
+LIFT_STATION,Up: the house,Haut : la maison,上：回屋
+LIFT_CANOPY,Down: the house,Bas : la maison,下：回屋
+LIFT_FREED,The lift can now go up to the tree tops!,L'ascenseur peut maintenant monter à la cime !,升降梯可以上树顶了！

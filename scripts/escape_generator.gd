@@ -1,10 +1,14 @@
 class_name EscapeGenerator
 ## Level 10, the Last Cart: a mine to get out of by cart, once its line is mended.
 ##
-## The whole level is one grid of the characters of CaveRooms (see Cave), in
-## tiles, row 0 at the top: the surface on top, the station of the cart under it,
-## and the deep mine at the bottom. The map is fixed; the map number changes the
-## order of the pieces of the two rides.
+## It begins where level 9 ended, in the hollow tree, where a lift (TreeLift)
+## goes down to the mine and up to the tree tops (Canopy).
+##
+## The ground and what is under it is one grid of the characters of CaveRooms
+## (see Cave), in tiles, row 0 at the top: the surface on top, the station of the
+## cart under it, and the deep mine at the bottom. The canopy is above the grid,
+## at rows below 0. The map is fixed; the map number changes the order of the
+## pieces of the two rides.
 
 const WIDE := 96
 const HIGH := 34
@@ -14,14 +18,19 @@ const DEEP := 31           # of the deep mine
 const GROUND := 12         # of the surface, where it is low
 const EARTH := 15          # above this row the rock is soil and grass
 
-const START := 22          # column where the cat wakes up, in the station
+const CANOPY := -10        # the floor row of the tree tops
+const START := 6           # column where the cat wakes up, in the hollow tree
+const HOUSE_FRONT := 14.5  # its front door, facing east: the tree of level 9, turned round
+const HOUSE_CHEST := 5.0   # where level 9 ended
+const LIFT := 8            # first column of the shaft of the lift, three wide
 const CART := 26           # where the cart waits
 const BROKEN := [44, 66]   # first column of each hole in the line, two tiles wide
 const GATE := 90           # the gate of the tunnel
 
 ## The levers and their gates share these numbers; the plates have the last one.
-const SHAFT_WIRE := 0
-const TUNNEL_WIRE := 1
+## The lever of the lift has no gate.
+const TUNNEL_WIRE := 0
+const LIFT_WIRE := 1
 const PLATE_WIRE := 2
 
 const RIVER := 37          # column where the river starts, at the dock
@@ -43,6 +52,23 @@ const TUNNEL_PIECES := ["----__----", "----====----", "-----___----"]
 const BRIDGE_PIECES := ["----__------", "------___-----", "----==------",
 	"---__----__----"]
 const FAR_CLIFF := 9       # cells of rail on the far cliff, up to the buffer
+
+## The canopy, from the lift eastwards: [column, tiles over its floor, width].
+const TREES := {
+	"boards": [[11, 0, 3], [16, 0, 3], [29, 0, 3], [41.5, 0, 4], [45.5, 4, 10], [48.5, 6, 7],
+		[57, 4, 7], [71, 4, 13], [22.5, 2, 1.5]],
+	"crumbles": [[21, 0, 2], [25, 0, 2]],
+	"ferry": [32.2, 38.8, 2.5, 0],         # its two places, its width
+	"spring": [44.3, 0],
+	"spider": [49.5, 4, 5],
+	"thorns": [59.5, 4, 2],
+	"cannon": [63.0, 4],
+	"great": [82.0, 4],    # far enough for the cat to slide to a stop first
+	"landing": 34.6,                       # the column where its shot comes down
+	"coins": [[12, 0.5], [13.5, 1.5], [15, 2.0], [17, 0.5], [20, 1.6], [24, 1.6], [28, 1.6],
+		[31, 0.5], [34, 0.7], [36, 0.7], [38, 0.7], [44.3, 2.5], [44.3, 3.8], [47, 4.5],
+		[51, 6.5], [53, 6.5], [60.5, 6.0], [66, 6.0], [68, 6.0], [75, 4.5], [79, 4.5]],
+}
 
 
 static func generate(seed_value: int, level: int) -> LevelPlan:
@@ -69,7 +95,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	for cells: Array in grid:
 		plan.cave.append("".join(cells))
 	plan.maze = {
-		"wires": data.wires, "gates": [SHAFT_WIRE, TUNNEL_WIRE], "size": Vector2i(1, 1),
+		"wires": data.wires, "gates": [TUNNEL_WIRE], "size": Vector2i(1, 1),
 	}
 	plan.rooms = [0]
 	plan.escape = data
@@ -78,6 +104,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	var coins := CartTrack.new(data.river).coins().size() + CartTrack.new(data.line).coins().size()
 	for row in plan.cave:
 		coins += row.count("o")
+	coins += TREES.coins.size()
 	for i in coins:
 		plan.coins.append(Vector2.ZERO)
 	return plan
@@ -124,37 +151,30 @@ static func _surface(grid: Array, data: Dictionary) -> void:
 	_put(grid, 20, GROUND - 1, "ssssss")
 	_put(grid, 18, GROUND - 2, "========")
 
-	# Up to the second rail.
+	# A way up to a few coins.
 	_put(grid, 29, 7, "===")
 	_put(grid, 25, 5, "===")
-	# Up to a golden fish.
-	_put(grid, 12, 10, "==")
-	_put(grid, 9, 8, "==")
 
-	for coin: Array in [[13, 11], [14, 11], [15, 10], [16, 10], [17, 11], [19, 9], [21, 9],
-			[23, 9], [25, 11], [28, 10], [29, 10], [30, 10], [30, 6], [27, 4], [34, 8],
+	for coin: Array in [[14, 11], [15, 10], [16, 10], [17, 11], [19, 9], [21, 9],
+			[23, 9], [25, 11], [28, 10], [29, 10], [30, 10], [30, 6], [27, 4], [26, 4], [34, 8],
 			[86, 10], [88, 10]]:
 		_put(grid, coin[0], coin[1], "o")
 
 
-# The station and its line, the shaft up to the surface and the hatch down.
+# The station and its line, the shaft of the lift and the hatch down.
 static func _station(grid: Array, data: Dictionary) -> void:
 	_open(grid, 3, STATION - 4, GATE + 4 - 3, 4)
-	# The shaft, on the left, with its ledges; planks over its head.
-	_open(grid, 3, GROUND, 6, STATION - GROUND)
-	for i in 6:
-		_put(grid, 3 if i % 2 == 0 else 6, STATION - 2 - 2 * i, "===")
+	_open(grid, LIFT, GROUND, 3, STATION - 4 - GROUND)
 	# The hatch: a fall from the winch house into the station, and no way back.
 	_open(grid, 86, GROUND, 3, STATION - 4 - GROUND)
 	_put(grid, 86, GROUND, "===")
 
 	data.wires = {}
-	_gate(grid, data, 10, STATION - 4, SHAFT_WIRE)
 	_gate(grid, data, GATE, STATION - 4, TUNNEL_WIRE)
 	_lever(grid, data, 84, GROUND - 1, TUNNEL_WIRE)
 
-	for coin: Array in [[4, 21], [7, 19], [4, 17], [7, 15], [4, 13], [31, 23], [33, 22],
-			[35, 23], [52, 23], [54, 22], [56, 23], [74, 23], [76, 22], [78, 23]]:
+	for coin: Array in [[4, 22], [5, 22], [12, 23], [31, 23], [33, 22], [35, 23], [52, 23],
+			[54, 22], [56, 23], [74, 23], [76, 22], [78, 23]]:
 		_put(grid, coin[0], coin[1], "o")
 
 
@@ -167,8 +187,8 @@ static func _deep(grid: Array, data: Dictionary) -> void:
 	_put(grid, 15, STATION + 3, "==")
 	_put(grid, 13, STATION + 5, "==")
 
-	# Left: the lever of the shaft, then spikes before the first rail.
-	_lever(grid, data, 10, DEEP - 1, SHAFT_WIRE)
+	# Left: the lever that frees the lift, then spikes before the first rail.
+	_lever(grid, data, 10, DEEP - 1, LIFT_WIRE)
 	_put(grid, 6, DEEP - 1, "^^")
 	_put(grid, 2, DEEP - 2, "==")
 
@@ -192,8 +212,8 @@ static func _deep(grid: Array, data: Dictionary) -> void:
 		_put(grid, coin[0], coin[1], "o")
 
 	data.key = Vector2(60.0, DEEP - 0.5)
-	data.rails = [Vector2(3.5, DEEP - 0.45), Vector2(25.8, 4.55)]
-	data.fish = [Vector2(2.9, DEEP - 2.45), Vector2(9.8, 7.55)]
+	data.rails = [Vector2(3.5, DEEP - 0.45), Vector2(73.0, CANOPY - 4 - 0.45)]
+	data.fish = [Vector2(2.9, DEEP - 2.45), Vector2(23.2, CANOPY - 2 - 0.45)]
 
 
 # A gate as high as the passage, four tiles.

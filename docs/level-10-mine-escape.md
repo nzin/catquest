@@ -1,8 +1,9 @@
 # Level 10: the Last Cart
 
-The cat is at the bottom of an old mine, and the only way out is the cart. The
-line is broken and barred: mend it first, then ride it out of the mine, over a
-wooden bridge through the cliff.
+It begins where level 9 ended: at home, in the hollow tree. A lift in the trunk
+goes down to an old mine, and the only way out of the mine is the cart. The line
+is broken and barred: mend it first, then ride it out of the mine, over a wooden
+bridge through the cliff.
 
 ## The four jobs
 
@@ -11,25 +12,43 @@ The cart does not move until all four are done. A list top left shows them.
 | Job | Where | How |
 | --- | --- | --- |
 | First rail | Deep mine, far left | Over the spikes; lay it in a hole of the line (Up) |
-| Second rail | Surface, high ledges over the river head | Lay it in the other hole |
-| Gate of the tunnel | Winch house, at the end of the river | Lever 2 |
+| Second rail | Tree tops, far end | Lay it in the other hole |
+| Gate of the tunnel | Winch house, at the end of the river | Its lever |
 | Brake of the cart | Deep mine, far right | The key, behind a gate that a plate opens |
 
-One more gate, of the shaft to the surface, is opened by lever 1, down in the
-deep mine. So the mine comes first, then the surface.
+The lift goes down at once, but its way up to the tree tops is stuck: the lever
+in the deep mine frees it. So the mine comes first.
+
+## The lift
+
+`TreeLift` hangs in the trunk and stops in the tree tops, in the house and in the
+station. It comes to the stop the cat stands on; Up and Down send it on.
+
+## The tree tops
+
+`Canopy`, far above the ground, from the parts of level 9: planks over gaps, two
+crumbling planks, the rope conveyor, a springboard, a spider under an upper
+floor, thorns, a cannon, and the second rail. Past it a great cannon flies the cat
+down to the dock of the river; it takes the cat only once the rail is picked up.
+A fall is to the ground (walk back to the lift) or into the river (try again from
+the last floor).
 
 ## The way round
 
 ```
- surface   shaft -> water, spiders, stones -> river head ===log===> winch house
-             |                                                         | hatch
- station   [lever 1 gate]  plank   CART ---hole-------hole-----[lever 2 gate]> out
-                             |
- deep mine  rail <- lever 1 -+-> pit, spiders, bats, plate gate -> key
+ tree tops        lift -> planks, rope, spring, spider, cannons --------.
+                   |                                                    | great cannon
+ ground    home, the lift            dock <-----------------------------'
+                   |                  '===log===> winch house: lever
+                   |                                   | hatch
+ station          lift   plank   CART ---hole-------hole-----[gate]> out
+                          |
+ deep mine  rail <- lever of the lift -+-> pit, spiders, bats, plate gate -> key
 ```
 
-The loop never asks to walk back the way one came: the log ends beside the hatch
-that drops into the station, next to the gate its lever has just opened.
+The loop never asks to walk back the way one came: the great cannon lands by the
+log, and the log ends beside the hatch that drops into the station, next to the
+gate its lever has just opened.
 
 ## The two rides
 
@@ -52,6 +71,7 @@ The map number changes the order of the pieces of both rides.
 | The map: rock, traps, where things are, the two rides | `scripts/escape_generator.gd` |
 | The level: jobs, camera, scenery, water | `scripts/escape_level.gd` |
 | Rock and traps (the Cave of the Ice Caverns, in mine and jungle art) | `scripts/escape_cave.gd` |
+| The lift and the tree tops | `scripts/tree_lift.gd`, `canopy.gd` |
 | What both rides share | `scripts/track_ride.gd` |
 | The log, the cart and the bridge | `scripts/log_ride.gd`, `escape_ride.gd` |
 | Plays the level by its keys | `tools/escape.gd` (`make check-escape`) |
