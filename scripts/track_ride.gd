@@ -30,6 +30,7 @@ var _start := 0.0             # where it waits
 var _stop := 0.0              # where it comes to rest
 var _cruise: float
 var _coins: Array[Sprite2D] = []
+var _held: Array[int] = []    # those taken on this ride, not yet counted
 var _spilled: Array[Dictionary] = []    # {coin, speed, age}
 var _hurt := 0.0
 var _duck := 0.0
@@ -37,6 +38,11 @@ var _lead := 0.0
 var _half_width := 640.0
 var _time := 0.0
 var _art := {}                # what _draw uses, by path: see _tex
+
+
+## The coins counted on an earlier ride on this water, by their number. A new
+## ride on the same water is given the same ones, before it enters the tree.
+var counted := {}
 
 
 func _init(text: String, cruise: float, start: float, stop: float) -> void:
@@ -50,7 +56,9 @@ func _init(text: String, cruise: float, start: float, stop: float) -> void:
 
 func _ready() -> void:
 	for place in track.coins():
-		_coins.append(_coin(place))
+		var coin := _coin(place)
+		coin.visible = not counted.has(_coins.size())
+		_coins.append(coin)
 	coins_total = _coins.size()
 
 
@@ -61,6 +69,14 @@ func board(who: Cat) -> void:
 	_lead = _ahead()
 	_place(1.0)
 	cat.reset_physics_interpolation()
+
+
+## The coins taken have been counted: they will not hang there again.
+func bank() -> void:
+	for i in _held:
+		counted[i] = true
+	_held.clear()
+	coins_taken = 0
 
 
 ## The cat has got off: everything stays where it is.
@@ -152,9 +168,11 @@ func _take_coins() -> void:
 	if state != Run.ROLLING:
 		return
 	var middle := Vector2(cart.x, cart.y - 70.0)
-	for coin in _coins:
+	for i in _coins.size():
+		var coin := _coins[i]
 		if coin.visible and coin.position.distance_to(middle) < 62:
 			coin.visible = false
+			_held.append(i)
 			coins_taken += 1
 			Sound.play("coin", -6)
 			changed.emit()
@@ -167,6 +185,7 @@ func _bump() -> void:
 	Sound.cry(-4)
 	for i in mini(SPILL, coins_taken):
 		coins_taken -= 1
+		_held.pop_back()    # dropped, not counted: it is there on another ride
 		var coin := _coin(Vector2(cart.x, cart.y - 80.0))
 		_spilled.append({"coin": coin, "age": 0.0,
 			"speed": Vector2(-260.0 + 130.0 * i, -620.0 - 90.0 * (i % 2))})

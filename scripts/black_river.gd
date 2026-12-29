@@ -23,7 +23,6 @@ var _darkness: Sprite2D
 var _glints: Node2D
 var _eye := 0.0          # the height the view follows, smoothed over a waterfall
 var _wet := true         # was it on the water a moment ago?
-var _kept := {}          # coins already handed to the level: not to be taken again
 var _deck: Array[CollisionShape2D] = []    # solid once docked: the raft and its stern
 var _west := 0.0         # the walls of the cavern, from this node's origin
 var _east := 0.0
@@ -74,25 +73,18 @@ func dock() -> void:
 		shape.set_deferred("disabled", false)
 
 
-## The coins taken have been counted: they stay taken.
-func bank() -> void:
-	for coin in _coins:
-		if not coin.visible:
-			_kept[coin] = true
-	coins_taken = 0
-
-
 ## Back to where it started, for another ride. Coins not banked hang there again.
 func again() -> void:
 	release()
 	state = Run.WAITING
 	coins_taken = 0
+	_held.clear()
 	_hurt = 0.0
 	for shape in _deck:
 		shape.set_deferred("disabled", true)
 	cart.place(_start)
-	for coin in _coins:
-		coin.visible = not _kept.has(coin)
+	for i in _coins.size():
+		_coins[i].visible = not counted.has(i)
 	_put(Vector2(cart.x, cart.y), 0.0)
 	_light()
 

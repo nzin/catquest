@@ -44,6 +44,7 @@ var _track: CartTrack     # of the river
 var _river: Vector2       # where it starts, at the dock
 var _log: LogRide
 var _old_log: LogRide     # the one left at the landing
+var _log_coins := {}       # counted on the river: no log brings them back
 var _cart: EscapeRide
 var _raft: BlackRiver
 var _pipes: PipeNet
@@ -395,7 +396,7 @@ func _step_log(delta: float) -> void:
 	_landed = 0.0
 	for i in _log.coins_taken:
 		_on_coin.call()
-	_log.coins_taken = 0
+	_log.bank()
 	_log.release()
 	cat.unride()
 	_hop_on = false
@@ -640,6 +641,7 @@ func _new_cart() -> void:
 func _new_log() -> void:
 	_log = LogRide.new(_data.river, 90.0, _track.end - 100.0)
 	_log.position = _river
+	_log.counted = _log_coins
 	_log.changed.connect(func() -> void: coins_changed.emit())
 	add_child(_log)
 
