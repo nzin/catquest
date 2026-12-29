@@ -8,10 +8,12 @@ const WOOD_TOP := 14.0     # pixels of the plank art above where the paws go
 
 var backdrop: Node2D    # all that is behind, to fade away as the cart leaves
 var back: Vector2       # where the cat comes back to after a death, from here
+var cliff := false      # its top stands over the grass: nothing shows past its face
 
 
-static func create_mine(plan: LevelPlan, on_coin: Callable) -> MineCave:
+static func create_mine(plan: LevelPlan, on_coin: Callable, in_cliff := false) -> MineCave:
 	var mine := MineCave.new()
+	mine.cliff = in_cliff
 	mine._plan = plan
 	mine.height = plan.cave.size() * T
 	mine.gate_bars = "mine/stilt"
@@ -49,14 +51,17 @@ func _build_background() -> void:
 	var dark := ColorRect.new()
 	dark.color = Color("1b1612")
 	dark.position = Vector2(-20 * T, 0)    # nothing over the grass
-	dark.size = size + Vector2(40 * T, 12 * T)
+	dark.size = size + Vector2(20 * T if cliff else 40 * T, 12 * T)
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dark.z_index = -22
 	backdrop.add_child(dark)
 
 	for x in range(0, int(size.x), 1024):
 		for y in range(0, int(size.y), 768):
-			_picture_at("mine/wall", Vector2(x, y), 1.0, -21, Color(0.6, 0.55, 0.52))
+			var wall := _picture_at("mine/wall", Vector2(x, y), 1.0, -21, Color(0.6, 0.55, 0.52))
+			if cliff and x + wall.texture.get_width() > size.x:
+				wall.region_enabled = true
+				wall.region_rect = Rect2(0, 0, size.x - x, wall.texture.get_height())
 
 	var random := RandomNumberGenerator.new()
 	random.seed = _plan.seed_value ^ 0x91e
@@ -85,7 +90,7 @@ func _build_background() -> void:
 			x += random.randf_range(3.5, 5.5) * T
 
 
-func _picture_at(path: String, corner: Vector2, size: float, z: int, shade: Color) -> void:
+func _picture_at(path: String, corner: Vector2, size: float, z: int, shade: Color) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = Art.tex(path)
 	sprite.centered = false
@@ -94,6 +99,7 @@ func _picture_at(path: String, corner: Vector2, size: float, z: int, shade: Colo
 	sprite.z_index = z
 	sprite.modulate = shade
 	backdrop.add_child(sprite)
+	return sprite
 
 
 func _draw_rock(column: int, row: int) -> void:

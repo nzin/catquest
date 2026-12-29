@@ -4,9 +4,9 @@ extends StoryLevel
 ## runs it. A home in a hollow tree (JungleHouse) with two locked doors: one key
 ## is at the far end of the trees, the other deep in the mine.
 ##
-## The mine lies under the grass, by the hollow tree: one world, the cat drops down a
-## hole and climbs back, and the camera follows. `area` says where it is: "above",
-## in the "mine", or on the cart "ride" out of it. Main asks `hurts`, `fell`,
+## The mine is in the cliff west of the start: one world, a tube takes the cat from
+## the far end of the trees into the cliff, and the camera follows. `area` says
+## where it is: "above", in the "mine", or on the cart "ride" out of it. Main asks `hurts`, `fell`,
 ## `checkpoint`, `spiders`, and for the camera `move_view` and `view_at`.
 
 const T := Art.TILE
@@ -14,7 +14,6 @@ const VIEW_Y := 360.0          # the view on the floor
 const RIDE_SPEED := 550.0
 const LANDED_SECONDS := 0.4    # landed, before the cat hops out
 const HOP_SECONDS := 0.45
-const LONG_SECONDS := 4.5      # in the air, out of the great cannon
 const DOOR_NEAR := 130.0
 const OUTLINE := Color("2a1638")
 const SKY_HIGH := Color("78cbe6")
@@ -48,13 +47,12 @@ var _spiders: Array[Spider] = []
 var _doors: Array[JungleParts.WoodDoor] = []
 var _fish_above: Array[JungleParts.Fish] = []
 var _fish_below: JungleParts.Fish
+var _east := 0.0               # the face of the cliff, in pixels
+var _tube: TreeSlide           # from the trees into the mine
+var _face: Node2D              # the rock of the cliff, hiding the mine from outside
 var _gold_key: JungleParts.Key
 var _blue_key: JungleParts.Key
 
-var _great: Node2D             # the cannon that fires across the whole jungle
-var _great_hint: Label
-var _loaded := false           # the cat is in it
-var _flight := -1.0            # seconds in the air out of it, or -1
 var _map: MineMap
 var _all_spiders: Array[Spider] = []    # of the floor, the trees and the mine
 var _hop := -1.0               # seconds into the hop out of the cart, or -1
@@ -80,12 +78,14 @@ static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Ju
 	level._plan = plan
 	level._data = plan.jungle
 	level._on_coin = on_coin
+	level._east = plan.jungle.west * T
 	level._random.seed = plan.seed_value ^ 0x70b1
 	level.process_physics_priority = 5    # after the cat has moved, before Main
 	level.spawn = CastleParts.px(plan.spawn_column + 0.5, 0.0)
 	level._build_backdrop()
-	level._build_mine()    # first: the grass goes over its top row
+	level._build_mine()
 	level._build_above(on_chest)
+	level._build_cliff()
 	level._build_hud()
 	level._all_spiders.assign(level._spiders + level._mine.spiders)
 	return level
@@ -101,20 +101,23 @@ func _physics_process(delta: float) -> void:
 	_update_area()
 	_step_above(delta)
 	_step_mine()
+	_face.modulate.a = move_toward(_face.modulate.a, 0.0 if area == "mine" else 1.0,
+		2.0 * delta)
 	_blue_key.step(cat, delta)
 	_fish_below.step(cat, delta)
 
 
-# Down the hole or back on the grass. The water of the clearing is below the
-# ground too, but the mine is not under it.
+# Past the face of the cliff is the mine: only the tube takes the cat there.
 func _update_area() -> void:
-	var now := area
-	if cat.position.y > Art.GROUND_Y + T / 2.0 and cat.position.x > _mine.position.x:
-		now = "mine"
-	elif cat.position.y < Art.GROUND_Y - 1.5 * T \
-			or (cat.is_on_floor() and cat.position.y < Art.GROUND_Y + 8):
-		now = "above"
-	_enter(now)
+	var now := _area_of(cat.position)
+	if now != area:
+		var from := view_at()
+		_enter(now)
+		_glide_from(from, 0.8)
+
+
+func _area_of(at: Vector2) -> String:
+	return "mine" if at.x < _east else "above"
 
 
 func _enter(now: String) -> void:
@@ -140,14 +143,16 @@ func hurts(body: Rect2) -> bool:
 		or _thorns.any(func(t: JungleParts.Thorns) -> bool: return t.hurts(body)))
 
 
-func fell(at: Vector2) -> bool:    # into the water: there is none over the mine
-	return area != "ride" and at.y > Art.GROUND_Y + 60 and at.x < _mine.position.x
+func fell(at: Vector2) -> bool:    # into the water: there is none in the mine
+	return area != "ride" and at.y > Art.GROUND_Y + 60 and at.x > _east
 
 
 ## Where to come back to: the floor at the start of the piece of the trees, the
 ## side of the mine's room the cat came in by, or the last safe spot of the floor.
 func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 	var column := at.x / T
+	if cat.riding:    # in the tube
+		return current
 	if area == "mine":
 		return _mine.position + _mine.back    # the side of the room it came in by
 
@@ -163,7 +168,7 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 		return current
 	var c := floori(column)
 	var wide := range(c - 1, c + 2).all(func(i: int) -> bool:
-		return _plan.elevation_at(i) >= level and not (level == 0 and _is_hole(i)))
+		return _plan.elevation_at(i) >= level)
 	var crate := _plan.crates.any(func(k: Vector2i) -> bool: return absi(k.x - c) <= 1)
 	var spider: bool = _data.spiders.any(func(s: Array) -> bool:
 		return s[1] == level and c >= s[0] - 2 and c <= s[0] + s[2] + 1)
@@ -172,8 +177,7 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 
 ## After a death: the traps are back. Keys, levers and doors stay as they are.
 func reset() -> void:
-	_loaded = false
-	_flight = -1.0
+	_tube.reset()
 	for cannon in _cannons:
 		cannon.reset()
 	for crumble in _crumbles:
@@ -200,7 +204,7 @@ func move_view(delta: float) -> void:
 	_blend = minf(1.0, _blend + delta / _blend_seconds)
 	if area == "ride":
 		return
-	if cat.is_on_floor() or _flight >= 0:
+	if cat.is_on_floor() or _tube.riding:
 		_view_target = cat.position.y - 100
 	var goal := _within(_view_target)
 	_view_y = lerpf(_view_y, goal, 1.0 - exp(-6.0 * delta))
@@ -238,25 +242,23 @@ func _view_of_area() -> Vector2:
 
 func reset_view() -> void:
 	if cat != null and area != "ride":    # just put down on a floor
-		_enter("mine" if cat.position.y > Art.GROUND_Y + T / 2.0 else "above")
+		_enter(_area_of(cat.position))
 	_blend = 1.0
 	_view_target = cat.position.y - 100 if cat != null else spawn.y - 100
 	_view_y = _within(_view_target)
 
 
 func _within(y: float) -> float:
-	if area == "mine":    # down to the bottom of the mine
+	if area == "mine":    # from the top of the cliff to the bottom of the mine
 		var half := get_viewport_rect().size.y / 2.0 if is_inside_tree() else 360.0
-		return clampf(y, VIEW_Y, maxf(VIEW_Y, _mine.position.y + _mine.height - half))
+		var top := _mine.position.y + half
+		return clampf(y, top, maxf(top, _mine.position.y + _mine.height - half))
 	return minf(VIEW_Y, y)
 
 
 # ---------------------------------------------------------------------- above
 
 func _step_above(delta: float) -> void:
-	if _flight >= 0:
-		_fly(delta)
-		return
 	for spring in _springs:
 		spring.step(cat, delta)
 	for cannon in _cannons:
@@ -270,7 +272,7 @@ func _step_above(delta: float) -> void:
 	_gold_key.step(cat, delta)
 	_open_buds()
 	_step_doors()
-	_step_great_cannon()
+	_step_tube(delta)
 
 
 # A springboard of the floor, on its board, is only there once the cat has stood
@@ -304,36 +306,14 @@ func _step_doors() -> void:
 		told.emit("DOOR_NEEDS_KEY")
 
 
-func _step_great_cannon() -> void:
-	if _loaded:
-		_great_hint.visible = true
-		if Input.is_action_just_pressed("jump"):
-			_loaded = false
-			_great_hint.visible = false
-			_flight = 0.0
-			Sound.play("boom")
-	elif absf(cat.position.x - _great.position.x) < 60 \
-			and absf(cat.position.y - _great.position.y) < 40 \
-			and not cat.held and cat.state == Cat.Mood.PLAYING and cat.is_on_floor():
-		_loaded = true
-		cat.hold(_great.position + Vector2(0, -90))
-		Sound.play("lever")
-
-
-# A shot no cannon could make: along a set path, over all the groves.
-func _fly(delta: float) -> void:
-	_flight = minf(_flight + delta, LONG_SECONDS)
-	var t := _flight / LONG_SECONDS
-	var shot: Dictionary = _data.long_shot
-	var at := Vector2(lerpf(shot.from.x, shot.to.x, t),
-		lerpf(shot.from.y, shot.to.y, t) + shot.arc * 4.0 * t * (1.0 - t))
-	cat.fly(CastleParts.px(at.x, at.y))
-	cat.rotation = lerpf(-0.5, 0.5, t)
-	if t >= 1.0:
-		_flight = -1.0
-		cat.rotation = 0.0
-		cat.launch(Vector2(0, 100), false)
-		Sound.play("land")
+# The tube takes the cat only with the key of the trees, as there is no way back,
+# and no more once the cart has left the mine.
+func _step_tube(delta: float) -> void:
+	_tube.armed = keys.gold and _ride.state == CartRide.Run.WAITING
+	_tube.step(cat, delta)
+	if not keys.gold and _refused <= 0 and cat.position.distance_to(_tube.mouth_at()) < 90:
+		_refused = 4.0
+		told.emit("PIPE_NEEDS_KEY")
 
 
 # ------------------------------------------------------------------------ moves
@@ -343,10 +323,11 @@ func _stand(at: Vector2) -> void:
 	cat.respawn(at, false)
 
 
-# The cart waits in the vault, its rails running on under the mine.
+# The cart waits in the vault, its rails running on under the whole level.
 func _park_ride() -> void:
-	_ride = CartRide.new(RIDE_SPEED, true)
-	_ride.position = _mine.position + _data.mine.cart * T - Vector2(0, 18)
+	var at: Vector2 = _mine.position + _data.mine.cart * T - Vector2(0, 18)
+	_ride = CartRide.new(RIDE_SPEED, true, _data.spring_at, Art.GROUND_Y - at.y)
+	_ride.position = at
 	_ride.changed.connect(func() -> void: coins_changed.emit())
 	add_child(_ride)
 
@@ -380,7 +361,7 @@ func _step_ride(delta: float) -> void:
 			cat.unride()
 
 
-# The cat hops out of the cart, towards the castle.
+# The cat hops out of the cart, towards the hollow tree.
 func _step_hop(delta: float) -> void:
 	_hop = minf(_hop + delta, HOP_SECONDS)
 	var t := _hop / HOP_SECONDS
@@ -389,7 +370,7 @@ func _step_hop(delta: float) -> void:
 		_leave_ride()
 
 
-# On foot by the castle gate. The cart stays where it stopped, and planks are put
+# On foot by the hollow tree. The cart stays where it stopped, and planks are put
 # over the hole it came out of.
 func _leave_ride() -> void:
 	var from := view_at()
@@ -400,7 +381,7 @@ func _leave_ride() -> void:
 	for i in taken:
 		_on_coin.call()
 	coins_changed.emit()
-	var at := CastleParts.px(_data.mine_left + JungleGenerator.CHIMNEY - 1.5, 0.0)
+	var at := CastleParts.px(_data.gate + JungleGenerator.WAY_OUT - 1.5, 0.0)
 	var cover := JungleParts.planks(3 * T)
 	cover.position = at
 	cover.z_index = -4
@@ -415,12 +396,6 @@ func _leave_ride() -> void:
 
 
 # ----------------------------------------------------------------------- the mine
-
-# Is this column of the level open to the mine?
-func _is_hole(column: int) -> bool:
-	var local: int = column - _data.mine_left
-	return local >= JungleGenerator.HOLE[0] and local < JungleGenerator.HOLE[1]
-
 
 func _step_mine() -> void:
 	var feet := cat.position - _mine.position
@@ -542,16 +517,17 @@ func _build_mine() -> void:
 	plan.cave = mine.cave
 	plan.maze = mine.maze
 	plan.floors.assign(mine.floors)
-	_mine = MineCave.create_mine(plan, _on_coin)
-	_mine.position = Vector2(_data.mine_left * T, Art.GROUND_Y)
+	_mine = MineCave.create_mine(plan, _on_coin, true)
+	_mine.position = Vector2(0, Art.surface_y(JungleGenerator.MOUTH_H)
+		- MineMaze.floor_of(MineMaze.ENTRANCE.y) * T)
 	add_child(_mine)
 
 	_blue_key = _add_key(_mine, "blue", mine.key * T)
 	_fish_below = _add_fish(_mine, mine.fish * T)
 
-	# The way out on the left is for the cart only: the cat stops where the floor
-	# does.
-	_mine.add_child(CastleParts.box(Rect2(-20, (mine.cart.y - CaveMaze.FLOOR) * T,
+	# The way out on the right is for the cart only: the cat stops at the face of
+	# the cliff.
+	_mine.add_child(CastleParts.box(Rect2(_east, (mine.cart.y - CaveMaze.FLOOR) * T,
 		20, CaveMaze.FLOOR * T), false))
 	_park_ride()
 
@@ -629,8 +605,7 @@ func _build_above(on_chest: Callable) -> void:
 	add_child(_above)
 	LevelBuilder._build_water(_above, _plan, true)
 	# Over the mine its own rock holds the cat up, open where the hole is.
-	LevelBuilder._build_colliders(_above, _plan, true,
-		Vector2i(_data.mine_left, _data.mine_left + MineMaze.TILES_WIDE))
+	LevelBuilder._build_colliders(_above, _plan, true, Vector2i(0, _data.west))
 	_layer(-10, _draw_ground)
 	_trees = _layer(-14, _draw_trees)
 	_decorate()
@@ -673,10 +648,12 @@ func _build_above(on_chest: Callable) -> void:
 	for at: Vector2 in _data.fish:
 		_fish_above.append(_add_fish(_above, CastleParts.px(at.x, at.y)))
 	_gold_key = _add_key(_above, "gold", CastleParts.px(_data.key.x, _data.key.y))
-	_build_great_cannon()
+	_tube = TreeSlide.new(_data.pipe, _on_coin)
+	_tube.post_foot = Art.GROUND_Y
+	_tube.post_from = _east
+	_above.add_child(_tube)
 	_build_gate(on_chest)
 	_build_signs()
-	_layer(-9, _draw_hole)
 
 
 # Wooden signs with an arrow painted on: see JungleGenerator._signs.
@@ -698,8 +675,8 @@ func _build_signs() -> void:
 		outline.joint_mode = Line2D.LINE_JOINT_ROUND
 		arrow.add_child(outline)
 		arrow.position = Vector2(0, -86)    # the middle of the board
-		if data.up or data.down:
-			arrow.rotation = -PI / 2.0 if data.up else PI / 2.0
+		if data.up:
+			arrow.rotation = -PI / 2.0
 			arrow.scale = Vector2(0.9, 0.9)
 		post.add_child(arrow)
 
@@ -734,24 +711,61 @@ func _add_spring(data: Dictionary) -> void:
 	_springs.append(spring)
 
 
-func _build_great_cannon() -> void:
-	_great = Node2D.new()
-	_great.position = CastleParts.px(_data.long_cannon.x, _data.long_cannon.y)
-	_great.z_index = 2
-	var barrel := Sprite2D.new()
-	barrel.texture = Art.tex("jungle/cannon_barrel")
-	barrel.scale = Vector2.ONE * (230.0 / barrel.texture.get_width())
-	barrel.position = Vector2(38, -128)
-	barrel.rotation = deg_to_rad(-38)
-	_great.add_child(barrel)
-	var base := Sprite2D.new()
-	base.texture = Art.tex("jungle/cannon_base")
-	base.scale = Vector2.ONE * (196.0 / base.texture.get_width())
-	base.position.y = -base.texture.get_height() * base.scale.y / 2
-	_great.add_child(base)
-	_great_hint = Cave._hint("CANNON_HINT", 250)
-	_great.add_child(_great_hint)
-	_above.add_child(_great)
+# The cliff as seen from outside: rock over all of the mine that stands above the
+# grass, grass on its top, and a collar where the tube goes in. It fades away once
+# the cat is inside.
+func _build_cliff() -> void:
+	_face = Node2D.new()
+	_face.z_index = 5    # over all that is in the mine
+	_face.draw.connect(_draw_cliff)
+	add_child(_face)
+	var corners: Array = _data.pipe.parts[0][1]
+	for i in corners.size() - 1:    # where the tube crosses the face
+		var a := Vector2(corners[i][0], corners[i][1]) * T
+		var b := Vector2(corners[i + 1][0], corners[i + 1][1]) * T
+		if a.x >= _east and b.x < _east:
+			var collar := Sprite2D.new()
+			collar.texture = load("res://art/slide/pipe_collar.svg")
+			collar.centered = false
+			collar.offset = Vector2(-20, -72)
+			collar.position = a.lerp(b, (a.x - _east) / (a.x - b.x)) + Vector2(0, -36)
+			collar.rotation = (a - b).angle()
+			collar.scale = Vector2(1.5, 1.25)
+			_face.add_child(collar)
+
+
+func _draw_cliff() -> void:
+	var top := _mine.position.y
+	var columns: int = _data.west
+	var rows := roundi((Art.GROUND_Y - top) / T) + 3    # to below the screen
+	for column in range(-12, columns):
+		for row in rows:
+			var name := "center_01" if posmod(column + 2 * row, 3) else "center_04"
+			if column == columns - 1:
+				name = "top_right" if row == 0 else "right_edge"
+			elif row == 0:
+				name = "top_edge"
+			_face.draw_texture_rect(_tex("mine/rock_" + name),
+				Rect2(column * T, top + row * T, T, T), false, MineCave.ROCK_TINT)
+	var tops: Array[Texture2D] = [_tex("jungle/ground_top_1"), _tex("jungle/ground_top_2")]
+	for column in range(-12, columns, 2):
+		_face.draw_texture_rect_region(tops[posmod(column / 2, 2)],
+			Rect2(column * T, top - 40, 2 * T, T), Rect2(0, 0, 512, 256))
+	# Tufts with vines hanging from them, so that it is not a bare wall.
+	var random := RandomNumberGenerator.new()
+	random.seed = _plan.seed_value ^ 0xc11f
+	var vine := _tex("jungle/vine_straight")
+	var leaves := _tex("jungle/leaves_dark")
+	for i in 11:
+		# Down to the foot, and close to the edge: that is what the start shows.
+		var at := Vector2(_east - (1.1 + (i * 3) % 7 * 0.8 + random.randf()) * T,
+			top + lerpf(1.0, 9.5, i / 10.0) * T)
+		var hang := vine.get_size() * random.randf_range(0.25, 0.45)
+		hang *= minf(1.0, (Art.GROUND_Y - at.y) / hang.y)
+		_face.draw_texture_rect(vine, Rect2(at - Vector2(hang.x / 2.0, 0), hang), false)
+		var tuft := leaves.get_size() * random.randf_range(0.25, 0.35)
+		_face.draw_texture_rect(leaves, Rect2(at - tuft / 2.0, tuft), false,
+			Color(0.8, 0.88, 0.8))
 
 
 func _build_gate(on_chest: Callable) -> void:
@@ -801,30 +815,16 @@ func _tex(path: String) -> Texture2D:
 func _draw_ground(node: Node2D) -> void:
 	var tops: Array[Texture2D] = [_tex("jungle/ground_top_1"), _tex("jungle/ground_top_2")]
 	var fill := _tex("jungle/ground_fill")
-	for column in _plan.width():
+	for column in range(_data.west, _plan.width()):
 		var h := _plan.elevation_at(column)
 		if h == LevelPlan.GAP:
 			continue
 		var x := column * T
 		var y := Art.surface_y(h)
 		var half := Rect2((column % 2) * 256.0, 0, 256, 256)
-		# Over the mine the earth stops at the grass: its rooms are below.
-		var over_mine: bool = column >= _data.mine_left \
-			and column <= _data.mine_left + JungleGenerator.CHIMNEY + 1
-		if h == 0 and _is_hole(column):
-			continue
-		for row in range(1, h + (1 if over_mine else 5)):
+		for row in range(1, h + 5):
 			node.draw_texture_rect_region(fill, Rect2(x, y + row * T - 10, T, T), half)
 		node.draw_texture_rect_region(tops[(column / 2) % 2], Rect2(x, y - 10, T, T), half)
-
-
-# The timbers round the hole of the mine.
-func _draw_hole(node: Node2D) -> void:
-	var stilt := _tex("mine/stilt")
-	var left: float = (_data.mine_left + JungleGenerator.HOLE[0]) * T
-	var right: float = (_data.mine_left + JungleGenerator.HOLE[1]) * T
-	for x: float in [left - 14, right - 8]:
-		node.draw_texture_rect(stilt, Rect2(x, Art.GROUND_Y - 34, 22, 34 + T), false)
 
 
 # Under the trees: a trunk and leaves below each floor where a piece begins,
@@ -900,16 +900,15 @@ func _decorate() -> void:
 		["jungle/ground_leaves", 0.6], ["jungle/flower_1", 0.28], ["jungle/flower_2", 0.28],
 		["jungle/flower_3", 0.28], ["jungle/rock_7", 0.45], ["jungle/rock_9", 0.4],
 		["jungle/rock_5", 0.35], ["jungle/log", 0.45]]
-	var hole: float = _data.mine_left + JungleGenerator.HOLE[0] + 1
-	var way_out: float = _data.mine_left + JungleGenerator.CHIMNEY
-	for column in range(1, _data.gate + 8):
+	var way_out: float = _data.gate + JungleGenerator.WAY_OUT
+	for column in range(_data.west + 1, _data.gate + 8):
 		var h := _plan.elevation_at(column)
 		if h == LevelPlan.GAP or _plan.elevation_at(column - 1) != h \
 				or _plan.elevation_at(column + 1) != h:
 			continue
 		var crate := _plan.crates.any(func(k: Vector2i) -> bool:
 			return absi(k.x - column) <= 1)
-		var bare := absf(column - hole) > 2 and absf(column - way_out) > 2
+		var bare := absf(column - way_out) > 2
 		if random.randf() < 0.5 and bare and not crate:
 			var plant: Array = plants[random.randi_range(0, plants.size() - 1)]
 			_above.add_child(Art.standing(plant[0], Vector2((column + random.randf()) * T,

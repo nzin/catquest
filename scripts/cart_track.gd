@@ -36,23 +36,20 @@ const PIECES := {
 	"boost": "--",
 }
 
-## Out of the far left of the mine and down, forward under the whole of it, back,
-## then forward again lower still, to where a great spring throws the cart out of
-## the ground. The first leg goes FIRST_WAY, and each one after the other way from
-## the one above, DROP below where that ends.
-const FIRST_WAY := -1.0    # leftwards
-const LEGS := [
-	["dive"],
-	["hop", "gap", "ropes", "beam", "beams"],
-	["plunge", "two_gaps"],
-	["hop_duck", "plunge", "chasm", "duck_hop", "run", "boost"],
-]
-const DROP := 4 * T
-
-# Where the way up and the grass are, from the start of the ride: they fit the
-# mine of level 9 (see MineMaze.CART and JungleGenerator.CHIMNEY).
-const LAUNCH_AT := 105.5 * T
-const SURFACE := -(23 * T - 18.0)
+## The ride is one long run to the right: out of the vault, down under the whole
+## level, to a great spring that throws the cart out of the ground by the hollow
+## tree. Each piece begins and ends with plain rail, so they can be moved about.
+## The ropes come first: they teach the duck for free. How long the run is depends
+## on the map: what is missing is made up with the pieces of EXTRA, then plain
+## rail.
+const RUN := ["dive", "hop", "gap", "ropes", "beam", "beams", "plunge", "two_gaps",
+	"hop_duck", "plunge", "chasm", "duck_hop"]
+const EXTRA := ["gap", "beams", "hop", "two_gaps", "ropes", "beam"]
+const LAST := "boost"
+## The spring is this far short of the end of the rail, in tiles.
+const PAST_SPRING := 0.7
+## To the spring, when the ride is on its own (`make cart`).
+const TRIAL := 250.0
 
 var cells := ""
 var end := 0.0       # where the rail stops
@@ -69,18 +66,24 @@ static func ride(names: Array) -> CartTrack:
 	return CartTrack.new(text)
 
 
-## The track of each leg.
-static func legs() -> Array[CartTrack]:
-	var found: Array[CartTrack] = []
-	for names: Array in LEGS:
-		found.append(ride(names))
-	return found
+## The whole ride, its spring `tiles` from where the cart waits.
+static func to_spring(tiles := TRIAL) -> CartTrack:
+	var names: Array = RUN.duplicate()
+	var left := ceili(tiles + PAST_SPRING) - PIECES[LAST].length()
+	for name: String in RUN:
+		left -= PIECES[name].length()
+	assert(left >= 0, "no room for the ride")
+	for name: String in EXTRA:
+		if PIECES[name].length() <= left:
+			names.append(name)
+			left -= PIECES[name].length()
+	var track := ride(names)
+	return CartTrack.new(track.cells + "-".repeat(left) + PIECES[LAST])
 
 
-## How many coins hang along the whole ride.
-static func coin_count() -> int:
-	return legs().reduce(func(sum: int, leg: CartTrack) -> int:
-		return sum + leg.coins().size(), 0)
+## How many coins hang along the ride to a spring `tiles` away.
+static func coin_count(tiles := TRIAL) -> int:
+	return to_spring(tiles).coins().size()
 
 
 func _init(text: String) -> void:

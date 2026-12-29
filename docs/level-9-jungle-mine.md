@@ -1,7 +1,8 @@
 # Level 9: the Jungle and the Mine (plan)
 
 The cat walks through the jungle to a home in a hollow tree with two locked doors. One key is
-high in the trees, the other deep in a mine. Either can be fetched first.
+high in the trees, the other deep in a mine. The way goes through the trees first, then
+through the mine.
 
 Status: the whole level is built and playable (`START_LEVEL=9 make run`), and
 `make check-jungle` plays it by its keys. It has not been tuned by a person yet.
@@ -11,16 +12,16 @@ Numbers are starting values.
 
 | Subject | Choice |
 | --- | --- |
-| Shape | A floor leading to the hollow tree, with one loop above and one below |
-| Entries | An open shaft and the giant tree, both by the hollow tree: no long walk back |
-| Mine | In the soil under the hollow tree, one world: drop in, climb out, no fade |
+| Shape | One path: the floor east, the trees west, the mine down, the cart east |
+| Way into the trees | The giant tree, by the hollow tree |
+| Mine | In a cliff west of the start, one world: in by a tube, out by the cart |
 | Mine map | Small, top right, only underground, rooms shown once visited |
 | Jungle | Three themed groves joined by rope conveyors; the key is in the third |
 | Falling from the trees | Safe: the cat only loses height |
 | Mine | A maze like that of level 8, drawn from the map number |
 | Minecart | The way out, with the mine key: it rolls by itself, jump and duck |
-| Cart route | Out of the far left of the maze, to and fro under it, up by the hollow tree |
-| Big moments | The cart bursts out of the ground; a cannon shot to the hollow tree |
+| Cart route | Out of the bottom right of the maze, east under everything, up by the hollow tree |
+| Big moments | The tube over the start and through the cliff; the cart bursts out of the ground |
 | Danger on the ride | None can kill: a miss costs coins |
 | Difficulty | Teach a thing where it cannot kill, then test it |
 | Secrets | Three golden fish |
@@ -33,25 +34,19 @@ Numbers are starting values.
 ## The map
 
 ```
-            grove 3 (KEY)        grove 2              grove 1
-          cannons + all   ~rope~ tree village ~rope~ springboards
-                |                                          ^
-                |  cannon shot                             | giant tree
-                +-------------------------------------+    |
-                                                      v    |
-  start ==== floor: clearing ===== under the trees ==> [hole] tree HOLLOW [door][door] chest
- -------------------------------------------------------------| |------- ^ ------------
-          MINE   maze of 6 x 3 rooms              way in (top right)        |
-                                                                            |
-    +-<- dive --- vault (KEY, cart), bottom left                            |
-    +--->---- leg 2 ---->----+                                              |
-          +----<---- leg 3 --+                                              |
-          +----------------->---- leg 4, great spring ----------------------+
+ |        |
+ |       <=== tube === grove 3 (KEY) ~rope~ grove 2 ~rope~ grove 1
+ |  MINE  |                                                   ^ giant tree
+ |  5 x 4 |  start ==== floor: clearing ==== under the trees =+== tree HOLLOW [door][door] chest
+ |--------|----------------------------------------------------------------^---------------
+ |   cart >>>>>>>>>>>>>>>>>>>>>>>> the ride, under everything >>>>>>>>>>>>>>+
+ |--------|
+   the cliff
 ```
 
 The groves run **back** over the floor, from the giant tree towards the start.
-The player walks under them first and sees what is up there, and the cannon shot
-from the third grove crosses the whole jungle back to the hollow tree.
+The player walks under them first and sees what is up there, and the tube from the
+third grove crosses the start and goes into the cliff, in sight from the beginning.
 
 ## Play, part by part
 
@@ -63,13 +58,12 @@ A normal platform level, about 120 tiles.
   warms up the player and is the only deadly part of the floor.
 - **Under the trees:** terraces, crates and coins, **no water and no spiders**, so
   that a fall from any grove is harmless. Ledges above are out of jumping reach.
-- **By the hollow tree:** the hole of the mine, the giant tree with its springboard and
-  the two doors, close together. A short look at the doors says what to do.
+- **By the hollow tree:** the giant tree with its springboard and the two doors,
+  close together. A short look at the doors says what to do.
 
 The trees are in sight from the start but cannot be reached from there: **arrow
-signs** on the floor lead right to the giant tree by the hollow tree. One points down
-at the hole of the mine, the last one up at the springboard. The hole is three
-tiles wide: jump it, or drop in.
+signs** on the floor lead right to the giant tree by the hollow tree, the last one
+pointing up at the springboard.
 
 ### 2. The jungle (about 4 to 5 min)
 
@@ -86,34 +80,34 @@ Each grove is three or four pieces, and each teaches one thing.
 - **Way back up:** the second and third groves each have a springboard at floor
   level that is not there until the cat has reached that grove: it then appears
   on its board. A fall costs one bounce, and no grove can be skipped.
-- **The cannon shot:** taking the key, the cat hops into a last big cannon and
-  flies over the three groves to the hollow tree. It is a scripted flight: a real
-  ballistic shot cannot go 100 tiles.
+- **The tube:** past the key, on the last floor, a tube takes the cat over the
+  three groves' worth of floor to the west and through the cliff, into the mine.
+  It does not take a cat without the key, as there is no way back.
 
 ### 3. The mine
 
-The mine lies in the soil under the grass: its top row is the ground the cat
-walks on, and nothing of it shows but the hole. The view follows the cat down.
-Above the floor of the first room, narrow ledges on either side of the hole lead
-back out; down its middle it is a clear drop.
+The mine is in a cliff that closes the west of the map. Its top stands over the
+grass: the floor of the way in is as high as the floors of the groves, and the
+rest goes down into the soil. From outside only the rock of the cliff shows; it
+fades away once the cat is inside, and the view follows the cat down.
 
-It is a maze as in level 8 (`scripts/mine_maze.gd`): 6 rooms by 3, two of them
+It is a maze as in level 8 (`scripts/mine_maze.gd`): 5 rooms by 4, two of them
 two rooms high, with ways up and down and dead ends.
 
 | In the maze | What it does |
 | --- | --- |
-| Way in | The top right room, under the hole |
+| Way in | The top right room, where the tube ends |
 | Three numbered levers | Each opens the gate of its number, somewhere else |
 | Two plate rooms at most | A plate holds the gate of its room for a few seconds |
 | Dangers | Pits, crumbling bridges, bats, spiders, spikes; a death brings the cat back to the side of the room |
 | Two lamp levers | At dead ends far from the way in and from each other; both lamps open the vault |
-| Vault | The far bottom left room: the key, and the cart on its rails |
+| Vault | The bottom right room, the end of the maze: the key, and the cart on its rails |
 | Golden fish | In another dead end, or the farthest room left |
 
-A small map, top right, only underground, shows it as in level 8, rooms once
+A small map, top right, only in the mine, shows it as in level 8, rooms once
 visited and stubs for the ways not taken, with the lamp levers (white diamonds),
-the two lamps over the vault gate, the key, the cart, the golden fish and the way
-out (`scripts/mine_map.gd`). No icicles: there is no ice down a mine.
+the two lamps by the vault gate, the key, the cart, the golden fish and the way
+in (`scripts/mine_map.gd`). No icicles: there is no ice down a mine.
 
 ### 4. The minecart (about 45 s)
 
@@ -128,23 +122,19 @@ sinks the cat into it, under a low beam.
 | Widest gap | 3 tiles |
 | A miss | 5 coins fly out and the cart slows: nothing on the ride kills |
 
-The route is a switchback, all of it really under the level:
+The route is one long run to the right, out of the mine and under the whole level:
+a dive, a hop, another, hanging ropes, a beam, two beams, a plunge, two gaps close
+together, hop and duck close together, a plunge, a wide gap, the last mix, and a
+great spring. The ropes come before the first beam, to learn the duck for free.
+The length depends on the map: what is missing is made up with more of the same
+pieces and plain rail.
 
-1. **Dive:** out of the far left of the maze, leftwards and down eight tiles, to
-   a buffer.
-2. **To the right**, four tiles lower, under the mine: a hop, another, hanging
-   ropes, a beam, two beams.
-3. **Back to the left:** a plunge, two gaps close together.
-4. **Right again**, lower still, all the way to the hollow tree: hop and duck close
-   together, a plunge, a wide gap, the last mix, and a great spring.
-
-The spring throws the cart up the old timbers past the right end of the mine and
-out of the grass between the giant tree and the doors. The cat hops out, the cart
-stays there, and planks cover the hole.
+The spring throws the cart up old timbers and out of the grass between the giant
+tree and the doors. The cat hops out, the cart stays there, and planks cover the
+hole.
 
 A missed hop bounces the cart out of the gap, and a hit beam knocks the cat down:
-both spill coins, and the ride goes on. Hanging ropes come before the first beam,
-to learn the duck for free.
+both spill coins, and the ride goes on.
 
 ### 5. The hollow tree
 
@@ -152,9 +142,9 @@ A home carved inside one giant trunk, cut open, with leaves overhead. The outer
 door is its front door, at the left edge of the trunk, with nothing but open
 ground before it.
 
-The **first key brought opens the outer door, the second the inner one**, whatever
-their order, so the first loop always shows progress. Behind them, the chest. No
-extra fight: the cannon or the cart just before is the finale.
+The **first key opens the outer door, the second the inner one**. The cat arrives
+with both. Behind them, the chest. No
+extra fight: the cart just before is the finale.
 
 ## Keeping it fun
 
@@ -163,7 +153,7 @@ extra fight: the cannon or the cart just before is the finale.
 - **A breather after each test:** conveyor ride, the plain rooms of the maze.
 - **The goal is seen early:** the doors before the loops, the vault and its dark
   lamps on the map once the cat has been beside them.
-- **Each loop ends with a ride**, then the doors open: the reward comes at once.
+- **The level ends with a ride**, then the doors open: the reward comes at once.
 - **Golden fish**, one per area, behind a harder or hidden way. All three give a
   life (medium difficulty).
 
@@ -173,7 +163,8 @@ extra fight: the cannon or the cart just before is the finale.
 | --- | --- |
 | Which 3 or 4 pieces fill each grove, and their order | Grove order and theme |
 | The whole maze of the mine | Its size, its way in and its vault |
-| Where the three fish are | The ride, the hollow tree and the floor clearing |
+| The length of the ride | Its hazards and their order |
+| Where the three fish are | The hollow tree and the floor clearing |
 
 Every piece of a grove is entered and left at the same height, so any order works
 (the rule of the cave rooms of levels 5 to 8). Start with two pieces per slot,
@@ -197,12 +188,17 @@ add more once the level is fun.
 Where the build differs from the plan above:
 
 - The floor is about 270 tiles, not 120: the groves need the room.
+- The mine was under the grass by the hollow tree, entered by a hole, with the
+  cart running to and fro under it, and a great cannon flew the cat from the key
+  of the trees back to the hollow tree. It is now in the cliff west of the start.
 - The giant tree's springboard sits on a board above the floor, so that the cat
   can walk under it to the doors.
 - Each grove has two pieces (one that teaches, one that tests), each picked from
   two.
 - The mine was first a shaft with three branches of hand-drawn rooms; it is now a
   maze drawn from the map number. Its rooms are the verified ones of level 8.
+- The golden fish of the mine cannot be fetched once the cart has left: there is
+  no way back in.
 - No new music or sounds: the mine and the ride use the cave music.
 - Added after the first play: floating islands (the art of levels 3 and 4) over
   the floor at the start. An upper canopy above the groves was tried and taken

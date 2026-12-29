@@ -1,18 +1,15 @@
 class_name CartRide
 extends Node2D
-## The mine cart ride: draws the tracks, carries the cat along them, and ends
-## with a great spring throwing the cart up out of the ground. The first leg
-## starts at this node's origin, the cart facing right; `view` says where the
-## camera should look.
-##
-## Each leg is drawn and ridden as if it went right: the leg's node is mirrored
-## when it goes left. In level 9 (`embedded`) the grass above is the level's own.
+## The mine cart ride: draws the track, carries the cat along it, and ends with a
+## great spring throwing the cart up out of the ground. The track starts at this
+## node's origin and goes right; `view` says where the camera should look.
+## In level 9 (`embedded`) the grass above is the level's own.
 
 signal finished
 signal changed    # a coin taken, or a miss
 signal burst      # through the grass, on the way out
 
-enum Run { WAITING, ROLLING, SWITCHING, FLYING, BRAKING, DONE }
+enum Run { WAITING, ROLLING, FLYING, BRAKING, DONE }
 
 const T := CartTrack.T
 const SPILL := 5              # coins lost at each miss
@@ -20,8 +17,6 @@ const SPILL_SECONDS := 0.9    # they are seen flying off
 const HURT_SECONDS := 1.0     # the cat blinks
 const BEHIND := 4.2           # tiles of screen behind the cart: the rest is ahead
 const SEAT := 30.0            # where the cat sits, above the wheels
-const STOP := 4.0             # short of the end of a leg, against its buffer
-const RESTART := 0.45         # of its speed, as it rolls off after a drop
 # The great spring: it rises gently enough to be followed, peaks this far over
 # the grass, then drifts forwards as it comes down.
 const RISE_GRAVITY := 1200.0
@@ -34,7 +29,7 @@ const WHEEL := 40.0           # across
 const AXLES := 28.0           # either side of the middle
 const RAIL_HIGH := 25.0       # the rail art, sleepers and all
 const BROKEN_HIGH := 38.0     # its broken ends, which bend down
-const STILTS := 3.0 * T       # under the rails: not so long as to cross the next leg
+const STILTS := 3.0 * T       # under the rails
 
 const OUTLINE := Color("2a1638")
 const WARNING := Color("ffc93c")
@@ -45,9 +40,9 @@ const SKY_HIGH := Color("78cbe6")
 const LEAVES := Color("149333")             # above the jungle's canopy
 
 var cat: Cat
-var tracks: Array[CartTrack]
-var track: CartTrack          # of the leg being ridden
-var leg := 0
+var track: CartTrack
+var launch_at: float          # x of the great spring
+var surface: float            # y of the grass over it
 var cart: Cart
 var state := Run.WAITING
 var coins_taken := 0
@@ -56,17 +51,13 @@ var bumps := 0
 var embedded := false
 
 var _cruise: float
-var _origins: Array[Vector2] = []    # where each leg starts
-var _nodes: Array[Node2D] = []       # one a leg, mirrored when it goes left
-var _coins: Array = []               # of each leg, its coin sprites
+var _coins: Array[Sprite2D] = []
 var _hurt := 0.0
 var _spilled: Array[Dictionary] = []    # {coin, speed, age}
 var _duck := 0.0         # 0 upright, 1 down in the cart
 var _turned := 0.0       # how far the wheels have rolled
-var _way := CartTrack.FIRST_WAY    # which way the cart faces
 var _at := Vector2.ZERO  # of the cart, from this node's origin
 var _flight := Vector2.ZERO
-var _switch := 0.0       # seconds into the drop to the next leg
 var _out := false        # above the grass
 var _lead := 0.0         # of the view, ahead of the cart
 var _view_y := 0.0
@@ -76,16 +67,15 @@ var _art := {}           # what _draw uses, by path: see _tex
 var _tunnel: Array[Node2D] = []    # the layers behind the rails
 
 
-func _init(cruise: float, part_of_level := false) -> void:
+## `spring_tiles`: how far along the great spring is. `grass`: the y of the grass
+## over it, from the start of the ride.
+func _init(cruise: float, part_of_level := false, spring_tiles := CartTrack.TRIAL,
+		grass := -(19 * T - 18.0)) -> void:
 	_cruise = cruise
 	embedded = part_of_level
-	tracks = CartTrack.legs()
-	var at := Vector2.ZERO
-	for i in tracks.size():
-		_origins.append(at)
-		var way := _way_of(i)
-		at += Vector2(way * (tracks[i].end - STOP), tracks[i].height(tracks[i].end) + CartTrack.DROP)
-	track = tracks[0]
+	launch_at = spring_tiles * T
+	surface = grass
+	track = CartTrack.to_spring(spring_tiles)
 	cart = Cart.new(track, cruise)
 
 
@@ -94,10 +84,9 @@ func _ready() -> void:
 	if not embedded:
 		_layer(-20, _draw_outside)
 	_layer(-13, _draw_chimney)
-	for i in tracks.size():
-		_build_leg(i)
+	_build_track()
 	_build_cart()
-	_at = _place_of(cart.x, cart.y)
+	_at = Vector2(cart.x, cart.y)
 	_view_y = _at.y - 150.0
 	_show_tunnel(not embedded)
 
@@ -112,7 +101,7 @@ func set_cruise(speed: float) -> void:
 func board(who: Cat) -> void:
 	cat = who
 	cat.ride()
-	cat.face(_way > 0)
+	cat.face(true)
 	_lead = _ahead()
 	_show_tunnel(true)
 	_settle()
@@ -127,8 +116,6 @@ func _physics_process(delta: float) -> void:
 				state = Run.ROLLING
 		Run.ROLLING:
 			_roll(delta)
-		Run.SWITCHING:
-			_drop(delta)
 		Run.FLYING:
 			_fly(delta)
 		Run.BRAKING:
@@ -161,49 +148,34 @@ func where() -> Vector2:
 
 ## How far along the rails, from 0 to 1.
 func progress() -> float:
-	var done := cart.x
-	var whole := 0.0
-	for i in tracks.size():
-		whole += tracks[i].end
-		if i < leg:
-			done += tracks[i].end
-	return 1.0 if state >= Run.FLYING else clampf(done / whole, 0.0, 1.0)
+	return 1.0 if state >= Run.FLYING else clampf(cart.x / track.end, 0.0, 1.0)
 
 
 ## Where the cart will come to rest on the grass: the flight and the braking,
 ## worked out ahead.
 func landing() -> Vector2:
 	var delta := 1.0 / Engine.physics_ticks_per_second
-	var at := Vector2(CartTrack.LAUNCH_AT, _launch_from())
+	var at := Vector2(launch_at, _launch_from())
 	var speed := Vector2(0, _launch_speed())
 	var out := false
-	while not out or speed.y < 0 or at.y < CartTrack.SURFACE:
-		out = out or at.y < CartTrack.SURFACE - T
+	while not out or speed.y < 0 or at.y < surface:
+		out = out or at.y < surface - T
 		speed.y += (RISE_GRAVITY if speed.y < 0 else Cart.GRAVITY) * delta
 		speed.x = DRIFT if out else 0.0
 		at += speed * delta
 	while speed.x > 0:
 		speed.x = move_toward(speed.x, 0.0, BRAKES * delta)
 		at.x += speed.x * delta
-	return Vector2(at.x, CartTrack.SURFACE)
+	return Vector2(at.x, surface)
 
 
-func _place_of(x: float, y: float) -> Vector2:
-	return _origins[leg] + Vector2(_way_of(leg) * x, y)
-
-
-# Which way this leg goes.
-static func _way_of(number: int) -> float:
-	return CartTrack.FIRST_WAY if number % 2 == 0 else -CartTrack.FIRST_WAY
-
-
-# The bottom of the last leg, where the spring is.
+# The bottom of the run, where the spring is.
 func _launch_from() -> float:
-	return _origins[-1].y + tracks[-1].height(tracks[-1].end)
+	return track.height(track.end)
 
 
 func _launch_speed() -> float:
-	return -sqrt(2.0 * RISE_GRAVITY * (_launch_from() - CartTrack.SURFACE + APEX))
+	return -sqrt(2.0 * RISE_GRAVITY * (_launch_from() - surface + APEX))
 
 
 func _roll(delta: float) -> void:
@@ -220,49 +192,14 @@ func _roll(delta: float) -> void:
 		Sound.play("bounce")
 	if events.has("stumble") or events.has("bonk"):
 		_bump()
-	_at = _place_of(cart.x, cart.y)
+	_at = Vector2(cart.x, cart.y)
 
-	if leg < tracks.size() - 1:
-		if cart.x >= track.end - STOP:    # against the buffer: down to the next leg
-			state = Run.SWITCHING
-			_switch = 0.0
-			cart.x = track.end - STOP
-			cart.y = track.height(cart.x)
-			_at = _place_of(cart.x, cart.y)
-			Sound.play("land")
-	elif _way * (_at.x - CartTrack.LAUNCH_AT) >= 0:    # onto the great spring
+	if _at.x >= launch_at:    # onto the great spring
 		state = Run.FLYING
 		_flight = Vector2(0, _launch_speed())
-		_at = Vector2(CartTrack.LAUNCH_AT, _launch_from())
+		_at = Vector2(launch_at, _launch_from())
 		_out = false
 		Sound.play("boom")
-
-
-# The rail tips the cart down to the leg below, which goes the other way.
-func _drop(delta: float) -> void:
-	var from := _origins[leg] + Vector2(_way_of(leg) * (track.end - STOP), track.height(track.end))
-	var seconds := 0.25 + sqrt(2.0 * CartTrack.DROP / Cart.GRAVITY)
-	_switch += delta
-	var fallen := maxf(0.0, _switch - 0.25)    # a moment against the buffer first
-	_at = Vector2(from.x, from.y + minf(CartTrack.DROP, 0.5 * Cart.GRAVITY * fallen * fallen))
-	if _switch >= 0.25:
-		_turn(_way_of(leg + 1))
-	if _switch < seconds:
-		return
-	leg += 1
-	track = tracks[leg]
-	cart = Cart.new(track, _cruise)
-	cart.speed = _cruise * RESTART
-	_at = _place_of(cart.x, cart.y)
-	state = Run.ROLLING
-	Sound.play("land")
-
-
-func _turn(way: float) -> void:
-	if way == _way:
-		return
-	_way = way
-	cat.face(way > 0)
 
 
 func _fly(delta: float) -> void:
@@ -270,17 +207,17 @@ func _fly(delta: float) -> void:
 	_flight.y += (RISE_GRAVITY if _flight.y < 0 else Cart.GRAVITY) * delta
 	_flight.x = DRIFT if _out else 0.0
 	_at += _flight * delta
-	# Through the rock, as high as the floors of the mine, then the grass.
+	# Through layer after layer of rock, then the grass.
 	for row: int in [23, 15, 7, 0]:
-		var floor_y := CartTrack.SURFACE + row * T
+		var floor_y := surface + row * T
 		if _flight.y < 0 and before >= floor_y and _at.y < floor_y:
 			_debris(Vector2(_at.x, floor_y))
 			Sound.play("crumble", -4)
 			if row == 0:
 				burst.emit()
-	_out = _out or _at.y < CartTrack.SURFACE - T
-	if _out and _flight.y > 0 and _at.y >= CartTrack.SURFACE:
-		_at.y = CartTrack.SURFACE
+	_out = _out or _at.y < surface - T
+	if _out and _flight.y > 0 and _at.y >= surface:
+		_at.y = surface
 		state = Run.BRAKING
 		Sound.play("land")
 
@@ -301,7 +238,7 @@ func _bump() -> void:
 	Sound.cry(-4)
 	for i in mini(SPILL, coins_taken):
 		coins_taken -= 1
-		var coin := _coin(_nodes[leg], Vector2(cart.x, cart.y - 80.0))
+		var coin := _coin(self, Vector2(cart.x, cart.y - 80.0))
 		_spilled.append({"coin": coin, "age": 0.0,
 			"speed": Vector2(-260.0 + 130.0 * i, -620.0 - 90.0 * (i % 2))})
 	changed.emit()
@@ -357,10 +294,8 @@ func _place(delta: float) -> void:
 		tilt = atan2(track.height(cart.x + 30) - track.height(cart.x - 30), 60.0)
 	elif state == Run.FLYING and _out:
 		tilt = clampf(_flight.y / 2500.0, -0.3, 0.3)
-	tilt *= _way
 	_body.position = _at
 	_body.rotation = tilt
-	_body.scale.x = _way
 	for wheel in _wheels:
 		wheel.rotation = _turned / (WHEEL / 2.0)
 
@@ -374,7 +309,7 @@ func _place(delta: float) -> void:
 	# The view follows the rails, not the hops.
 	var follow := _at.y
 	if state == Run.ROLLING or state == Run.WAITING:
-		follow = _origins[leg].y + track.height(cart.x + 2 * T)
+		follow = track.height(cart.x + 2 * T)
 	_view_y = lerpf(_view_y, follow - 150.0, 1.0 - exp(-5.0 * delta))
 	_view_y = clampf(_view_y, _at.y - 330.0, _at.y + 120.0)
 	_move_tunnel()
@@ -384,7 +319,7 @@ var _half_width := 640.0
 
 # Where the view goes to, ahead of the cart; over it as it flies.
 func _ahead() -> float:
-	return 0.0 if state >= Run.FLYING else _way * (_half_width - BEHIND * T)
+	return 0.0 if state >= Run.FLYING else _half_width - BEHIND * T
 
 
 # No sliding across the screen when the cat gets in.
@@ -400,7 +335,7 @@ func _take_coins() -> void:
 	if state != Run.ROLLING:
 		return
 	var middle := Vector2(cart.x, cart.y - 70.0)
-	for coin: Sprite2D in _coins[leg]:
+	for coin in _coins:
 		if coin.visible and coin.position.distance_to(middle) < 62:
 			coin.visible = false
 			coins_taken += 1
@@ -438,7 +373,7 @@ func _build_cart() -> void:
 		_wheels.append(_body.get_child(i))
 
 
-# ----------------------------------------------------------------------- the legs
+# ---------------------------------------------------------------------- the rails
 
 func _layer(z: int, painter: Callable, parent: Node = self) -> Node2D:
 	var node := Node2D.new()
@@ -448,20 +383,13 @@ func _layer(z: int, painter: Callable, parent: Node = self) -> Node2D:
 	return node
 
 
-func _build_leg(i: int) -> void:
-	var node := Node2D.new()
-	node.position = _origins[i]
-	node.scale.x = _way_of(i)
-	add_child(node)
-	_nodes.append(node)
-	_layer(-12, _draw_trestle.bind(tracks[i]), node)    # behind the rock of the vault
-	_layer(0, _draw_track.bind(i), node)
-	_layer(3, _draw_hanging.bind(tracks[i]), node)    # in front of the cat
-	var coins: Array[Sprite2D] = []
-	for place in tracks[i].coins():
-		coins.append(_coin(node, place))
-	_coins.append(coins)
-	coins_total += coins.size()
+func _build_track() -> void:
+	_layer(-12, _draw_trestle)    # behind the rock of the vault
+	_layer(0, _draw_track)
+	_layer(3, _draw_hanging)    # in front of the cat
+	for place in track.coins():
+		_coins.append(_coin(self, place))
+	coins_total = _coins.size()
 
 
 # ---------------------------------------------------------------------- behind
@@ -503,7 +431,7 @@ func _move_tunnel() -> void:
 # The margins cover a camera still on its way to this view.
 func _draw_dark(node: Node2D) -> void:
 	var size := get_viewport_rect().size
-	var top := maxf(-500.0, CartTrack.SURFACE - node.position.y)
+	var top := maxf(-500.0, surface - node.position.y)
 	if top < size.y + 500:
 		node.draw_rect(Rect2(-500, top, size.x + 1000, size.y + 500 - top), DARK)
 
@@ -511,7 +439,7 @@ func _draw_dark(node: Node2D) -> void:
 func _draw_far(node: Node2D, pace: float, every: float, shade: Color,
 		pictures: Array) -> void:
 	var width := get_viewport_rect().size.x
-	var cut := CartTrack.SURFACE - node.position.y    # nothing is drawn above it
+	var cut := surface - node.position.y    # nothing is drawn above it
 	var slid := fposmod(node.position.x * pace, every)
 	for turn in range(-2, ceili((width + 500) / every) + 1):
 		for one: Array in pictures:
@@ -537,7 +465,8 @@ func _tex(path: String) -> Texture2D:
 
 
 # Stilts under the rails: none under a gap, so it shows as a hole.
-func _draw_trestle(node: Node2D, on: CartTrack) -> void:
+func _draw_trestle(node: Node2D) -> void:
+	var on := track
 	var stilt := _tex("mine/leg")
 	var brace := _tex("mine/brace")
 	for i in range(0, on.cells.length() - 1, 2):
@@ -556,8 +485,8 @@ func _draw_trestle(node: Node2D, on: CartTrack) -> void:
 
 
 # A piece of rail a tile, sheared to follow the slopes; broken beside a gap.
-func _draw_track(node: Node2D, at_leg: int) -> void:
-	var on := tracks[at_leg]
+func _draw_track(node: Node2D) -> void:
+	var on := track
 	var rails: Array[Texture2D] = [_tex("mine/rail_1"), _tex("mine/rail_2")]
 	var broken_right := _tex("mine/rail_broken_right")
 	var broken_left := _tex("mine/rail_broken_left")
@@ -579,20 +508,16 @@ func _draw_track(node: Node2D, at_leg: int) -> void:
 			Vector2(x, on.height(x))))
 		node.draw_texture_rect(picture, Rect2(-1, -2, T + 2, high), false)
 	node.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# A buffer at each end of the leg; a great spring at the end of the ride.
+	# A buffer where the cart waits, a great spring at the end of the ride.
 	var buffer := _tex("mine/buffer")
 	node.draw_texture_rect(buffer, Rect2(-196, -68, 122, 108), false)
-	if at_leg < tracks.size() - 1:
-		node.draw_set_transform(Vector2(on.end, on.height(on.end)), 0.0, Vector2(-1, 1))
-		node.draw_texture_rect(buffer, Rect2(-196, -68, 122, 108), false)
-		node.draw_set_transform(Vector2.ZERO)
-	else:
-		var spring := _tex("castle/spring_up_1")
-		var size := spring.get_size() * (130.0 / spring.get_width())
-		node.draw_texture_rect(spring, Rect2(Vector2(on.end - 70, on.height(on.end) - 30), size), false)
+	var spring := _tex("castle/spring_up_1")
+	var size := spring.get_size() * (130.0 / spring.get_width())
+	node.draw_texture_rect(spring, Rect2(Vector2(on.end - 70, on.height(on.end) - 30), size), false)
 
 
-func _draw_hanging(node: Node2D, on: CartTrack) -> void:
+func _draw_hanging(node: Node2D) -> void:
+	var on := track
 	var chain := _tex("mine/chain")
 	var plank := _tex("mine/beam")
 	for beam in on.beams:
@@ -629,25 +554,25 @@ func _draw_hanging(node: Node2D, on: CartTrack) -> void:
 func _draw_chimney(node: Node2D) -> void:
 	var stilt := _tex("mine/stilt")
 	var beam := _tex("mine/beam")
-	var top := CartTrack.SURFACE + T
+	var top := surface + T
 	var bottom := _launch_from() + 40.0
-	for x in [CartTrack.LAUNCH_AT - 1.7 * T, CartTrack.LAUNCH_AT + 1.4 * T]:
+	for x in [launch_at - 1.7 * T, launch_at + 1.4 * T]:
 		var y := top
 		while y < bottom:
 			node.draw_texture_rect(stilt, Rect2(x, y, 26, minf(3 * T, bottom - y)), false, TRESTLE)
 			y += 3 * T
 	var y := top + 2 * T
 	while y < bottom - 2 * T:
-		node.draw_texture_rect(beam, Rect2(CartTrack.LAUNCH_AT - 1.8 * T, y, 3.6 * T, 30), false,
+		node.draw_texture_rect(beam, Rect2(launch_at - 1.8 * T, y, 3.6 * T, 30), false,
 			Color(TRESTLE, 0.7))
 		y += 4 * T
 
 
 # The ride on its own: the jungle over the grass.
 func _draw_outside(node: Node2D) -> void:
-	var from := CartTrack.LAUNCH_AT - 30 * T
-	var far := CartTrack.LAUNCH_AT + 30 * T
-	var ground := CartTrack.SURFACE
+	var from := launch_at - 30 * T
+	var far := launch_at + 30 * T
+	var ground := surface
 	var top := ground - 1600.0
 	node.draw_polygon(PackedVector2Array([Vector2(from, top), Vector2(far, top),
 			Vector2(far, ground), Vector2(from, ground)]),

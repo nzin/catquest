@@ -1,15 +1,17 @@
 class_name MineMaze
-## The mine of level 9: a maze like that of level 8 (CaveBigMaze), 6 rooms by 3,
-## under the grass. The top right room is the way in, under the hole. The bottom
-## left one is the vault: the blue key and the cart, behind a gate that opens
-## once both lamps are lit, each by a lever at a far end of the maze. On the way,
-## tall rooms, numbered levers that open gates far from them, pressure plates and
-## dangers. A golden fish hides in a dead end.
+## The mine of level 9: a maze like that of level 8 (CaveBigMaze), 5 rooms by 4,
+## in the cliff west of the start. The top right room is the way in: the tube from
+## the trees ends there. The bottom right one is the vault, the end of the maze:
+## the blue key and the cart, behind a gate that opens once both lamps are lit,
+## each by a lever at a far end of the maze. On the way, tall rooms, numbered
+## levers that open gates far from them, pressure plates and dangers. A golden
+## fish hides in a dead end.
 ##
-## Its row 0 is the ground of the level: the cat walks on it.
+## Its top stands over the grass: the floor of the way in is as high as the trees
+## (see JungleGenerator.MOUTH_H), and the rest goes down into the soil.
 
-const COLUMNS := 6
-const ROWS := 3
+const COLUMNS := 5
+const ROWS := 4
 const TALL := 2          # rooms two cells high
 const LEVERS := 3        # numbered, each for a gate somewhere else
 const PLATES := 2        # rooms with a plate, at most
@@ -17,10 +19,9 @@ const DANGEROUS := 9     # rooms, at most, plate rooms among them
 # No ice down a mine.
 const KINDS := ["maze pits", "maze bridge", "maze bats", "maze spiders", "maze spikes"]
 const ENTRANCE := Vector2i(COLUMNS - 1, 0)
-const VAULT := Vector2i(0, ROWS - 1)
-const HOLE := [11, 14]   # columns of the entrance room open to the sky
-const CART := 4          # column of the vault room
-const KEY := 9
+const VAULT := Vector2i(COLUMNS - 1, ROWS - 1)
+const KEY := 8           # column of the vault room
+const CART := 13         # past the key; its rails go out on the right
 const LAMP_WIRES := [10, 11]    # the levers that light the lamps
 const VAULT_WIRE := 12
 
@@ -53,12 +54,14 @@ static func generate(random: RandomNumberGenerator) -> Dictionary:
 	for index in design.links.size():
 		if design.links[index] & CaveMaze.UP:
 			CaveMaze._draw_way_up(grid, _cell(index), random)
-	_draw_entrance(grid)
 	_place_switches(grid, design, random)
 
+	# Solid all down the face of the cliff, then the way out for the cart.
+	for row in grid.size():
+		grid[row] = grid[row].substr(0, TILES_WIDE - 1) + "#"
 	var bottom := floor_of(VAULT.y)
-	for row in range(bottom - FLOOR, bottom):    # the way out for the cart
-		CaveMaze._put(grid, VAULT, 0, row - (bottom - FLOOR), ".")
+	for row in FLOOR:
+		CaveMaze._put(grid, VAULT, WIDE - 1, row, ".")
 
 	var coins := 0
 	var cave := PackedStringArray()
@@ -71,7 +74,7 @@ static func generate(random: RandomNumberGenerator) -> Dictionary:
 	var lamp_row := bottom - 4
 	return {"cave": cave, "maze": design, "coins": coins,
 		"floors": range(ROWS).map(floor_of),
-		"lamps": [Vector2(WIDE - 2, lamp_row), Vector2(WIDE + 1.5, lamp_row)],
+		"lamps": [Vector2(VAULT.x * WIDE - 2, lamp_row), Vector2(VAULT.x * WIDE + 1.5, lamp_row)],
 		"key": Vector2(VAULT.x * WIDE + KEY + 0.5, bottom - 0.55),
 		"cart": Vector2(VAULT.x * WIDE + CART + 0.5, bottom),
 		"fish": Vector2(hoard.x * WIDE + far + 0.5, floor_of(hoard.y) - 2.7)}
@@ -138,11 +141,11 @@ static func _rooms(design: Dictionary) -> Array[int]:
 
 
 # The lamp levers at dead ends far from the way in and from each other, the vault
-# a dead end entered from the right, and somewhere for the fish.
+# a dead end entered from the left, and somewhere for the fish.
 static func _place_goals(design: Dictionary) -> bool:
 	var vault := _index(VAULT)
 	var start := _index(ENTRANCE)
-	if design.links[vault] != CaveMaze.RIGHT:
+	if design.links[vault] != CaveMaze.LEFT:
 		return false
 	var ends: Array[int] = []
 	for room in _rooms(design):
@@ -184,7 +187,8 @@ static func _place_goals(design: Dictionary) -> bool:
 # lever that can be reached with the gates before it open.
 static func _place_gates(random: RandomNumberGenerator, design: Dictionary) -> bool:
 	var start := _index(ENTRANCE)
-	var vault := _index(VAULT)    # its own gate is on its right
+	var vault := _index(VAULT)
+	var vault_gate := vault - 1    # its own gate is on its left
 	var goals: Array = [vault] + design.lamps
 	var passages := {}    # on the ways to the goals, by their left cell
 	for goal: int in goals:
@@ -193,7 +197,7 @@ static func _place_gates(random: RandomNumberGenerator, design: Dictionary) -> b
 			if absi(cells[i + 1] - cells[i]) == 1:
 				passages[mini(cells[i], cells[i + 1])] = true
 	var closed: Array = []
-	var used := {vault: true, vault + 1: true}    # cells beside a gate
+	var used := {vault_gate: true, vault: true}    # cells beside a gate
 	for passage: int in CaveGenerator._shuffled(passages.keys(), random):
 		if used.has(passage) or used.has(passage + 1):
 			continue
@@ -212,7 +216,7 @@ static func _place_gates(random: RandomNumberGenerator, design: Dictionary) -> b
 	var levers: Array = []
 	var before := {}
 	while not closed.is_empty():
-		var region := CaveBigMaze.reachable(design.links, start, closed + [vault], COLUMNS)
+		var region := CaveBigMaze.reachable(design.links, start, closed + [vault_gate], COLUMNS)
 		if gates.is_empty() and region.size() < 4:
 			return false
 		var border := closed.filter(
@@ -298,17 +302,6 @@ static func _draw_room(grid: Array, design: Dictionary, index: int,
 			CaveMaze._put(grid, cell, column + i, FLOOR - 1, "o")
 
 
-# The hole in the grass, and narrow ledges on either side of it up from the floor
-# of the entrance room: down the middle it is a clear drop.
-static func _draw_entrance(grid: Array) -> void:
-	var left: int = ENTRANCE.x * WIDE + HOLE[0]
-	var floor_row := floor_of(ENTRANCE.y)
-	for row in TOP:
-		CaveRoomMaker._put(grid, left, row, ".".repeat(HOLE[1] - HOLE[0]))
-	for step in range(1, floor_row):
-		CaveRoomMaker._put(grid, left + (0 if step % 2 == 1 else 2), floor_row - step, "=")
-
-
 # The levers and their gates, those of the vault and the lamps, and which tile
 # belongs to which: the numbered ones first, then one for each plate room.
 static func _place_switches(grid: Array, design: Dictionary,
@@ -330,7 +323,7 @@ static func _place_switches(grid: Array, design: Dictionary,
 		gate.call(_cell(design.gates[i]), i)
 	for i in 2:
 		lever.call(design.lamps[i], LAMP_WIRES[i])
-	gate.call(VAULT, VAULT_WIRE)
+	gate.call(VAULT + Vector2i.LEFT, VAULT_WIRE)
 
 	var number := LEVERS
 	for index: int in design.dangers:

@@ -1,7 +1,10 @@
 class_name JungleGenerator
 ## Lays out level 9 from its seed, in tiles: x along the floor, h above it. The
 ## seed picks which pieces fill the groves, draws the maze of the mine, and a few
-## things on the floor; the shape of the level does not change.
+## things on the floor; the shape of the level does not change: from west to
+## east, the mine in its cliff, the start, the floor under the trees and the
+## hollow tree. The way goes east along the floor, west through the trees, down
+## the mine and east again under it all.
 ##
 ## The result is in LevelPlan.jungle, with "route": the way through, in segments
 ## that tools/jungle.gd plays by pressing the keys.
@@ -17,20 +20,22 @@ const BUD_H := 1.5        # the little boards the springboards of the floor sit 
 
 # The hollow tree at the end, from where the floor before it begins.
 const GIANT_SPRING := 0.5
-const LANDING := 9.0      # where the great cannon sets the cat down
 const DOOR_1 := 12.0
 const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
 const DOOR_2 := 17.0
 const CHEST := 21.5
 const END := 23.5
+const WAY_OUT := 3.0      # where the cart bursts out of the ground
 
-# The mine lies under the grass by the hollow tree (MineMaze): its row 0 is the ground
-# the cat walks on. Its way in is near its right end, the cart at its left.
-const MINE_AT := -107             # its left column, from the gate
-# Columns of the mine open to the sky: that of its hole, and past its right end
-# the one the cart is thrown up (see CartTrack.LAUNCH_AT).
-const HOLE := [101, 104]
-const CHIMNEY := 110
+# The mine (MineMaze) fills the west end of the map: its right side is the face of
+# the cliff. The floor of its way in is as high as the floor of the groves.
+const WEST := MineMaze.TILES_WIDE
+const MOUTH_H := BASE_H
+const START := 5          # of the cat, from the cliff
+# The tube from the trees to the mine: [tiles from the cliff, h], after its mouth,
+# over the clearing and into the rock.
+const PIPE := [[29.0, 9.4], [20.0, 8.2], [12.0, 9.4], [5.0, 7.4], [1.5, 5.4],
+	[-1.0, 5.0], [-4.5, 5.0]]
 
 
 static func generate(seed_value: int, level: int) -> LevelPlan:
@@ -42,7 +47,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 
 	var jungle := {"decks": [], "crumbles": [], "thorns": [], "springs": [], "cannons": [],
 		"spiders": [], "coins": [], "ferries": [], "buds": [], "entries": [], "groves": [],
-		"fish": [], "islands": [], "signs": [], "route": {}}
+		"fish": [], "islands": [], "signs": [], "route": {}, "west": WEST}
 	var picks: Array = []
 	var length := 0.0
 	for slots: Array in JunglePieces.GROVES:
@@ -53,19 +58,21 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 		length += ENTRY + names.reduce(func(sum: float, n: String) -> float:
 			return sum + JunglePieces.PIECES[n].w, 0.0)
 	length += 2 * EXIT + 2 * GAP + JunglePieces.KEY_PIECE.w
-	var gate := ceili(length) + CLEARING
+	var gate := WEST + ceili(length) + CLEARING
 	jungle.gate = gate
 
 	_groves(jungle, picks, gate + 2.0)
 	_floor(plan, jungle, random, gate)
+	_pipe(jungle)
 	_gate(jungle, gate)
 	_clearing_islands(jungle, random)
 	_signs(plan, jungle, gate)
 	jungle.mine = MineMaze.generate(random)
-	jungle.mine_left = gate + MINE_AT
+	jungle.spring_at = gate + WAY_OUT - jungle.mine.cart.x    # of the ride, from the cart
 
 	# Coins in the order they count: the ride's are counted with them.
-	var total: int = jungle.coins.size() + jungle.mine.coins + CartTrack.coin_count()
+	var total: int = jungle.coins.size() + jungle.mine.coins \
+		+ CartTrack.coin_count(jungle.spring_at)
 	for i in total:
 		plan.coins.append(Vector2.ZERO)
 	plan.jungle = jungle
@@ -114,9 +121,8 @@ static func _groves(jungle: Dictionary, picks: Array, start: float) -> void:
 				"from": end - 3.0, "to": end})
 			var ops := _place(jungle, JunglePieces.KEY_PIECE, end, grove)
 			jungle.key = Vector2(end - JunglePieces.KEY_AT.x, BASE_H + JunglePieces.KEY_AT.y)
-			jungle.long_cannon = Vector2(end - JunglePieces.LONG_CANNON_AT.x,
-				BASE_H + JunglePieces.LONG_CANNON_AT.y)
-			route.append({"name": "key", "ops": ops + [["long_shot"]]})
+			jungle.mouth = Vector2(end - JunglePieces.PIPE_AT.x, BASE_H + JunglePieces.PIPE_AT.y)
+			route.append({"name": "key", "ops": ops + [["pipe"]]})
 			end -= JunglePieces.KEY_PIECE.w
 		jungle.groves.append({"left": end, "right": start if grove == 0 else jungle.groves[-1].left})
 		jungle.route["grove_%d" % grove] = route
@@ -134,20 +140,23 @@ static func _groves(jungle: Dictionary, picks: Array, start: float) -> void:
 # 3 and 4. They stop well short of the trees: no way to the key from there.
 static func _clearing_islands(jungle: Dictionary, random: RandomNumberGenerator) -> void:
 	for island: Array in [[10, 1.5, 2], [14, 3.0, 2], [18, 4.5, 2], [22, 6.0, 5], [29, 6.0, 5]]:
-		jungle.islands.append({"column": island[0], "elevation": island[1], "width": island[2],
+		var column: int = WEST + island[0]
+		jungle.islands.append({"column": column, "elevation": island[1], "width": island[2],
 			"art": random.randi_range(1, 3)})
 		if island[2] > 2:
 			for i in island[2]:
-				jungle.coins.append(Vector2(island[0] + i + 0.5, island[1] + 0.5))
-	jungle.route.islands = {"name": "islands", "ops": [["hop", 9.6, 11.2], ["hop", 11.8, 14.8],
-		["hop", 15.8, 18.8], ["hop", 19.8, 22.8], ["hop", 27.2, 30.2], ["hop", 33.8, 37.5],
-		["warp", 9.5, 0.0]]}
+				jungle.coins.append(Vector2(column + i + 0.5, island[1] + 0.5))
+	var ops: Array = []
+	for hop: Array in [[9.6, 11.2], [11.8, 14.8], [15.8, 18.8], [19.8, 22.8], [27.2, 30.2],
+			[33.8, 37.5]]:
+		ops.append(["hop", WEST + hop[0], WEST + hop[1]])
+	ops.append(["warp", WEST + 9.5, 0.0])
+	jungle.route.islands = {"name": "islands", "ops": ops}
 
 
 # The trees are seen from the start, but the way up is the giant tree by the
-# tree: arrow signs lead along the floor to it, one pointing down at the hole
-# of the mine and the last one up. They stand on flat ground, clear of crates,
-# low coins and boards.
+# tree: arrow signs lead along the floor to it, the last one pointing up. They
+# stand on flat ground, clear of crates, low coins and boards.
 static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:
 	var clear := func(c: int) -> bool:
 		return range(c - 1, c + 2).all(func(i: int) -> bool:
@@ -155,15 +164,13 @@ static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:
 			and not jungle.coins.any(func(at: Vector2) -> bool:
 				return at.y < 1.7 and absf(at.x - c - 0.5) < 1.0) \
 			and not jungle.buds.any(func(b: Dictionary) -> bool: return absf(b.x - c) < 3.0)
-	var hole: int = gate + MINE_AT + HOLE[0]
-	var wanted: Array = range(8, hole - 8, SIGN_EVERY)
-	wanted.append(hole - 2)
+	var wanted: Array = range(WEST + 8, gate - 10, SIGN_EVERY)
 	wanted.append(gate - 2)
 	for i in wanted.size():
 		for step: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]:
 			if clear.call(wanted[i] + step):
 				jungle.signs.append({"column": wanted[i] + step,
-					"up": i == wanted.size() - 1, "down": i == wanted.size() - 2})
+					"up": i == wanted.size() - 1})
 				break
 
 
@@ -202,29 +209,29 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 		gate: int) -> void:
 	for i in gate + int(END) + 8:
 		plan.ground.append(0)
-	plan.left_wall_column = 6
-	plan.spawn_column = 9
+	plan.left_wall_column = 0    # the far end of the mine
+	plan.spawn_column = WEST + START
 	plan.right_wall_column = gate + int(END)
 
 	# The clearing: water, a step, a crate and a spider.
 	for i in 3:
-		jungle.coins.append(Vector2(10.5 + i, 0.5))
-	for start in [13, 24]:
+		jungle.coins.append(Vector2(WEST + 10.5 + i, 0.5))
+	for start: int in [WEST + 13, WEST + 24]:
 		for i in 2:
 			plan.ground[start + i] = LevelPlan.GAP
 		for dx in [-0.2, 1.0, 2.2]:
 			jungle.coins.append(Vector2(start + dx, 1.6 if dx == 1.0 else 1.1))
 	for i in 3:
-		plan.ground[18 + i] = 1
-		jungle.coins.append(Vector2(18.5 + i, 1.5))
-	plan.crates.append(Vector2i(16, 0))
-	jungle.spiders.append([27.0, 0.0, 8.0])
+		plan.ground[WEST + 18 + i] = 1
+		jungle.coins.append(Vector2(WEST + 18.5 + i, 1.5))
+	plan.crates.append(Vector2i(WEST + 16, 0))
+	jungle.spiders.append([WEST + 27.0, 0.0, 8.0])
 	for i in 4:
-		jungle.coins.append(Vector2(28.5 + i * 1.5, 1.8))
+		jungle.coins.append(Vector2(WEST + 28.5 + i * 1.5, 1.8))
 
 	# Under the trees: steps and crates, and nothing that can hurt.
 	var buds: Array = jungle.buds.map(func(b: Dictionary) -> float: return b.x)
-	var x := CLEARING + 4
+	var x := WEST + CLEARING + 4
 	while x < gate - 14:
 		var width := random.randi_range(3, 5)
 		var clear := buds.all(func(b: float) -> bool: return b < x - 5 or b > x + width + 5)
@@ -244,7 +251,7 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 		x += width + random.randi_range(5, 9)
 
 	# A golden fish over the trees' floor, up a step and a board.
-	var spot := CLEARING + 8
+	var spot := WEST + CLEARING + 8
 	while not range(spot - 2, spot + 8).all(func(c: int) -> bool:
 			return plan.ground[c] == 0 and not plan.crates.has(Vector2i(c, 0)) \
 				and buds.all(func(b: float) -> bool: return absf(b - c) > 5.0)):
@@ -257,17 +264,24 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 		["hop", spot + 2.6, spot + 4.3], ["run", spot + 6.5]]
 
 
+# The tube from the last floor of the trees into the mine, as TreeSlide wants it:
+# corners in tiles of the screen.
+static func _pipe(jungle: Dictionary) -> void:
+	var mouth: Vector2 = jungle.mouth
+	var corners: Array = [mouth, mouth + Vector2(-3.0, 0.2)]
+	for corner: Array in PIPE:
+		corners.append(Vector2(WEST + corner[0], corner[1]))
+	jungle.pipe = {"coins": [], "parts": [["pipe", corners.map(func(at: Vector2) -> Array:
+		return [at.x, Art.surface_y(at.y) / Art.TILE])]]}
+
+
 static func _gate(jungle: Dictionary, gate: int) -> void:
 	# The giant tree: a springboard on a board, high enough to walk under.
 	jungle.springs.append({"x": gate + GIANT_SPRING, "h": BUD_H, "kind": "up", "dir": 1})
 	jungle.decks.append([gate + GIANT_SPRING - 0.8, BUD_H, 1.6])
 	var spring: float = gate + GIANT_SPRING
-	# The flight out of the great cannon.
-	var from: Vector2 = jungle.long_cannon + Vector2(0, 1.2)
-	var to := Vector2(gate + LANDING, 0)
-	jungle.long_shot = {"from": from, "to": to, "arc": 5.0}
 
 	jungle.route.floor = {"name": "floor",
-		"ops": jungle.route.floor_fish + [["travel", gate - 2.5]]}    # past the hole
+		"ops": jungle.route.floor_fish + [["travel", gate - 2.5]]}
 	jungle.route.giant = {"name": "giant tree", "ops": [["travel", spring + 2.0],
 		["bounce", spring + 1.8, spring, gate - 1.0]]}

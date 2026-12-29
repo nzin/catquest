@@ -100,10 +100,10 @@ const PIECES := {
 		"route": [["cannon", 30], ["run", 18.5], ["cannon", 35], ["run", 40]]},
 }
 
-## The last trees of the third grove: up to the key, and the great cannon.
+## The last trees of the third grove: up to the key, and the tube to the mine.
 const KEY_PIECE := {"w": 17.0,
 	"decks": [[0, 0, 4], [4.5, 1.5, 2.5], [8, 3, 9]],
 	"coins": [[3.6, 2.6], [7.4, 4.1], [9, 3.5], [13, 3.5]],
 	"route": [["hop", 2.6, 5.2], ["hop", 6.4, 9.2], ["run", 14]]}
 const KEY_AT := Vector2(11.0, 3.6)
-const LONG_CANNON_AT := Vector2(14.0, 3.0)
+const PIPE_AT := Vector2(15.5, 3.0)     # the mouth of the tube, on the last floor

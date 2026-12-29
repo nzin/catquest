@@ -50,17 +50,17 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
    pressure plate holds open for a few seconds.
 9. The Jungle and the Mine: a home in a hollow tree with two locked doors. One key is at the far
    end of three groves of trees, crossed by springboards, a village of wooden
-   floors and cannons, with rope conveyors between them; a great cannon then
-   flies the cat back to the hollow tree. The other key is in the mine: a maze of 18
-   rooms under the grass, entered by a hole near the hollow tree, as in level 8, with
-   its own small map. Numbered levers open gates elsewhere, plates hold gates for
-   a few seconds, and two more levers, at far ends of the maze, light the lamps
-   that open the vault at its far left. There a mine cart waits: it leaves the
-   mine, runs to and fro under it and bursts up out of the grass (Space hops it,
-   Down ducks; nothing on the ride can kill, a miss costs coins). Either key can
-   be fetched first. Three golden fish are hidden on the way. Floating islands
-   over the floor at the start make an optional way. Falling from the trees is
-   safe. The map number picks the pieces of the groves and draws the mine.
+   floors and cannons, with rope conveyors between them. There a tube carries the
+   cat on west, over the start and through a cliff, into the mine: a maze of 20
+   rooms, 5 by 4, as in level 8, with its own small map. Numbered levers open
+   gates elsewhere, plates hold gates for a few seconds, and two more levers, at
+   far ends of the maze, light the lamps that open the vault at its bottom right.
+   There are the other key and a mine cart: it leaves the mine, runs east under
+   the whole level and bursts up out of the grass by the hollow tree (Space hops
+   it, Down ducks; nothing on the ride can kill, a miss costs coins). Three golden
+   fish are hidden on the way. Floating islands over the floor at the start make
+   an optional way. Falling from the trees is safe. The map number picks the
+   pieces of the groves and draws the mine.
 10. The Last Cart: it begins where level 9 ended, at home in the hollow tree.
    A lift in the trunk goes down to an old mine, whose only way out is a cart.
    The line has two holes, the gate of its tunnel is shut and its brake is
@@ -99,7 +99,7 @@ while.
 Level 9 is assembled by `scripts/jungle_generator.gd`: its trees from the pieces of
 `scripts/jungle_pieces.gd`, two for each grove, each with the way through it, and
 its mine by `scripts/mine_maze.gd`. `make check-jungle` plays whole maps by
-pressing the keys, trees first and mine first, finding its way through the mine
+pressing the keys, the trees and then the mine, finding its way through the mine
 with the same check as in the mazes; run it after changing a piece, the maze, the
 level or how the cat moves. The cart ride can be tried on its own with
 `make cart` (`SPEED=600`, Left and Right change the speed): its track is drawn in
