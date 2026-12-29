@@ -30,7 +30,7 @@ var _start := 0.0             # where it waits
 var _stop := 0.0              # where it comes to rest
 var _cruise: float
 var _coins: Array[Sprite2D] = []
-var _held: Array[int] = []    # those taken on this ride, not yet counted
+var _held: Array[int] = []    # all picked up on this ride, even if knocked away since
 var _spilled: Array[Dictionary] = []    # {coin, speed, age}
 var _hurt := 0.0
 var _duck := 0.0
@@ -40,7 +40,7 @@ var _time := 0.0
 var _art := {}                # what _draw uses, by path: see _tex
 
 
-## The coins counted on an earlier ride on this water, by their number. A new
+## The coins picked up on an earlier ride on this water, by their number. A new
 ## ride on the same water is given the same ones, before it enters the tree.
 var counted := {}
 
@@ -71,7 +71,7 @@ func board(who: Cat) -> void:
 	cat.reset_physics_interpolation()
 
 
-## The coins taken have been counted: they will not hang there again.
+## The coins taken have been counted. None picked up will hang there again.
 func bank() -> void:
 	for i in _held:
 		counted[i] = true
@@ -185,7 +185,6 @@ func _bump() -> void:
 	Sound.cry(-4)
 	for i in mini(SPILL, coins_taken):
 		coins_taken -= 1
-		_held.pop_back()    # dropped, not counted: it is there on another ride
 		var coin := _coin(Vector2(cart.x, cart.y - 80.0))
 		_spilled.append({"coin": coin, "age": 0.0,
 			"speed": Vector2(-260.0 + 130.0 * i, -620.0 - 90.0 * (i % 2))})

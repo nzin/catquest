@@ -44,7 +44,7 @@ var _track: CartTrack     # of the river
 var _river: Vector2       # where it starts, at the dock
 var _log: LogRide
 var _old_log: LogRide     # the one left at the landing
-var _log_coins := {}       # counted on the river: no log brings them back
+var _log_coins := {}       # picked up on the river: no log brings them back
 var _cart: EscapeRide
 var _raft: BlackRiver
 var _pipes: PipeNet
@@ -156,6 +156,12 @@ func reset() -> void:
 	cat.unride()
 	_hint.text = ""
 	_checklist.visible = true
+	if area in ["log", "raft"]:    # what the cat was carrying on the water is kept
+		var ride: TrackRide = _log if area == "log" else _raft
+		for i in ride.coins_taken:
+			_on_coin.call()
+		ride.bank()
+		coins_changed.emit()
 	# Let go first: a freed node still has this frame, and would move the cat back.
 	if area == "log":
 		_log.release()
