@@ -23,6 +23,8 @@ const EDGE := Color("2a170c")
 var riding := false
 var armed := false            # does it take the cat? Not before the rail
 var travelled := 0.0          # along the whole way, in pixels
+var post_foot: float = EscapeGenerator.GROUND * T    # where its posts stand
+var post_from := -INF                                # none to the left of this
 
 var _parts: Array[Dictionary] = []    # {pipe, points, at, start, long}
 var _long := 0.0
@@ -73,7 +75,9 @@ func _ready() -> void:
 		_bulge.width_curve.add_point(point)
 	_bulge.visible = false
 	var mouth := mouth_at()
-	add_child(CastleParts.box(Rect2(mouth.x + 60, mouth.y - 2 * T, 20, 2 * T), false))
+	# No way past the mouth, on whichever side the pipe goes off.
+	var beyond := 60.0 if _parts[0].points[1].x > mouth.x else -80.0
+	add_child(CastleParts.box(Rect2(mouth.x + beyond, mouth.y - 2 * T, 20, 2 * T), false))
 
 
 func _px(corner: Array) -> Vector2:
@@ -256,12 +260,12 @@ func _piece(path: String, at: Vector2, angle: float, offset: Vector2, flip: floa
 
 # A post down to the ground every few tiles of chute.
 func _draw_posts(node: Node2D) -> void:
-	var ground := EscapeGenerator.GROUND * T
+	var ground := post_foot
 	for part in _parts:
 		var along := 1.5 * T
 		while along < part.long:
 			var at: Vector2 = _sample(part, along)[0]
-			if at.y < ground - 2 * T:
+			if at.y < ground - 2 * T and at.x >= post_from:
 				node.draw_line(at, Vector2(at.x, ground), EDGE, 30.0)
 				node.draw_line(at, Vector2(at.x, ground), GROOVE, 20.0)
 			along += 5.0 * T

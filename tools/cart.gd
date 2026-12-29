@@ -50,11 +50,10 @@ func _fail(what: String) -> void:
 # ------------------------------------------------------------- the hazards
 
 func _check_hazards(speed: float) -> void:
-	for leg: RefCounted in _track.legs():
-		_check_leg(leg, speed)
+	_check_track(_track.to_spring(), speed)
 
 
-func _check_leg(track: RefCounted, speed: float) -> void:
+func _check_track(track: RefCounted, speed: float) -> void:
 	var windows := PackedStringArray()
 	for i in track.gaps.size():
 		var gap: Vector2 = track.gaps[i]
@@ -114,11 +113,10 @@ func _misses(track: RefCounted, speed: float, hazard: Vector2, takeoff: float,
 # rails.
 func _check_mashing() -> void:
 	var random := RandomNumberGenerator.new()
-	var tracks: Array = _track.legs()
+	var track: RefCounted = _track.to_spring()
 	var lowest := 0.0
 	for round in 300:
 		random.seed = round
-		var track: RefCounted = tracks[round % tracks.size()]
 		var cart: RefCounted = _cart.new(track, random.randf_range(SPEEDS[0], SPEEDS[-1]))
 		var down := false
 		var steps := 0
@@ -151,12 +149,11 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 	current_scene = trial
 	var ride: Node = trial.ride
 	var takeoffs: Array[float] = []
-	var leg := -1
-	var turns := 0
 	var taken := 0
-	var misses := 0
-	for one: RefCounted in ride.tracks:
-		misses += one.gaps.size() + one.beams.size()
+	var misses: int = ride.track.gaps.size() + ride.track.beams.size()
+	for gap: Vector2 in ride.track.gaps:
+		var found := _takeoffs(ride.track, speed, gap)
+		takeoffs.append(found[found.size() / 2] if not found.is_empty() else gap.x)
 	for i in 3:
 		await physics_frame
 	Input.action_press("jump")
@@ -169,14 +166,6 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 		held += 1
 		if held == 20:
 			Input.action_release("jump")
-		if ride.leg != leg:
-			leg = ride.leg
-			turns += 1
-			takeoffs.clear()
-			next = 0
-			for gap: Vector2 in ride.track.gaps:
-				var found := _takeoffs(ride.track, speed, gap)
-				takeoffs.append(found[found.size() / 2] if not found.is_empty() else gap.x)
 		var x: float = ride.cart.x
 		if plays and ride.state == ride.Run.ROLLING:
 			if next < takeoffs.size() and x >= takeoffs[next]:
@@ -187,9 +176,8 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 				Input.action_press("move_down")
 			else:
 				Input.action_release("move_down")
-		# A picture every few seconds, and at each drop.
-		if not shots.is_empty() and (frames % 150 == 0 or (ride.state == ride.Run.SWITCHING
-				and frames % 12 == 0)):
+		# A picture every few seconds.
+		if not shots.is_empty() and frames % 150 == 0:
 			taken += 1
 			await _picture("%s/cart_%02d.png" % [shots, taken])
 
@@ -202,13 +190,13 @@ func _play(speed: float, plays: bool, shots := "") -> void:
 	var done: bool = ride.state == ride.Run.DONE
 	var expected: int = 0 if plays else misses
 	var at: Vector2 = ride.where()
-	print("ride at %d%s: %s in %.0f s, %d legs, %d bumps, %d/%d coins, landed at %s tiles" % [
+	print("ride at %d%s: %s in %.0f s, %d bumps, %d/%d coins, landed at %s tiles" % [
 		speed, "" if plays else " touching nothing", "out" if done else "STUCK",
-		frames * DT, turns, ride.bumps, ride.coins_taken, ride.coins_total, (at / T).snapped(
+		frames * DT, ride.bumps, ride.coins_taken, ride.coins_total, (at / T).snapped(
 		Vector2(0.1, 0.1))])
-	if not done or ride.bumps != expected or turns != ride.tracks.size():
-		_fail("the ride at %d, %d bumps for %d, last on leg %d at tile %.1f" % [speed,
-			ride.bumps, expected, ride.leg, ride.cart.x / T])
+	if not done or ride.bumps != expected:
+		_fail("the ride at %d, %d bumps for %d, last at tile %.1f" % [speed, ride.bumps,
+			expected, ride.cart.x / T])
 	if at.distance_to(ride.landing()) > 8:
 		_fail("it lands at %s, not at %s" % [at, ride.landing()])
 	trial.queue_free()

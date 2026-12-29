@@ -1,12 +1,12 @@
 extends "res://tools/maze.gd"
 ## Plays level 9 by pressing its keys, map after map, to show that each can be
 ## finished:  godot --headless --fixed-fps 60 --path . -s tools/jungle.gd -- 6
-## It follows the route JungleGenerator wrote down through the groves. In the
-## mine, as tools/maze.gd does in level 8: a death in every dangerous room and the
-## return to the side the cat came in by, then the three numbered levers, those of
-## the lamps, the golden fish, out of the hole and in again, the key and the ride.
-## Then the two doors and the chest. Odd maps do the trees first, even ones the
-## mine. A death starts the piece or lever again.
+## It follows the route JungleGenerator wrote down along the floor and through the
+## groves, to the tube that goes into the mine. There, as tools/maze.gd does in
+## level 8: a death in every dangerous room and the return to the side the cat
+## came in by, then the three numbered levers, those of the lamps, the golden
+## fish, the key and the ride. Then the two doors and the chest. A death starts
+## the piece or lever again.
 ##
 ## With a window, `-- shots FOLDER` takes pictures of one map instead.
 
@@ -79,7 +79,7 @@ func _play_map(seed_value: int) -> bool:
 	var frames := Engine.get_physics_frames()
 	var ok := true
 	var trail := PackedStringArray()
-	for segment: Dictionary in _route(seed_value % 2 == 0):
+	for segment: Dictionary in _route():
 		var tries := 0
 		while ok:
 			var done := await _segment(segment)
@@ -101,8 +101,8 @@ func _play_map(seed_value: int) -> bool:
 	await _frames(30)
 	ok = ok and main._finished
 	var seconds := (Engine.get_physics_frames() - frames) / 60.0
-	print("map %d (%s first): %s in %.0f s, %d deaths, %d/%d coins, %d fish %s" % [seed_value,
-		"mine" if seed_value % 2 == 0 else "trees", "finished" if ok else "FAILED", seconds,
+	print("map %d: %s in %.0f s, %d deaths, %d/%d coins, %d fish %s" % [seed_value,
+		"finished" if ok else "FAILED", seconds,
 		deaths, main._coins, main._plan.coins.size(), level.fish,
 		"" if trail.is_empty() else str(trail)])
 	paused = false
@@ -113,50 +113,26 @@ func _play_map(seed_value: int) -> bool:
 
 # ---------------------------------------------------------------------- the way
 
-func _route(mine_first: bool) -> Array:
+func _route() -> Array:
 	var gate: float = data.gate
 	var generator: Script = load("res://scripts/jungle_generator.gd")
-	var mine: Array = _mine_route()
-	var trees: Array = [data.route.giant]
+	var route: Array = [data.route.islands, data.route.floor, data.route.giant]
 	for grove in 3:
-		trees.append_array(data.route["grove_%d" % grove])
-	var chest := {"name": "chest", "ops": [["travel", gate + generator.CHEST]]}
-	var start: Array = [data.route.islands, data.route.floor]
-	if mine_first:
-		return start + mine + [{"name": "first door",
-			"ops": [["travel", gate + generator.DOOR_1 - 1.0], ["pause", 90]]}] \
-			+ trees + [chest]
-	return start + trees + mine + [chest]
+		route.append_array(data.route["grove_%d" % grove])
+	route.append_array(_mine_route())
+	route.append({"name": "chest", "ops": [["travel", gate + generator.CHEST]]})
+	return route
 
 
-# Down the hole, the levers, the fish, out and in again, the key, the ride.
+# Where the tube ends: the levers, the fish, the key, the ride.
 func _mine_route() -> Array:
 	var maze: GDScript = load("res://scripts/mine_maze.gd")
-	var generator: Script = load("res://scripts/jungle_generator.gd")
-	var left: float = data.mine_left
-	var hole: float = left + generator.HOLE[0]    # of the level
-	var at: float = generator.HOLE[0]             # of the mine
-	var floor_row: int = maze.floor_of(maze.ENTRANCE.y)
-	# From whichever side, over to the left of the hole, then in.
-	var route: Array = [{"name": "the hole", "ops": [["travel", hole - 1.5],
-		["run", hole + 1.5], ["drop_to", floor_row], ["wait_area", "mine"], ["deaths"]]}]
+	var route: Array = [{"name": "the way in", "ops": [["wait_area", "mine"], ["deaths"]]}]
 	for i in maze.LEVERS:
 		route.append({"name": "lever %d" % (i + 1), "ops": [["lever", i]]})
 	for i in 2:
 		route.append({"name": "lamp %d" % (i + 1), "ops": [["lamp", i]]})
 	route.append({"name": "golden fish", "ops": [["fish"]]})
-	# Out by the ledges into daylight, and back down the hole.
-	var out: Array = [["to_entrance", at + 2.0]]
-	out.append(["hop", left + at + 1.9, left + at + 0.5])
-	for i in (floor_row - 2) / 2:
-		out.append(["hop", left + at + 0.6, left + at + 2.5])
-		out.append(["hop", left + at + 2.4, left + at + 0.5])
-	out.append(["hop", left + at + 0.6, left + at + 2.5])
-	out.append(["hop", left + at + 2.6, left + at + 4.5])
-	out.append(["wait_area", "above"])
-	route.append({"name": "climb out", "ops": out})
-	route.append({"name": "drop in", "ops": [["run", hole + 1.5], ["drop_to", floor_row],
-		["wait_area", "mine"]]})
 	route.append({"name": "vault", "ops": [["board"], ["ride"]]})
 	route.append({"name": "daylight", "ops": [["wait_area", "above"]]})
 	return route
@@ -210,15 +186,6 @@ func _try_op(op: Array) -> bool:
 		"drop":
 			await _press_once("move_down")
 			return await _land()
-		"drop_to":    # down to a floor of the mine
-			var floor_y: float = origin.y + op[1] * TILE
-			for i in 20:
-				if cat.position.y > floor_y - 4:
-					return true
-				await _press_once("move_down")
-				if not await _land():
-					return false
-			return false
 		"wait_spider":
 			_release()
 			var spider: Node = level._spiders[op[1]]
@@ -258,18 +225,20 @@ func _try_op(op: Array) -> bool:
 			return await _land(cat.position.x + _way * 2000.0)
 		"ferry":
 			return await _ferry(level._ferries[op[1]])
-		"long_shot":
+		"pipe":
+			var tube: Node = level._tube
 			for i in 600:
-				if cat.held:
+				if tube.riding:
 					break
-				_steer(level._great.position.x)
+				_steer(tube.mouth_at().x, 2.0)
 				if not await _tick():
 					return false
 			_release()
-			await _frames(10)
-			await _press_once("jump")
-			await _picture("flight", 100)
-			return await _wait(func() -> bool: return not cat.held and cat.is_on_floor())
+			if not tube.riding:
+				return false
+			await _picture("tube", 40)
+			return await _wait(func() -> bool:
+				return not tube.riding and cat.is_on_floor() and level.area == "mine")
 		"deaths":    # every dangerous room of the mine, once
 			if _killed:
 				return true
@@ -301,11 +270,6 @@ func _try_op(op: Array) -> bool:
 				await _frames(5)
 			_why = "the fish is out of reach, cat at %s" % (cat.position - origin)
 			return false
-		"to_entrance":
-			var rooms: GDScript = load("res://scripts/mine_maze.gd")
-			_why = await _travel(grid, rooms.ENTRANCE,
-				Vector2(op[1], rooms.floor_of(rooms.ENTRANCE.y)) * TILE)
-			return _why == ""
 		"board":    # the key on the way, then into the cart
 			var rooms: GDScript = load("res://scripts/mine_maze.gd")
 			var mine: Dictionary = data.mine
@@ -353,7 +317,7 @@ func _stroll(x: float, over: bool) -> bool:
 		if jumping == 0:
 			Input.action_release("jump")
 		if cat.is_on_floor() and jumping < -1 and (_spider_ahead(way) \
-				or (over and (_obstacle_ahead(way) or _hole_ahead(way)))):
+				or (over and _obstacle_ahead(way))):
 			Input.action_press("jump")
 			jumping = 24
 		stuck = stuck + 1 if absf(cat.velocity.x) < 5 and cat.is_on_floor() else 0
@@ -381,14 +345,6 @@ func _obstacle_ahead(way: float) -> bool:
 	var h: int = plan.elevation_at(next)
 	return h == -1 or h > roundi((624.0 - cat.position.y) / TILE) \
 		or plan.crates.has(Vector2i(next, roundi((624.0 - cat.position.y) / TILE)))
-
-
-# The hole of the mine is three tiles wide: jumped from its very edge.
-func _hole_ahead(way: float) -> bool:
-	if level.area != "above" or cat.position.y < 600:
-		return false
-	return level._is_hole(floori((cat.position.x + way * 20.0) / TILE)) \
-		and not level._is_hole(floori((cat.position.x - way * 20.0) / TILE))
 
 
 # Walk to `from`, jump, and come down at `to`.
@@ -451,8 +407,8 @@ func _ride() -> bool:
 	if not await _wait(func() -> bool: return level.area == "ride"):
 		return false
 	var ride: Node = level._ride
-	var takeoffs: Array[float] = []
-	var leg := -1
+	# The middle of the moments at which a hop clears each gap.
+	var takeoffs: Array = ride.track.gaps.map(func(gap: Vector2) -> float: return gap.x - 120.0)
 	await _press_once("jump")
 	var held := 0
 	var next := 0
@@ -464,13 +420,6 @@ func _ride() -> bool:
 		held += 1
 		if held == 20:
 			Input.action_release("jump")
-		if ride.leg != leg:
-			leg = ride.leg
-			next = 0
-			# The middle of the moments at which a hop clears each gap.
-			takeoffs.clear()
-			for gap: Vector2 in ride.track.gaps:
-				takeoffs.append(gap.x - 120.0)
 		var track: RefCounted = ride.track
 		var x: float = ride.cart.x
 		if ride.state == ride.Run.ROLLING:

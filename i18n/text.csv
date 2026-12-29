@@ -83,6 +83,7 @@ KEY_FOUND_BLUE,Mine key! Get in the cart,Clé de la mine ! Au wagonnet !,拿到�
 DOOR_NEEDS_KEY,Find the keys: trees and mine,Trouvez les clés : arbres et mine,去找钥匙：树上和矿井里,Busca las llaves: árboles y mina
 LAMP_ONE,One lamp is lit: find the other lever,Une lampe est allumée : trouvez l'autre levier,一盏灯亮了：去找另一个拉杆,Una lámpara está encendida: busca la otra palanca
 VAULT_OPEN,Both lamps are lit: the vault is open,Les deux lampes sont allumées : le coffre-fort est ouvert,两盏灯都亮了：宝库打开了,Las dos lámparas están encendidas: la cámara está abierta
+PIPE_NEEDS_KEY,Take the golden key first!,Prends d'abord la clé dorée !,先去拿金钥匙！,¡Coge antes la llave dorada!
 JUNGLE_OUT,Out of the mine!,Sortis de la mine !,出矿井了！,¡Fuera de la mina!
 FISH,Golden fish {0} / {1},Poissons d'or {0} / {1},金鱼 {0} / {1},Peces dorados {0} / {1}
 ALL_FISH,All three golden fish!,Les trois poissons d'or !,三条金鱼都找到了！,¡Los tres peces dorados!

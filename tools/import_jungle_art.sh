@@ -22,6 +22,7 @@ cannon="$(echo "$assets"/Animatedcannon*)/pngs/green"
 spikes="$(echo "$assets"/Animatedfloorspikes*)"
 mine="$(echo "$assets"/Megaminecreationpack*)/PNGS"
 castle="$(echo "$assets"/Castlecreatorgameassetmegapack*)/PNGS"
+blocks="$(echo "$assets"/Junglelevelbuildingblocks*)/pngs"
 
 mkdir -p art/mine art/jungle
 
@@ -78,6 +79,14 @@ keep "$castle/PROPS/props/flags/drapes.png" jungle/drapes
 keep "$jungle/trees/branch_leaves_dark_green.png" jungle/crown_dark
 keep "$jungle/trees/branch_leaves_bright_green.png" jungle/crown_bright
 keep "$jungle/trees/light_trees/old_cut_no_leaves.png" jungle/knot
+
+# The cliff that hides the mine, seen from outside.
+keep "$blocks/repeating-block-2.png" jungle/ground_fill_2
+keep "$blocks/left-verticle-block-long.png" jungle/cliff_edge    # grass on its right
+keep "$blocks/top-right-outer.png" jungle/cliff_corner
+keep "$rocks/4.png" jungle/rock_4
+shrink 420 "$jungle/rocks/rock_head_2.png" jungle/stone_face
+shrink 400 "$mine/props/mine_door_closed.png" mine/door
 
 # The mine.
 for i in 1 2 3; do
