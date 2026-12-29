@@ -134,7 +134,7 @@ func _build_raft() -> void:
 		var log := Sprite2D.new()
 		log.texture = plank
 		log.scale = Vector2((RAFT - 36.0 * i) / plank.get_width(), 26.0 / plank.get_height())
-		log.position = Vector2(0, 2 + 18 * i)
+		log.position = Vector2(0, -11 + 18 * i)    # the upper one under the paws
 		_raft.add_child(log)
 	# A lantern on a pole at the stern.
 	var pole := Line2D.new()

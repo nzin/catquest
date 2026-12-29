@@ -30,6 +30,7 @@ var _scratch_left := 0.0
 var _dropped: Array = []     # floors being dropped through: [floor, height left from]
 var _art_shift := 0.0        # how far left of the middle the body is drawn, in the files
 var _size := Vector2.ONE      # of the sprite, standing: see load_look
+var _duck_size := Vector2.ONE # by how much it shrinks more, ducked: see load_look
 var held := false            # inside a cannon
 var riding := false          # in a mine cart
 var _thrown := false         # by a spring or a cannon, until it lands
@@ -62,6 +63,9 @@ func load_look() -> void:
 		_size = Vector2(0.25, 0.25)
 		_sprite.offset.y = -225
 		_art_shift = 42
+		# Crouched as before a leap: low enough as drawn.
+		_add_duck(frames, folder + "/jump_", [1, 2])
+		_duck_size = Vector2.ONE
 	else:
 		Art.add_animation(frames, "sleeping", folder + "/sleeping_", 16, 8, true)
 		Art.add_animation(frames, "wake", folder + "/wake_", 10, 9, false)
@@ -74,12 +78,24 @@ func load_look() -> void:
 		_size = Vector2(0.28, 0.28)
 		_sprite.offset.y = -232
 		_art_shift = 0
+		# Getting up from its nap, backwards: it lies down, eyes open. Its head
+		# is still a little high for the beams, hence the slight shrinking.
+		_add_duck(frames, folder + "/wake_", [4, 3, 2])
+		_duck_size = Vector2(0.92, 0.85)
 	_sprite.scale = _size
 	_face(_sprite.flip_h)
 	var animation := _sprite.animation
 	_sprite.sprite_frames = frames
 	if frames.has_animation(animation):
 		_sprite.play(animation)
+
+
+# The frames from upright to flat, for crouch().
+static func _add_duck(frames: SpriteFrames, prefix: String, numbers: Array) -> void:
+	frames.add_animation("duck")
+	frames.set_animation_loop_mode("duck", SpriteFrames.LOOP_NONE)
+	for number: int in numbers:
+		frames.add_frame("duck", Art.tex("%s%03d" % [prefix, number]))
 
 
 func celebrate() -> void:
@@ -144,9 +160,16 @@ func fly(at: Vector2) -> void:
 	_sprite.frame = 6
 
 
-## Ducking down in the cart: from 0, upright, to 1.
+## Ducking down in the cart or on the raft: from 0, upright, to 1.
 func crouch(amount: float) -> void:
-	_sprite.scale = _size * Vector2(1.0 + 0.12 * amount, 1.0 - 0.45 * amount)
+	_sprite.scale = _size * Vector2.ONE.lerp(_duck_size, amount)
+	if amount > 0.2:
+		var count := _sprite.sprite_frames.get_frame_count("duck")
+		_sprite.animation = &"duck"
+		_sprite.pause()
+		_sprite.frame = mini(int(amount * count), count - 1)
+	elif _sprite.animation == &"duck":
+		_sprite.play("sitting" if riding else "idle")
 
 
 ## Back on solid ground, blinking for a moment if it has just died.
