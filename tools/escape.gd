@@ -54,6 +54,10 @@ func _play_map(seed_value: int) -> bool:
 	paused = false
 	cat = main._cat
 	level = main._story
+	var lays: Array = []    # what was said about the line as its holes were filled
+	level.told.connect(func(key: String) -> void:
+		if key in ["RAIL_LAID", "LINE_READY"]:
+			lays.append(key))
 	_release()
 	await _frames(2)
 	await _press("jump")    # wake up
@@ -83,6 +87,9 @@ func _play_map(seed_value: int) -> bool:
 			break
 	await _frames(40)
 	ok = ok and main._finished
+	if ok and lays.size() != EscapeGenerator.BROKEN.size():    # once a hole, and its sound
+		ok = false
+		where = "a rail said laid %d times" % lays.size()
 	print("map %d: %s in %.0f s, %d/%d coins, %d fish %s" % [seed_value,
 		"finished" if ok else "FAILED", (Engine.get_physics_frames() - frames) / 60.0,
 		main._coins, main._plan.coins.size(), level.fish, where])

@@ -332,8 +332,8 @@ func _step_spot(spot: RailSpot) -> void:
 		spot.label.visible = false
 		cat.scratch(spot.position.x)
 		_cart.lay(spot.cell)
-	Sound.play("gate")
-	told.emit("LINE_READY" if ready_to_go() else "RAIL_LAID")
+		Sound.play("gate")
+		told.emit("LINE_READY" if ready_to_go() else "RAIL_LAID")
 
 
 func _enter(now: String) -> void:
