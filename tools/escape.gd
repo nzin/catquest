@@ -1,10 +1,12 @@
 extends SceneTree
 ## Plays level 10 by pressing its keys, map after map, to show that it can be
 ## finished:  godot --headless --fixed-fps 60 --path . -s tools/escape.gd -- 4
-## From the hollow tree down the lift; the deep mine (lever of the lift, first rail,
-## key), then up through the tree to the tree tops and the second rail, the
-## logs and chutes to the dock, the log, the lever of the tunnel, down the hatch, both holes
-## of the line, and the cart to the chest. A death is a failure: the route knows the way.
+## From the hollow tree down the lift into the great hall and its pipes: the lever
+## of the lift, the first rail, the lever of the key, the key, the pipe to the raft
+## and the pipe home; then up the tree to the tree tops and the second rail, the
+## logs and chutes to the dock, the log, the lever of the tunnel, down the hatch,
+## both holes of the line, and the cart to the chest. A death is a failure: the
+## route knows the way.
 ##
 ## With a window, `-- shots FOLDER` takes pictures of one map on the way.
 
@@ -91,26 +93,32 @@ func _play_map(seed_value: int) -> bool:
 	return ok
 
 
-# Columns and rows are those of EscapeGenerator.
+# Columns and rows are those of EscapeGenerator. ["pipe", column, room] jumps
+# into the mouth at that column and waits to land in that room ("river": the raft).
 func _route() -> Array:
 	return [
 		["start", ["picture", "start"]],
 		["the lift down", ["walk", 9.5], ["picture", "house"], ["lift", "move_down", 24],
 			["picture", "station"]],
-		["down the hole", ["walk", 15.5], ["down"], ["down"], ["floor", 31],
-			["picture", "deep"]],
-		["lever of the lift", ["walk", 10.5], ["use"], ["pulled", 1]],
-		["first rail", ["leap", 8.7, 5.2], ["walk", 3.5], ["carried", 1],
-			["hop", 3.5, 2.8], ["walk", 4.7], ["floor", 31], ["leap", 5.3, 9.5]],
-		["the pit", ["walk", 20.0], ["leap", 21.7, 28.0]],
-		["the spider", ["hop", 30.2, 32.0], ["picture", "spider"], ["walk", 41.8]],
-		["the bat", ["walk", 43.0], ["bat", 1], ["leap", 44.35, 48.2]],
-		["the key", ["walk", 51.5], ["walk", 57.5], ["picture", "plate"], ["walk", 60.0],
-			["key"]],
-		["back", ["walk", 57.5], ["walk", 48.6], ["bat", -1], ["leap", 47.6, 43.0],
-			["walk", 41.5], ["hop", 41.4, 39.8], ["walk", 30.0], ["leap", 27.3, 20.0]],
-		["climb out", ["walk", 13.8], ["hop", 13.8, 13.8], ["hop", 14.4, 15.6],
-			["hop", 15.4, 14.5], ["hop", 14.5, 15.5], ["floor", 24]],
+		["down to the hub", ["walk", 29.5], ["down"], ["floor", 35],
+			["down"], ["down"], ["down"], ["down"], ["floor", 43], ["picture", "hub"]],
+		["to the lever", ["pipe", 24, "A"], ["picture", "room_a"]],
+		["lever of the lift", ["walk", 54.5], ["use"], ["pulled", 2]],
+		["to the rail", ["pipe", 57, "D"], ["picture", "room_d"]],
+		["first rail", ["walk", 49.0], ["hop", 49.2, 50.8], ["hop", 51.0, 53.6],
+			["walk", 54.5], ["carried", 1], ["walk", 56.55], ["floor", 68]],
+		["to the hub", ["pipe", 57, "H"]],
+		["to the other lever", ["pipe", 33, "B"], ["picture", "room_b"]],
+		["lever of the key", ["leap", 29.4, 33.5], ["use"], ["pulled", 1]],
+		["round", ["pipe", 36, "E"], ["picture", "room_e"]],
+		["out of the fish room", ["pipe", 67, "H"]],
+		["to the spider", ["pipe", 39, "C"], ["picture", "room_c"]],
+		["to the key", ["pipe", 79, "F"], ["picture", "room_f"]],
+		["the key", ["walk", 7.6], ["key"]],
+		["the river pipe", ["pipe", 5, "river"], ["picture", "raft"]],
+		["the black river", ["ride", "raft"], ["area", "mine"], ["picture", "docked"]],
+		["ashore", ["hop", 85.2, 87.4], ["floor", 54], ["picture", "ashore"]],
+		["the pipe home", ["pipe", 90, "home"], ["picture", "arrived"]],
 		["up the tree", ["walk", 9.5], ["lift", "use", 12], ["lift", "use", -10],
 			["picture", "canopy"]],
 		["the planks", ["leap", 13.7, 17.0], ["leap", 18.7, 22.0], ["picture", "crumble"],
@@ -166,8 +174,6 @@ func _do(op: Array) -> bool:
 			return level.has_key
 		"area":
 			return await _until(func() -> bool: return level.area == op[1])
-		"bat":
-			return await _wait_bat(op[1])
 		"ride":
 			return await _ride(op[1])
 		"chest":    # it stops the cat by itself
@@ -183,6 +189,8 @@ func _do(op: Array) -> bool:
 			return await _cannon(op[1])
 		"slide":
 			return await _slide()
+		"pipe":
+			return await _pipe(op[1], op[2])
 		"picture":
 			await _picture(op[1])
 			return true
@@ -194,7 +202,7 @@ func _walk(column: float) -> bool:
 	var goal := column * TILE
 	for i in PATIENCE:
 		var left: float = goal - cat.position.x
-		if level.area in ["log", "cart"] or level._hop >= 0 \
+		if level.area in ["log", "cart", "falling", "raft"] or level._hop >= 0 \
 				or (absf(left) < 12 and cat.is_on_floor()):
 			_release()
 			await _frames(8)
@@ -206,6 +214,50 @@ func _walk(column: float) -> bool:
 			_why = "died"
 			return false
 	_why = "never got there"
+	return false
+
+
+# From beside a mouth, jumps into it, and waits to stand in the room `to`.
+func _pipe(column: int, to: String) -> bool:
+	var places: Dictionary = load("res://scripts/escape_generator.gd").ROOMS
+	var mouth := column + 0.5
+	var way := 1.0 if cat.position.x < mouth * TILE else -1.0
+	if not await _walk(mouth - 1.6 * way):
+		return false
+	Input.action_press("jump")
+	for i in PATIENCE:
+		var left: float = mouth * TILE - cat.position.x
+		_hold("move_right", left > 10)
+		_hold("move_left", left < -10)
+		await physics_frame
+		if i > 24:
+			Input.action_release("jump")
+		if level._pipes.riding():
+			break
+		if paused:
+			_why = "died"
+			return false
+	_release()
+	if not level._pipes.riding():
+		_why = "did not go in"
+		return false
+	if to == "river":    # down onto the raft
+		return await _until(func() -> bool: return level.area == "raft")
+	var pictured := false
+	for i in PATIENCE:
+		if to == "home" and level.area == "station" and cat.is_on_floor():
+			return true
+		if to != "home" and not level._pipes.riding() and level._pipes._landing == 0.0 \
+				and cat.is_on_floor():
+			var room: Array = places[to]
+			var there: Vector2 = cat.position / TILE
+			_why = "came out elsewhere"
+			return there.x > room[0] and there.x < room[0] + room[1] and absf(there.y - room[2]) < 0.1
+		if not pictured and level._pipes.travelled() > (45.0 if to == "home" else 22.0) * TILE:
+			pictured = true
+			await _picture("in_pipe_%d_%s" % [column, to])
+		await physics_frame
+	_why = "still in the pipe"
 	return false
 
 
@@ -245,18 +297,6 @@ func _hop(from: float, to: float) -> bool:
 	_release()
 	await _frames(3)
 	return true
-
-
-# Until the bat is at the end of its way and leaving: `way` is the cat's.
-func _wait_bat(way: int) -> bool:
-	var bat: Node
-	for piece in level._world._pieces:
-		if "_direction" in piece:
-			bat = piece
-	return await _until(func() -> bool:
-		if way > 0:
-			return bat._direction > 0 and bat.position.x > 47.4 * TILE
-		return bat._direction < 0 and bat.position.x < 44.6 * TILE)
 
 
 # Waits for the lift to be there, sends it with `key`, and waits for the floor.
@@ -331,14 +371,15 @@ func _coins_there() -> int:
 		var script: Script = node.get_script()    # by path: Coin needs the autoloads
 		if script != null and script.resource_path.ends_with("/coin.gd"):
 			count += 1
-	return count + level._log.track.coins().size() + level._cart.track.coins().size()
+	return count + level._log.track.coins().size() + level._cart.track.coins().size() \
+		+ level._raft.track.coins().size()
 
 
 # Sets off, hops every gap and ducks under all that hangs, to the end.
 func _ride(which: String) -> bool:
 	await _frames(20)
 	await _press("jump")
-	var ride: Node = level._log if which == "log" else level._cart
+	var ride: Node = {"log": level._log, "raft": level._raft, "cart": level._cart}[which]
 	var pictured := {}
 	var held := 0
 	for i in 5400:
@@ -363,6 +404,13 @@ func _ride(which: String) -> bool:
 		if which == "cart":
 			for moment: Array in [["tunnel", 70.0], ["mouth", 113.0], ["bridge", 135.0]]:
 				if cart.x > moment[1] * TILE and not pictured.has(moment[0]):
+					pictured[moment[0]] = true
+					await _picture(moment[0])
+		elif which == "raft":
+			var edge: float = track.falls[0].x
+			for moment: Array in [["duck", 14.0 * TILE], ["rocks", 27.0 * TILE], ["fall", edge + 90.0],
+					["low", edge + 20.0 * TILE]]:
+				if cart.x > moment[1] and not pictured.has(moment[0]):
 					pictured[moment[0]] = true
 					await _picture(moment[0])
 		elif cart.x > 14.0 * TILE and not pictured.has("river"):

@@ -124,7 +124,8 @@ func _place(delta: float) -> void:
 	if not cart.grounded:
 		tilt = clampf(cart.fall / 3500.0, -0.2, 0.2)
 	else:
-		tilt = atan2(track.height(cart.x + 30) - track.height(cart.x - 30), 60.0)
+		# Clamped: at the edge of a waterfall the drop is all but upright.
+		tilt = clampf(atan2(track.height(cart.x + 30) - track.height(cart.x - 30), 60.0), -0.5, 0.5)
 	_put(at, tilt)
 	var down := cart.ducked and state == Run.ROLLING
 	_duck = move_toward(_duck, 1.0 if down else 0.0, delta * 12.0)

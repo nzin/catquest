@@ -5,9 +5,13 @@ extends StoryLevel
 ## The cat starts where level 9 ended, in the hollow tree. The cart waits in the
 ## station of the mine under it. It does not go until the two holes of its line are
 ## filled with the rails found elsewhere, the gate of the tunnel is open and the
-## cat has the key of its brake. `area` says where the cat is: in the "station",
-## the deep "mine", on the "surface", in the "canopy", on the "log", in the "cart",
-## or on the "far" cliff at the end.
+## cat has the key of its brake. Under the station (a great hall where the line
+## runs on a scaffold) are small rooms joined by pipes (PipeNet). Past the key, a
+## pipe goes down to a raft on a river in a cavern (BlackRiver); the cat jumps
+## ashore at its end, and into another pipe back up to the hall. `area` says where the cat is: in the
+## "station", the deep "mine", on the "surface", in the "canopy", on the "log", in
+## the "cart", on the "far" cliff at the end, in a "pipe", "falling" out of one
+## onto the raft, or on the "raft".
 
 const T := Art.TILE
 const HOP_SECONDS := 0.35
@@ -17,9 +21,13 @@ const OUTLINE := Color("2a1638")
 const SKY_HIGH := Color("78cbe6")
 const SKY_LOW := Color("e6fbdc")
 const SPOT_NEAR := 80.0
-# Where the cat comes back to: column and floor row.
+const ONTO_RAFT := 0.6        # seconds from the pipe down onto the raft
+const RAFT_HALF := BlackRiver.RAFT / 2.0
+# Where the cat comes back to: column and floor row. In the small rooms it comes
+# back to where the pipe set it down.
 const CHECKPOINTS := [[6, 12], [12, 12], [18, 12], [26, 12], [34, 9], [81, 12], [87, 24],
-	[11, 24], [22, 24], [18, 31], [29, 31], [41, 31], [49, 31],
+	[11, 24], [22, 24], [33, 24], [46, 24], [62, 24], [78, 24], [17, 34], [35, 34], [46, 34],
+	[68, 34], [35, 43],
 	[11, -10], [17, -10], [30, -10], [42, -10], [46, -14], [57, -14], [72, -14]]
 
 var area := ""
@@ -37,6 +45,11 @@ var _river: Vector2       # where it starts, at the dock
 var _log: LogRide
 var _old_log: LogRide     # the one left at the landing
 var _cart: EscapeRide
+var _raft: BlackRiver
+var _pipes: PipeNet
+var _arrived := Vector2.ZERO    # where a pipe last set the cat down
+var _fall := 0.0           # seconds into the drop onto the raft
+var _fall_from: Vector2
 var _pieces: Array[RailPiece] = []
 var _spots: Array[RailSpot] = []
 var _key: JungleParts.Key
@@ -87,16 +100,22 @@ func give(player: Cat) -> void:
 
 
 func spiders() -> Array[Spider]:
+	# A pipe or a fall may take the cat right past one.
+	if area in ["pipe", "falling", "raft"]:
+		var none: Array[Spider] = []
+		return none
 	return _spiders
 
 
 func hurts(body: Rect2) -> bool:
-	return area != "log" and area != "cart" and (_world.hurts(body) or _canopy.hurts(body))
+	return area not in ["log", "cart", "falling", "raft", "pipe"] \
+		and (_world.hurts(body) or _canopy.hurts(body))
 
 
 ## Into the water: the pools and the river.
 func fell(at: Vector2) -> bool:
-	if area == "log" or area == "cart" or _hop >= 0 or _canopy.slide.riding or _lift.riding:
+	if area in ["log", "cart", "falling", "raft", "pipe"] or _hop >= 0 \
+			or _canopy.slide.riding or _lift.riding:
 		return false
 	for pool: Array in _data.pools:
 		var water: float = pool[2] * T + EscapeGenerator.WATER_BELOW
@@ -112,6 +131,11 @@ func fell(at: Vector2) -> bool:
 func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 	if area == "far":
 		return current
+	# In the small rooms, where the pipe set the cat down.
+	if at.y <= (EscapeGenerator.HALL_FLOOR + 1) * T:
+		_arrived = Vector2.ZERO
+	elif _arrived != Vector2.ZERO:
+		return _arrived
 	for point: Array in CHECKPOINTS:
 		var place := Vector2((point[0] + 0.5) * T, point[1] * T)
 		if absf(at.x - place.x) < T and absf(at.y - place.y) < 6:
@@ -125,6 +149,7 @@ func reset() -> void:
 	_world.reset()
 	_lift.reset()
 	_canopy.reset()
+	_pipes.reset()
 	_hop = -1.0
 	_landed = 0.0
 	cat.unride()
@@ -139,6 +164,8 @@ func reset() -> void:
 		_cart.release()
 		_cart.queue_free()
 		_new_cart()
+	elif area == "raft":
+		_raft.again()
 	area = ""
 
 
@@ -150,7 +177,7 @@ func reset_view() -> void:
 
 func move_view(delta: float) -> void:
 	_blend = minf(1.0, _blend + delta / _blend_seconds)
-	if area == "log" or area == "cart":
+	if area in ["log", "cart", "raft", "pipe", "falling"]:
 		return
 	if cat.is_on_floor() or _lift.riding or _canopy.slide.riding:
 		_view_target = cat.position.y - 100
@@ -172,11 +199,28 @@ func view_zoom() -> float:
 func riding_coins() -> int:
 	if area == "log":
 		return _log.coins_taken
+	if area == "raft":
+		return _raft.coins_taken
 	return _cart.coins_taken if area == "cart" else 0
 
 
 func help_key() -> String:
 	return "HELP_ESCAPE"
+
+
+## Is there still something to come for in this small room? The hub, the pipe to
+## the river and the spider's room always show what they are.
+func to_do(room: String) -> bool:
+	match room:
+		"A":
+			return not _world.pulled(EscapeGenerator.LIFT_WIRE)
+		"B":
+			return not _world.pulled(EscapeGenerator.KEY_WIRE)
+		"D":
+			return _pieces[0].visible
+		"E":
+			return _fish[0].visible
+	return true
 
 
 ## Is all done for the cart to go?
@@ -205,6 +249,12 @@ func _physics_process(delta: float) -> void:
 			_step_log(delta)
 		"cart":
 			_step_cart()
+		"falling":
+			_step_fall(delta)
+		"raft":
+			_step_raft(delta)
+		"pipe":
+			_step_pipe(delta)
 		"far":
 			pass
 		_:
@@ -214,6 +264,12 @@ func _physics_process(delta: float) -> void:
 func _step_walking(delta: float) -> void:
 	# The lift and the way down move the cat themselves.
 	_lift.step(cat, delta)
+	_pipes.step(cat, delta)
+	if _pipes.riding():
+		_hint.text = ""
+		_glide_from(view_at(), 0.3)
+		area = "pipe"
+		return
 	# A shot of the cannon may bring the cat down beyond the rail: the way down must
 	# not take it without.
 	_canopy.slide.armed = not _pieces[1].visible
@@ -275,8 +331,8 @@ func _step_spot(spot: RailSpot) -> void:
 		spot.label.visible = false
 		cat.scratch(spot.position.x)
 		_cart.lay(spot.cell)
-		Sound.play("gate")
-		told.emit("LINE_READY" if ready_to_go() else "RAIL_LAID")
+	Sound.play("gate")
+	told.emit("LINE_READY" if ready_to_go() else "RAIL_LAID")
 
 
 func _enter(now: String) -> void:
@@ -349,6 +405,76 @@ func _step_log(delta: float) -> void:
 	coins_changed.emit()
 
 
+# ------------------------------------------------------- the pipes and the raft
+
+func _step_pipe(delta: float) -> void:
+	_pipes.step(cat, delta)
+	if _pipes.riding():
+		return
+	if _pipes.reached == "river":    # out over the raft
+		_raft.again()
+		area = "falling"
+		_fall = 0.0
+		_fall_from = cat.position
+		return
+	# Shot out, on its own paws.
+	if _pipes.reached == "home":
+		_raft.again()    # it waits at the start once more
+		told.emit("PIPE_HOME")
+	_checklist.visible = true
+	area = ""
+	_view_target = cat.position.y - 100
+	_view_y = _within(_view_target)
+	_glide_from(cat.position + Vector2(0, -60), 0.6)
+
+
+# Down from the mouth of the pipe onto the raft.
+func _step_fall(delta: float) -> void:
+	_fall = minf(_fall + delta, ONTO_RAFT)
+	var seat := _raft.position + Vector2(_raft.cart.x, -_raft.seat)
+	var t := _fall / ONTO_RAFT
+	cat.fly(Vector2(lerpf(_fall_from.x, seat.x, t), lerpf(_fall_from.y, seat.y, t * t)))
+	if t < 1.0:
+		return
+	var from := view_at()
+	area = "raft"
+	cat.held = false
+	_raft.board(cat)
+	_glide_from(from, 0.6)
+	_checklist.visible = false
+	Sound.play("splash")
+	_hint.text = tr("RAFT_GO")
+
+
+func _step_raft(delta: float) -> void:
+	if _raft.state != TrackRide.Run.WAITING:
+		_hint.text = ""
+	if _raft.state != TrackRide.Run.DONE:
+		return
+	_landed += delta
+	if _landed < LANDED_SECONDS:
+		return
+	# On its paws again, on the raft against the shore.
+	_landed = 0.0
+	for i in _raft.coins_taken:
+		_on_coin.call()
+	_raft.bank()
+	var from := view_at()
+	var at := cat.position
+	_raft.dock()
+	cat.unride()
+	cat.respawn(at, false)
+	area = ""
+	_checklist.visible = true
+	# A death from here on comes back to the shore.
+	_arrived = Vector2((EscapeGenerator.SHORE[0] + 1.5) * T, EscapeGenerator.SHORE[1] * T)
+	_view_target = at.y - 100
+	_view_y = _within(_view_target)
+	_glide_from(from, 0.6)
+	coins_changed.emit()
+	told.emit("RAFT_END")
+
+
 # --------------------------------------------------------------------- the cart
 
 func _start_cart() -> void:
@@ -398,6 +524,10 @@ func _view_of_area() -> Vector2:
 		return _log.view(half)
 	if area == "cart":
 		return _cart.view(half)
+	if area == "raft":
+		return _raft.view(half)
+	if area == "pipe" or area == "falling":
+		return cat.position + Vector2(0, -60)
 	var x := cat.position.x
 	if area != "far":
 		x = clampf(x, half.x, maxf(half.x, EscapeGenerator.WIDE * T - half.x))
@@ -431,6 +561,7 @@ func _build(on_chest: Callable) -> void:
 	add_child(sky)
 
 	_scenery = _layer(-40, _draw_hills)
+	_layer(-13, _draw_scaffold).queue_redraw()
 	_world = EscapeCave.create_escape(_plan, _on_coin)
 	add_child(_world)
 	_build_tree()
@@ -444,6 +575,13 @@ func _build(on_chest: Callable) -> void:
 	_new_log()
 	_new_cart()
 	_build_far_cliff(on_chest)
+	_new_raft()
+	_pipes = PipeNet.new()
+	_pipes.arrived.connect(func(at: Vector2) -> void: _arrived = at)
+	add_child(_pipes)
+	var cover := CanvasLayer.new()
+	add_child(cover)
+	cover.add_child(PipeMap.create(self, _pipes))
 
 	for at: Vector2 in _data.rails:
 		var piece := RailPiece.new()
@@ -478,7 +616,7 @@ func _build(on_chest: Callable) -> void:
 		add_child(one)
 		_fish.append(one)
 
-	_sign(Vector2(17.6, EscapeGenerator.STATION), "SIGN_DOWN")
+	_sign(Vector2(31.6, EscapeGenerator.STATION), "SIGN_DOWN")
 	_sign(Vector2(31.0, EscapeGenerator.DOCK + 2.0), "")
 	_sign(Vector2(89.8, EscapeGenerator.GROUND), "SIGN_HATCH")
 	_build_winch_house()
@@ -504,6 +642,18 @@ func _new_log() -> void:
 	_log.position = _river
 	_log.changed.connect(func() -> void: coins_changed.emit())
 	add_child(_log)
+
+
+# The raft waits under the map, placed so that the river ends by the foot of the
+# pipe home: the water is CartTrack.FALL lower there.
+func _new_raft() -> void:
+	_raft = BlackRiver.new(_data.black)
+	var shore: int = EscapeGenerator.SHORE[0]
+	_raft.position = Vector2(shore * T - RAFT_HALF - _raft.stop_at(),
+		EscapeGenerator.BLACK_WATER * T)
+	_raft.between(3 * T, shore * T)
+	_raft.changed.connect(func() -> void: coins_changed.emit())
+	add_child(_raft)
 
 
 # The ground of the far cliff, its chest, and walls so as not to fall off it.
@@ -572,7 +722,7 @@ func _build_tree() -> void:
 func _draw_shaft(node: Node2D, middle: float) -> void:
 	var half := 1.5 * T
 	var top: float = (EscapeGenerator.CANOPY - 4) * T
-	var bottom: float = (EscapeGenerator.STATION - 4) * T
+	var bottom: float = EscapeGenerator.HALL_TOP * T
 	var bark := Color("8a5326")
 	var groove := Color("5e3516")
 	var edge := Color("2a170c")
@@ -617,6 +767,31 @@ func _tex(path: String) -> Texture2D:
 
 func _water_y(x: float) -> float:
 	return _river.y + _track.height(x)
+
+
+# The scaffold that holds the line up in the great hall: posts down to its floor,
+# braced, under the planks of the deck.
+func _draw_scaffold(node: Node2D) -> void:
+	var stilt := _tex("mine/stilt")
+	var brace := _tex("mine/brace")
+	var beam := _tex("mine/beam")
+	var deck := EscapeGenerator.STATION * T
+	var foot := EscapeGenerator.HALL_FLOOR * T
+	var shade := Color(0.72, 0.6, 0.5)
+	for column in range(4, EscapeGenerator.HALL_EAST - 1, 4):
+		# Not down the shaft to the hub.
+		if column >= EscapeGenerator.SHAFT - 1 and column < EscapeGenerator.SHAFT + 3:
+			continue
+		var x := column * T
+		node.draw_texture_rect(stilt, Rect2(x, deck + 20, 22, foot - deck - 20), false, shade)
+		for level in 3:
+			var y := deck + 80 + level * 3.2 * T
+			node.draw_set_transform(Vector2(x + 12, y), 0.65 if level % 2 == 0 else -0.0)
+			node.draw_texture_rect(brace, Rect2(0, -7, 4.0 * T if level % 2 else 470.0, 14), false,
+				shade)
+			node.draw_set_transform(Vector2.ZERO)
+	for column in range(3, EscapeGenerator.HALL_EAST, 1):
+		node.draw_texture_rect(beam, Rect2(column * T, deck + 16, T, 22), false, shade)
 
 
 # Hills behind the surface, going by at their own pace.

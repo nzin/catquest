@@ -15,6 +15,7 @@ const JUMP_BUFFER := 0.12   # or pressed just before landing
 
 const WHEELS := 36.0        # either side of the middle: one on the rail is enough
 const CATCH := 22.0         # this far under the rail, it still lands on it
+const LEDGE := 40.0         # a rail that much lower in one step is a waterfall: it flies
 const BOUNCE := 540.0       # what throws it back up, any lower than that
 const SLOWED := 0.75        # of its speed, after a miss
 
@@ -76,7 +77,7 @@ func step(delta: float, jump: bool, let_go: bool, down: bool) -> PackedStringArr
 	var rail := _support()
 
 	if grounded:
-		if is_nan(rail):
+		if is_nan(rail) or rail > y + LEDGE:
 			grounded = false
 			fall = 0.0
 		else:

@@ -102,7 +102,7 @@ LINE_READY,The line is ready: to the cart!,La voie est prête : au wagonnet !,�
 LOG_GO,Space: push off!,Espace : larguez les amarres !,空格：出发！,Espacio: ¡a remar!
 LOG_OFF,The winch house: pull the lever,La cabane du treuil : tirez le levier,到了绞车房：拉下拉杆,La caseta del torno: tira de la palanca
 ESCAPE_OUT,Out of the mine at last!,Enfin sortis de la mine !,终于逃出矿井了！,¡Por fin fuera de la mina!
-SIGN_DOWN,Down: to the deep mine,Bas : vers le fond de la mine,下：去矿井深处,Abajo: a la mina profunda
+SIGN_DOWN,Down: to the pipes,Bas : vers les tuyaux,下：去管道,Abajo: a las tuberías
 SIGN_DOCK,The river →,La rivière →,河 →,El río →
 SIGN_HATCH,Down: to the cart,Bas : vers le wagonnet,下：去矿车那里,Abajo: a la vagoneta
 ESCAPE_START,"Home! Now down to the mine, by the lift","À la maison ! Descendez à la mine par l'ascenseur",回家了！坐升降梯下到矿井,¡En casa! Ahora baja a la mina en el ascensor
@@ -111,3 +111,7 @@ LIFT_STUCK,Down: the mine   (the way up is stuck),Bas : la mine   (la montée es
 LIFT_STATION,Up: the house,Haut : la maison,上：回屋,Arriba: la casa
 LIFT_CANOPY,Down: the house,Bas : la maison,下：回屋,Abajo: la casa
 LIFT_FREED,The lift can now go up to the tree tops!,L'ascenseur peut maintenant monter à la cime !,升降梯可以上树顶了！,¡El ascensor ya puede subir a las copas!
+RAFT_GO,"Space: hop, and push off!  Down: duck","Espace : sauter, et en route !  Bas : se baisser",空格：跳，出发！下：低头,"Espacio: saltar, ¡y en marcha!  Abajo: agacharse"
+PIPE_HOME,Back in the station,De retour à la gare,回到车站了,De vuelta en la estación
+PIPES_HINT,Jump into a pipe!,Sautez dans un tuyau !,跳进管道！,¡Salta a una tubería!
+RAFT_END,"Jump ashore, then into the pipe!","Sautez à terre, puis dans le tuyau !",跳上岸，再跳进管道！,"¡Salta a tierra y luego a la tubería!"
