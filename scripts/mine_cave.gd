@@ -43,6 +43,32 @@ func pulled(wire: int) -> bool:
 		return piece is Lever and piece.room == wire and piece._on)
 
 
+## East of the face of the cliff and under the grass, `grass` down from here, the
+## rock goes on for `wide`: the cart leaves that way, and the daylight of the jungle
+## would show there. Part of the backdrop, so it fades with it.
+func build_beyond(grass: float, wide: float) -> Node2D:
+	var beyond := Node2D.new()
+	backdrop.add_child(beyond)
+	var east: float = _plan.cave[0].length() * T
+	var dark := ColorRect.new()
+	dark.color = Color("1b1612")
+	dark.position = Vector2(east, grass)
+	dark.size = Vector2(wide, height + 12 * T - grass)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark.z_index = -22
+	beyond.add_child(dark)
+	# The walls of the mine, carried on in step.
+	for x in range(floori(east / 1024) * 1024, int(east + wide), 1024):
+		for y in range(floori(grass / 768) * 768, int(height), 768):
+			var wall := _picture_at("mine/wall", Vector2(x, y), 1.0, -21, Color(0.6, 0.55, 0.52))
+			var cut := Vector2(maxf(0.0, east - x), maxf(0.0, grass - y))
+			wall.position += cut
+			wall.region_enabled = true
+			wall.region_rect = Rect2(cut, wall.texture.get_size() - cut)
+			wall.reparent(beyond, false)
+	return beyond
+
+
 # Dark brown rock behind, pillars, crystals and lamps: nothing touches the cat.
 func _build_background() -> void:
 	backdrop = Node2D.new()

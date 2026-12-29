@@ -88,8 +88,10 @@ Each grove is three or four pieces, and each teaches one thing.
 
 The mine is in a cliff that closes the west of the map. Its top stands over the
 grass: the floor of the way in is as high as the floors of the groves, and the
-rest goes down into the soil. From outside only the rock of the cliff shows; it
-fades away once the cat is inside, and the view follows the cat down.
+rest goes down into the soil. From outside only the face of the cliff shows:
+soil with grass down its edge, ledges, vines, crystals, a great stone head at its
+foot and a boarded-up door of the mine out of reach. It fades away once the cat
+is inside, and the view follows the cat down.
 
 It is a maze as in level 8 (`scripts/mine_maze.gd`): 5 rooms by 4, two of them
 two rooms high, with ways up and down and dead ends.

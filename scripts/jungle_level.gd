@@ -50,6 +50,7 @@ var _fish_below: JungleParts.Fish
 var _east := 0.0               # the face of the cliff, in pixels
 var _tube: TreeSlide           # from the trees into the mine
 var _face: Node2D              # the rock of the cliff, hiding the mine from outside
+var _beyond: Node2D            # the rock past the mine's east wall, under the grass
 var _gold_key: JungleParts.Key
 var _blue_key: JungleParts.Key
 
@@ -103,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	_step_mine()
 	_face.modulate.a = move_toward(_face.modulate.a, 0.0 if area == "mine" else 1.0,
 		2.0 * delta)
+	_beyond.visible = area == "mine"    # outside it would hide the water of the floor
 	_blue_key.step(cat, delta)
 	_fish_below.step(cat, delta)
 
@@ -520,6 +522,8 @@ func _build_mine() -> void:
 	_mine = MineCave.create_mine(plan, _on_coin, true)
 	_mine.position = Vector2(0, Art.surface_y(JungleGenerator.MOUTH_H)
 		- MineMaze.floor_of(MineMaze.ENTRANCE.y) * T)
+	_beyond = _mine.build_beyond(Art.GROUND_Y - _mine.position.y, 14 * T)
+	_beyond.visible = false
 	add_child(_mine)
 
 	_blue_key = _add_key(_mine, "blue", mine.key * T)
@@ -710,10 +714,8 @@ func _add_spring(data: Dictionary) -> void:
 	_above.add_child(spring)
 	_springs.append(spring)
 
-
-# The cliff as seen from outside: rock over all of the mine that stands above the
-# grass, grass on its top, and a collar where the tube goes in. It fades away once
-# the cat is inside.
+# What hides the mine from outside, and a collar where the tube goes in. It fades
+# away once the cat is inside.
 func _build_cliff() -> void:
 	_face = Node2D.new()
 	_face.z_index = 5    # over all that is in the mine
@@ -734,38 +736,126 @@ func _build_cliff() -> void:
 			_face.add_child(collar)
 
 
+# The cliff as seen from outside: soil over all of the mine that stands above
+# the grass, grass on its top and down its face, with ledges, an old door of the
+# mine out of reach, a stone head and vines. The places are in tiles: west of the
+# face (below zero) and above the grass.
 func _draw_cliff() -> void:
 	var top := _mine.position.y
 	var columns: int = _data.west
-	var rows := roundi((Art.GROUND_Y - top) / T) + 3    # to below the screen
-	for column in range(-12, columns):
-		for row in rows:
-			var name := "center_01" if posmod(column + 2 * row, 3) else "center_04"
-			if column == columns - 1:
-				name = "top_right" if row == 0 else "right_edge"
-			elif row == 0:
-				name = "top_edge"
-			_face.draw_texture_rect(_tex("mine/rock_" + name),
-				Rect2(column * T, top + row * T, T, T), false, MineCave.ROCK_TINT)
-	var tops: Array[Texture2D] = [_tex("jungle/ground_top_1"), _tex("jungle/ground_top_2")]
+	var east := columns * T
+	var rows := roundi((Art.GROUND_Y - top) / T)    # above the grass
+	var dull := Color(0.86, 0.84, 0.8)    # duller than the floor, so that it stands back
+	var soil: Array[Texture2D] = [_tex("jungle/ground_fill"), _tex("jungle/ground_fill_2")]
 	for column in range(-12, columns, 2):
+		for row in rows + 3:    # to below the screen
+			# Under the grass it is the floor's own soil. At the face the grass edge
+			# gives the outline.
+			var tint := dull if row < rows else Color.WHITE
+			var width := 2.0 * T
+			if column * T + width >= east and row < rows:
+				width = east - column * T - (T - 8.0 if row == 0 else 40.0)
+			_face.draw_texture_rect_region(soil[posmod(column / 2 + row, 2)],
+				Rect2(column * T, top + row * T, width, T), Rect2(0, 0, width / T * 256, 256), tint)
+	# Darker away from the face.
+	var near := east - 3 * T
+	var far := east - 9 * T
+	var shade := Color(0.1, 0.07, 0.02, 0.35)
+	_face.draw_polygon([Vector2(far, top), Vector2(near, top), Vector2(near, Art.GROUND_Y),
+		Vector2(far, Art.GROUND_Y)], [shade, Color(shade, 0), Color(shade, 0), shade])
+	_face.draw_rect(Rect2(-12 * T, top, far + 12 * T, rows * T), shade)
+
+	var tops: Array[Texture2D] = [_tex("jungle/ground_top_1"), _tex("jungle/ground_top_2")]
+	for column in range(-12, columns - 1):
 		_face.draw_texture_rect_region(tops[posmod(column / 2, 2)],
-			Rect2(column * T, top - 40, 2 * T, T), Rect2(0, 0, 512, 256))
-	# Tufts with vines hanging from them, so that it is not a bare wall.
+			Rect2(column * T, top - 40, T, T), Rect2(posmod(column, 2) * 256, 0, 256, 256))
+	var edge := _tex("jungle/cliff_edge")
+	var y := top + T - 40
+	while y < Art.GROUND_Y:
+		var part := minf(2 * T, Art.GROUND_Y + 6 - y)
+		_face.draw_texture_rect_region(edge, Rect2(east - T + 8, y, T, part),
+			Rect2(0, 0, 256, part / T * 256), dull)
+		y += 2 * T - 6
+	_face.draw_texture_rect(_tex("jungle/cliff_corner"), Rect2(east - T + 8, top - 40, T, T), false, dull)
+
+	_draw_wilds(rows)
+
+	# What is seen from the floor. The stone head, at the foot.
+	_on_cliff("jungle/stone_face", Vector2(-2.5, -0.1), 2.5)
+	_on_cliff("mine/crystal_purple", Vector2(-4.3, 0.0), 0.7)
+	_on_cliff("jungle/bush", Vector2(-3.7, -0.15), 0.85)
+	_on_cliff("jungle/bush_2", Vector2(-1.2, -0.15), 0.6)
+	_on_cliff("jungle/flower_1", Vector2(-0.75, -0.05), 0.75)
+	_on_cliff("jungle/flower_3", Vector2(-4.9, -0.05), 0.65)
+	_on_cliff("jungle/ground_leaves", Vector2(-0.45, -0.12), 0.4)
+	# Ledges, each with something on it and under it.
+	_on_cliff("jungle/vine_down", Vector2(-1.25, 1.15), 1.8)
+	_ledge(Vector2(-0.85, 2.75), 0.65)
+	_on_cliff("jungle/flower_2", Vector2(-0.55, 3.2), 0.55)
+	_on_cliff("jungle/bush_2", Vector2(-1.1, 3.15), 0.5)
+	_on_cliff("jungle/vine_down", Vector2(-5.6, 0.2), 1.7)
+	_ledge(Vector2(-5.2, 1.7), 0.75)
+	_on_cliff("jungle/bush", Vector2(-5.3, 2.2), 0.7)
+	# The old door of the mine, on its planks, with a lamp.
+	_on_cliff("mine/door", Vector2(-4.2, 3.35), 1.7)
+	for i in 3:
+		_on_cliff("mine/wood_single_platform", Vector2(-5.1 + i * 0.9, 3.05), 0.35)
+	_on_cliff("mine/lamp", Vector2(-2.95, 4.1), 0.6)
+	_on_cliff("mine/crystal_blue", Vector2(-0.95, 1.55), 0.45)
+	_on_cliff("mine/crystal_orange", Vector2(-1.55, 5.0), 0.55)
+	# Under the tube, and vines slung over it all.
+	_ledge(Vector2(-1.0, 3.9), 0.6)
+	_on_cliff("jungle/vine_sag", Vector2(-3.4, 4.9), 1.15)
+	_on_cliff("jungle/vine_down", Vector2(-6.4, 3.0), 2.6)
+	_on_cliff("jungle/leaves_dark", Vector2(-6.4, 5.1), 0.9)
+	_on_cliff("jungle/leaves_light", Vector2(-0.5, 6.7), 0.8)
+	_on_cliff("jungle/leaves_dark", Vector2(-4.5, 5.6), 0.8)    # on its two ends
+	_on_cliff("jungle/leaves_light", Vector2(-2.35, 5.65), 0.75)
+
+
+# The rest of the cliff, higher and farther from the face: seen from the tube.
+func _draw_wilds(rows: int) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = _plan.seed_value ^ 0xc11f
-	var vine := _tex("jungle/vine_straight")
-	var leaves := _tex("jungle/leaves_dark")
-	for i in 11:
-		# Down to the foot, and close to the edge: that is what the start shows.
-		var at := Vector2(_east - (1.1 + (i * 3) % 7 * 0.8 + random.randf()) * T,
-			top + lerpf(1.0, 9.5, i / 10.0) * T)
-		var hang := vine.get_size() * random.randf_range(0.25, 0.45)
-		hang *= minf(1.0, (Art.GROUND_Y - at.y) / hang.y)
-		_face.draw_texture_rect(vine, Rect2(at - Vector2(hang.x / 2.0, 0), hang), false)
-		var tuft := leaves.get_size() * random.randf_range(0.25, 0.35)
-		_face.draw_texture_rect(leaves, Rect2(at - tuft / 2.0, tuft), false,
-			Color(0.8, 0.88, 0.8))
+	var columns: int = _data.west
+	for x in range(-7, -columns - 12, -4):
+		for h in range(0, rows - 1, 3):
+			if x > -8 and h < 6:
+				continue    # the part seen from the floor, placed by hand
+			var at := Vector2(x + random.randf_range(-1.0, 1.0), h + random.randf_range(0.0, 1.0))
+			match random.randi_range(0, 4):
+				0:
+					_ledge(at, random.randf_range(0.6, 0.8))
+					_on_cliff("jungle/bush_2", at + Vector2(0.2, 0.45), 0.5)
+				1:
+					var hang := random.randf_range(1.6, 2.6)
+					_on_cliff("jungle/vine_down", at, hang)
+					_on_cliff("jungle/leaves_dark", at + Vector2(0, hang - 0.45), 0.8)
+				2:
+					_on_cliff("jungle/vine_sag", at, 1.1)
+				3:
+					_on_cliff("mine/crystal_%s" % ["blue", "orange", "purple"][random.randi_range(0, 2)],
+						at, random.randf_range(0.4, 0.65))
+				_:
+					_on_cliff("jungle/leaves_light", at, random.randf_range(0.6, 0.9))
+	for x in range(-2, -columns - 12, -3):    # what grows on the top
+		var plant: String = ["jungle/bush", "jungle/plant", "jungle/flower_2"][posmod(x, 3)]
+		_on_cliff(plant, Vector2(x + random.randf_range(-0.8, 0.8), rows - 0.1),
+			random.randf_range(0.6, 0.9))
+
+
+# A picture on the cliff's face, `tall` tiles high, the middle of its foot at `at`.
+func _on_cliff(picture: String, at: Vector2, tall: float, tint := Color.WHITE) -> void:
+	var texture := _tex(picture)
+	var size := texture.get_size() * (tall * T / texture.get_height())
+	var foot := Vector2((_data.west + at.x) * T, Art.GROUND_Y - at.y * T)
+	_face.draw_texture_rect(texture, Rect2(foot - Vector2(size.x / 2, size.y), size), false, tint)
+
+
+# A rock that sticks out, with its shadow.
+func _ledge(at: Vector2, tall: float) -> void:
+	_on_cliff("jungle/rock_4", at - Vector2(0.08, 0.18), tall, Color(0, 0, 0, 0.35))
+	_on_cliff("jungle/rock_4", at, tall)
 
 
 func _build_gate(on_chest: Callable) -> void:
