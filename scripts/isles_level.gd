@@ -1,29 +1,26 @@
-extends Node2D
-## The test of level 11, the Pirate Isles, not yet part of the game. Four islands,
-## and to each thing of the pirates' one way only, to be found out:
-## - the cutlass, up on the first island's hill: jump;
-## - the ship's wheel, on the second island, behind a cliff: go through the gate,
-##   walk out on the frozen lagoon, climb the lianas to the hut, take its cannon;
-## - the spyglass, in a hut of the third island: up the lianas from the ledge;
-## - the hook, on the third island too: only the cart goes there, under the sea,
-##   and winter snows its tunnel in;
-## - the anchor, by the port: freeze the drifting raft where it can be reached,
-##   with the snowflake, in mid-jump.
+class_name IslesLevel
+extends StoryLevel
+## Level 11, the Pirate Isles: builds them and runs it. Four islands, and to each
+## thing of the pirates' one way only, to be found out:
+## - the cutlass, on a ledge behind the start: two jumps;
+## - the ship's wheel, on the second island, behind a cliff: the lianas from the
+##   jetty to the hut, then its cannon;
+## - the hook, on the third island: only the cart goes there, under the sea;
+## - the spyglass, in a hut of that island: up the lianas from the ledge;
+## - the anchor, by the port: only the drifting log crosses the open sea.
 ## With all five, the ship in the port sails, and that is the end of the level.
 ##
 ## Lianas, huts and monkeys: in mid-air the cat catches the end of a liana, Space
-## jumps off, Down lets go; touching a monkey loses. All of it is one world.
-## make isles. R starts again.
-
-signal drowned
-signal finished_level
+## jumps off, Down lets go; touching a monkey loses. All of it is one world. The
+## treetops full of coins are reached by the springboard of the first hut only.
+## The islands are the same in every game. `make isles` starts there.
 
 const T := Art.TILE
 const VIEW_Y := 360.0
 
 # Columns, in tiles, and heights in tiles above the ground.
 const END := 134
-const LAGOON := Vector2i(38, 45)    # from, to
+const JETTY := Vector2i(38, 45)     # from, to: planks over the lagoon
 const SEA := Vector2i(93, 100)
 const STRAIT := Vector2i(61, 68)     # nothing goes over it: the cart goes under
 ## The land: from, to, height of its top. Between the runs that do not touch, water.
@@ -39,13 +36,13 @@ const LANDS := [
 ]
 ## The lianas: column and height they are tied at, length, and when in the swing.
 const LIANAS := [
-	[43.0, 6.6, 4.0, 0.0], [40.8, 7.8, 4.0, 0.0],       # from the ice up to the first hut
+	[43.0, 6.6, 4.0, 0.0], [40.8, 7.8, 4.0, 0.0],       # from the jetty up to the first hut
 	[83.0, 8.8, 3.8, 0.0], [79.8, 9.6, 3.8, PI],       # from the ledge up to the second
-	[25.0, 10.6, 3.8, 0.0],                            # in the treetops, for fun
+	[27.2, 10.66, 3.8, 0.0],                           # in the treetops, for fun
 ]
 ## The boughs they hang from: column and height of one end, then of the other.
 const BOUGHS := [[39.4, 8.56, 44.2, 5.95], [78.4, 9.95, 84.4, 8.45],
-	[11.0, 10.2, 31.4, 10.75]]    # the long one of the treetops
+	[11.0, 10.2, 34.2, 10.8]]     # the long one of the treetops
 ## The huts: their deck, from, to and height. The first is out of reach of the
 ## hill and its ledge.
 const HUTS := [Vector3(35.8, 40.0, 4.4), Vector3(73.4, 77.6, 6.0)]
@@ -54,24 +51,25 @@ const HUTS := [Vector3(35.8, 40.0, 4.4), Vector3(73.4, 77.6, 6.0)]
 const CANNONS := [[39.4, 4.4, 1.0, 1400.0, 40.0, 55.0]]
 ## The monkeys: the stretch each walks, from, to and height.
 const MONKEYS := [Vector3(53.4, 56.4, 2), Vector3(73.5, 77.0, 0), Vector3(112.4, 115.6, 0)]
-## The treetops over the first island, for coins and fun, leading nowhere else:
-## boards hung from the long bough (from, to, height), a swinging platform between
-## them and a springboard. Its east end stays well short of the hut.
-const HUNG := [Vector3(12.4, 14.4, 4.0), Vector3(20.8, 23.0, 6.0), Vector3(27.4, 29.6, 7.0)]
+## The treetops over the first island, for coins and fun: boards hung from the
+## long bough (from, to, height), a swinging platform and two springboards. The
+## one way up is the springboard on the first hut's deck, so they are all too high
+## to be jumped to from the ground; from there the way goes west and down.
+const HUNG := [Vector3(12.4, 14.4, 4.0), Vector3(20.8, 23.0, 6.0), Vector3(29.8, 32.8, 7.2)]
 const SWINGING := {"kind": "swing", "anchor": {"x": 17.6, "y": 10.36}, "length": 5.3,
 	"arc": 0.4, "period": 3.6, "phase": 0.0, "w": 2.0}
 const BOUNCE := Vector2(22.3, 6.0)
-const TREE_COINS := [Vector2(12.9, 4.6), Vector2(13.9, 4.6), Vector2(15.9, 6.3),
-	Vector2(17.6, 5.9), Vector2(19.3, 6.3), Vector2(21.3, 6.6), Vector2(22.3, 8.2),
-	Vector2(22.3, 9.4), Vector2(22.3, 10.6), Vector2(24.2, 7.0), Vector2(26.2, 7.2),
-	Vector2(27.9, 7.6), Vector2(28.5, 8.3), Vector2(29.1, 7.6)]
+const HUT_SPRING := Vector2(36.4, 4.4)
+const TREE_COINS := [Vector2(36.4, 6.4), Vector2(36.4, 7.6), Vector2(36.4, 8.8),
+	Vector2(32.0, 7.8), Vector2(31.2, 7.8), Vector2(30.4, 7.8), Vector2(24.2, 7.2),
+	Vector2(22.3, 8.2), Vector2(22.3, 9.4), Vector2(22.3, 10.6), Vector2(19.3, 6.3),
+	Vector2(17.6, 5.9), Vector2(15.9, 6.3), Vector2(13.9, 4.6), Vector2(12.9, 4.6)]
 const HANG := 48.0                  # from the cat's paws up to what it hangs by
 const LEAP := Vector2(320, -760)    # off a liana, before the speed of its swing
 const SPAWN := 2.5
-const STEPS := [Vector3(4.0, 5.8, 1.2), Vector3(12.2, 14.0, 1.2)]    # from, to, height
-const PLANKS := Vector3(6.6, 11.4, 2.4)
-## Higher floors over the hills: from, to, height.
-const LEDGES := [Vector3(29.0, 31.5, 4.5), Vector3(84.5, 86.5, 3.5), Vector3(107.0, 109.0, 3.5)]
+## Higher floors of planks: from, to, height. The first two climb to the cutlass.
+const LEDGES := [Vector3(3.6, 5.2, 1.7), Vector3(0.4, 2.6, 3.4), Vector3(84.5, 86.5, 3.5),
+	Vector3(107.0, 109.0, 3.5)]
 const PORT := Vector2i(116, 121)    # the planks out to the ship
 const SHIP_AT := 120.6             # its left end
 const SAIL_SECONDS := 2.5          # from casting off to the end
@@ -84,32 +82,33 @@ const SAND_INSET := 72.0
 ## Palm trees: column and height in tiles.
 const PALMS := [Vector2(1.2, 3.6), Vector2(19.6, 4.2), Vector2(33.0, 3.4), Vector2(46.6, 3.6),
 	Vector2(71.2, 4.2), Vector2(90.6, 3.6), Vector2(101.2, 4.0), Vector2(113.6, 3.8)]
-const GATE := 9.0
-const GATE_REACH := 2.1      # above that, one goes over the gate
 const MOUTH := 15.5          # the station of the cart, on the first island
 const EXIT := MOUTH + IslesRide.LENGTH    # and on the second
-## What is to be found: picture, where, and its name.
+## What is to be found: its picture, which also names it, and where.
 const TREASURES := [
-	["cutlass", Vector2(30.0, 5.3), "the cutlass"],            # first island, on the hill
-	["wheel", Vector2(60.0, 1.0), "the ship's wheel"],         # second, past the monkey
-	["spyglass", Vector2(74.6, 6.75), "the spyglass"],         # third, in the hut
-	["hook", Vector2(70.2, 1.0), "the hook"],                  # third, by the cart's way
-	["anchor", Vector2(108.0, 4.4), "the anchor"],             # by the port
+	["cutlass", Vector2(1.4, 4.2)],       # first island, behind the start
+	["wheel", Vector2(60.0, 1.0)],        # second, past the monkey
+	["spyglass", Vector2(74.6, 6.75)],    # third, in the hut
+	["hook", Vector2(70.2, 1.0)],         # third, by the cart's way
+	["anchor", Vector2(108.0, 4.4)],      # by the port
 ]
-const BLOSSOM := Vector2(90.5, 1.8)
-const FLAKE := Vector2(94.5, 1.7)
+## The coins of the islands; there are more in the treetops and in the tunnel.
+const LAND_COINS := [Vector2(4.0, 2.3), Vector2(4.8, 2.3), Vector2(8.0, 0.5),
+	Vector2(9.0, 0.5), Vector2(10.0, 0.5), Vector2(23.0, 1.5), Vector2(26.0, 2.5),
+	Vector2(29.0, 3.5), Vector2(30.0, 3.5), Vector2(40.0, 0.5), Vector2(41.5, 0.5),
+	Vector2(43.0, 0.5), Vector2(38.4, 4.9), Vector2(46.5, 6.5), Vector2(47.5, 6.5),
+	Vector2(54.9, 3.4), Vector2(58.5, 1.5), Vector2(73.0, 0.5), Vector2(76.6, 6.6),
+	Vector2(85.0, 4.0), Vector2(86.0, 4.0), Vector2(101.0, 0.5), Vector2(102.0, 0.5),
+	Vector2(107.5, 4.0), Vector2(108.5, 4.0)]
 const RAFT_WIDE := 2.0
 const RAFT_TOP := -0.25
-const RAFT_SPEED := 1.5      # tiles per second
-const RAFT_EDGE := 0.3       # it turns this far from the shores
+const RAFT_PERIOD := 9.0     # seconds there and back
+const RAFT_EDGE := 1.2       # it turns this far from the shores
 
 const BLEND_SECONDS := 0.8    # for the camera, from walking to riding and back
-const DROWN_SECONDS := 0.8
 const SAFE_SECONDS := 1.5     # after coming back, no monkey catches
 const ROCK := Color(0.45, 0.6, 0.68)    # the mine's, gone blue and wet
 
-var season := SeasonParts.SPRING
-var cat: Cat
 var riding := false
 var ride: IslesRide           # parked at a station, or ridden
 var raft: Raft
@@ -117,36 +116,29 @@ var found: Array[String] = []    # of TREASURES, their pictures' names
 var sailing := 0.0              # seconds since the ship cast off
 var lianas: Array[IslesLiana] = []
 var swinging: CastleParts.Mover    # in the treetops
-var bounce: CastleParts.Spring
 var hanging: IslesLiana         # the one the cat hangs from
 var monkeys: Array[IslesMonkey] = []
 var cannons: Array[CastleParts.Cannon] = []
-var coins := 0
 var deaths := 0
 var done := false
 
-var _shade := 0.0            # 0 spring, 1 winter: of the pictures
-var _checkpoint: Vector2
-var _sunk := 0.0             # seconds left under the water, or caught
-var _caught := false         # by a monkey
+var _on_coin: Callable
+var _on_chest: Callable
+var _greeted := false
 var _shot := false           # out of the cannon: it catches at nothing
-var _checkpoint_season := SeasonParts.SPRING    # the season it was then
 var _safe := 0.0             # seconds left that no monkey catches
 var _grip := 0.0             # how far down its liana the cat hangs
 var _left: IslesLiana        # the one just let go of
 var _left_for := 0.0         # seconds it cannot be caught again
-var _last_x := 0.0           # to see the gate being crossed
 var _lead := 0.0             # the view looks ahead over the sea
 var _view_y := VIEW_Y        # follows up and down, when walking or flying
 var _view_target := VIEW_Y
 var _blend := 0.0            # 0 the walking view, 1 the riding one
 var _ride_view := Vector2.ZERO
+var _view_at := Vector2.ZERO
 var _taken := {}             # where the ride's coins have been had
 var _time := 0.0
 
-var _camera: Camera2D
-var _ice: SeasonParts.Ice
-var _drops: Array[SeasonParts.Drop] = []
 var _treasures: Array[Node2D] = []
 var _icons: Array[TextureRect] = []
 var _ship: Sprite2D
@@ -154,23 +146,45 @@ var _soil_art := {}              # the sand's pictures, by name
 var _fleet: Array[Sprite2D] = []  # sailing by, far out
 var _flash := ""                  # said for a moment
 var _flash_left := 0.0
-var _winter: Array[CanvasItem] = []    # fade in with winter
-var _greenery: Array[CanvasItem] = []  # tinted by it
-var _spring_hills: Array[CanvasItem] = []
-var _gate: Node2D
-var _gate_icons: Array[Node2D] = []    # for spring, for winter
 var _waves: Node2D
-var _status: Label
+var bounces: Array[CastleParts.Spring] = []    # that one, and the hut's
+var _bag: Control             # the icons, top left
 var _message: Label
 
 
+static func create(_plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> IslesLevel:
+	var level := IslesLevel.new()
+	level._on_coin = on_coin
+	level._on_chest = on_chest
+	level.process_physics_priority = 5    # after the cat has moved, before Main
+	level.spawn = _at(SPAWN, 0.0)
+	return level
+
+
+## What Main has to know: there is nothing to draw up, but coins to count.
+static func layout(seed_value: int, level: int) -> LevelPlan:
+	var plan := LevelPlan.new()
+	plan.seed_value = seed_value
+	plan.level = level
+	plan.isles = true
+	plan.coins.append_array(LAND_COINS + TREE_COINS)
+	# The cart's, going one way or the other: a spot shared by both counts once.
+	var places := {}
+	for way: float in [1.0, -1.0]:
+		var station := _at(MOUTH if way > 0 else EXIT, 0.0)
+		for place in CartTrack.new(IslesRide.text(way)).coins():
+			if place.y >= IslesRide.STATION_CLEAR:
+				places[Vector2i(station + Vector2(way * place.x, place.y))] = true
+	for place: Vector2i in places:
+		plan.coins.append(Vector2(place) / T)
+	return plan
+
+
 func _ready() -> void:
-	process_physics_priority = 10    # after the cat and the cart have moved
 	_build_backdrop()
 	_build_water()
 	_build_ground()
 	_build_decor()
-	_build_gate()
 	_build_tunnel()
 	_build_mouth(MOUTH, 1.0)
 	_build_mouth(EXIT, -1.0)
@@ -180,49 +194,29 @@ func _ready() -> void:
 	_build_port()
 	_build_monkeys()
 	_build_things()
-
-	cat = load("res://scenes/Cat.tscn").instantiate()
-	cat.sleep_seconds = 0.0
-	_checkpoint = _at(SPAWN, 0.0)
-	cat.position = _checkpoint
-	add_child(cat)
-	_last_x = cat.position.x
 	_park(1.0)
-
-	_camera = Camera2D.new()
-	_camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
-	add_child(_camera)
-	_follow(0.0)
-	_camera.reset_physics_interpolation()
-
 	_build_hud()
-	set_season(SeasonParts.SPRING)
-	Sound.start_music("music")
 
 
-## One season for the whole archipelago.
-func set_season(now: int) -> void:
-	season = now
-	_ice.set_season(season)
-	raft.set_season(season)
-	for drop in _drops:
-		drop.set_season(season)
-	_gate.queue_redraw()
-	# The gate shows what it would bring.
-	for i in 2:
-		_gate_icons[i].visible = i != season
+func give(player: Cat) -> void:
+	cat = player
+
+
+func help_key() -> String:
+	return "HELP_ISLES"
+
+
+func riding_coins() -> int:
+	return ride.coins_taken if riding else 0
+
+
+## The ship has cast off: nothing can be lost any more.
+func clock_stopped() -> bool:
+	return sailing > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	if Input.is_action_just_pressed("pause"):
-		get_tree().quit()
-		return
-	if Input.is_action_just_pressed("new_level") \
-			or (done and Input.is_action_just_pressed("next_level")):
-		get_tree().reload_current_scene()
-		return
-
 	_flash_left -= delta
 	for liana in lianas:
 		liana.step(delta)
@@ -230,61 +224,28 @@ func _physics_process(delta: float) -> void:
 		monkey.step(delta)
 	for ship in _fleet:
 		ship.position.x = fposmod(ship.position.x + float(ship.get_meta("speed")) * delta, 2600.0)
+	_waves.queue_redraw()
+	if cat == null:
+		return
+	if not _greeted and cat.state == Cat.Mood.PLAYING:
+		_greeted = true
+		told.emit("ISLES_START")
 	if sailing > 0.0:
 		_sail(delta)
-	elif not riding:
-		if _sunk > 0:
-			_sunk -= delta
-			if _sunk <= 0:
-				_come_back()
-		else:
-			_step_land(delta)
-	else:
-		raft.step(cat, SeasonParts.body_of(cat), delta)
-	_step_seasons(delta)
-	_follow(delta)
-	_waves.queue_redraw()
+	elif not riding:    # the cart sees to the ride
+		_step_land(delta)
 	_show_texts()
 
 
 func _step_land(delta: float) -> void:
-	_cross_gate()
-	var box := SeasonParts.body_of(cat)
-	for drop in _drops:
-		drop.step(box, delta)
-	_ice.step(box, delta)
-	raft.step(cat, box, delta)
 	_safe -= delta
-	bounce.step(cat, delta)
+	for bounce in bounces:
+		bounce.step(cat, delta)
 	_work_lianas(delta)
 	_take_treasures()
 	_work_cannons(delta)
-	_remember()
 	_board()
-	for monkey in monkeys:
-		if _safe <= 0 and cat.state == Cat.Mood.PLAYING and monkey.touches(SeasonParts.body_of(cat)):
-			_lose_to(monkey)
-			return
-	if cat.position.y > Art.GROUND_Y + 60:
-		cat.hold(cat.position)
-		_sunk = DROWN_SECONDS
-		deaths += 1
-		Sound.play("splash")
-		Sound.cry(-4)
-		drowned.emit()
-		return
 	_use_cart()
-
-
-# Through the gate, from either side, the season turns.
-func _cross_gate() -> void:
-	var line := GATE * T
-	var crossed := (_last_x - line) * (cat.position.x - line) < 0.0 \
-		or (cat.position.x == line and _last_x != line)
-	_last_x = cat.position.x
-	if crossed and cat.position.y > Art.surface_y(GATE_REACH):
-		set_season(1 - season)
-		Sound.play("gate", -4)
 
 
 func _take_treasures() -> void:
@@ -299,8 +260,9 @@ func _take_treasures() -> void:
 			found.append(TREASURES[i][0])
 			_icons[i].modulate = Color.WHITE
 			var left := TREASURES.size() - found.size()
-			_flash = "You found %s!  %s" % [TREASURES[i][2],
-				"%d more to find." % left if left > 0 else "That is all: to the ship!"]
+			var what := _name_of(TREASURES[i][0])
+			_flash = tr("ISLES_FOUND").format([what, left]) if left > 0 \
+				else tr("ISLES_ALL").format([what])
 			_flash_left = 3.0
 			Sound.play("key")
 
@@ -308,7 +270,11 @@ func _take_treasures() -> void:
 ## The names of what is still to be found.
 func _missing() -> Array:
 	return TREASURES.filter(func(treasure: Array) -> bool: return treasure[0] not in found) \
-		.map(func(treasure: Array) -> String: return treasure[2])
+		.map(func(treasure: Array) -> String: return _name_of(treasure[0]))
+
+
+func _name_of(picture: String) -> String:
+	return tr("ITEM_" + picture.to_upper())
 
 
 # At the end of the planks, with everything: aboard, and away.
@@ -333,11 +299,9 @@ func _sail(delta: float) -> void:
 		SHIP_HIGH * 0.72 + sin(_time * 2.2) * 3.0)
 	if before < SAIL_SECONDS and sailing >= SAIL_SECONDS:
 		done = true
-		Sound.victory()
-		finished_level.emit()
+		_on_chest.call()
 
 
-# Under their huts' roofs the cannons never freeze.
 func _work_cannons(delta: float) -> void:
 	for cannon in cannons:
 		var empty := cannon.loaded == null
@@ -397,28 +361,57 @@ func _let_go(speed: Vector2) -> void:
 	cat.launch(speed, speed.x != 0)
 
 
-# The last firm floor away from the monkeys is where to come back to: not the ice,
-# nor the raft.
-func _remember() -> void:
-	if not cat.is_on_floor() or cat.held:
-		return
-	var column := floori(cat.position.x / T)
-	if height_at(column) == LevelPlan.GAP and cat.position.y > Art.GROUND_Y - 40:
-		return
-	if monkeys.any(func(monkey: IslesMonkey) -> bool: return monkey.guards(cat.position)):
-		return
-	_checkpoint = cat.position
-	_checkpoint_season = season
+## The last firm floor away from the monkeys is where to come back to. Low over
+## the water only the jetty is firm: not an edge of the land, where the cat may
+## hang half over, nor the log.
+func checkpoint(at: Vector2, current: Vector2) -> Vector2:
+	if riding or sailing > 0.0 or cat.held:
+		return current
+	var column := floori(at.x / T)
+	var on_jetty := column >= JETTY.x and column < JETTY.y
+	if height_at(column) == LevelPlan.GAP and at.y > Art.GROUND_Y - 40 and not on_jetty:
+		return current
+	if monkeys.any(func(monkey: IslesMonkey) -> bool: return monkey.guards(at)):
+		return current
+	return at
 
 
-func _lose_to(monkey: IslesMonkey) -> void:
-	hanging = null
-	cat.fly(cat.position)
-	monkey.gloat(cat.position.x)
-	_caught = true
-	_sunk = DROWN_SECONDS
+## Into the sea. The tunnel goes under it.
+func fell(at: Vector2) -> bool:
+	if riding or sailing > 0.0 or at.y <= Art.GROUND_Y + 60:
+		return false
 	deaths += 1
-	Sound.cry(-2)
+	return true
+
+
+## A monkey's touch.
+func hurts(body: Rect2) -> bool:
+	if riding or sailing > 0.0 or _safe > 0 or cat.state != Cat.Mood.PLAYING:
+		return false
+	for monkey in monkeys:
+		if monkey.touches(body):
+			monkey.gloat(cat.position.x)
+			deaths += 1
+			told.emit("ISLES_MONKEY")
+			return true
+	return false
+
+
+## After a death, the cat is back where it stood.
+func reset() -> void:
+	if riding:    # the clock ran out on the way: what was picked up is kept
+		_bank()
+		ride.release()
+		cat.unride()
+		riding = false
+		_park(ride.way)
+	hanging = null
+	_shot = false
+	_safe = SAFE_SECONDS
+	for cannon in cannons:
+		cannon.reset()
+	for monkey in monkeys:
+		monkey.reset()
 
 
 ## The cart is here, within reach: the column of its station, or 0.
@@ -431,7 +424,7 @@ func at_mouth() -> float:
 
 
 func _use_cart() -> void:
-	if at_mouth() == 0.0 or season == SeasonParts.WINTER or cat.state != Cat.Mood.PLAYING \
+	if at_mouth() == 0.0 or cat.state != Cat.Mood.PLAYING \
 			or not Input.is_action_just_pressed("use"):
 		return
 	riding = true
@@ -449,14 +442,12 @@ func _park(way: float) -> void:
 		if _taken.has(Vector2i(ride.coin_at(i))):
 			ride.counted[i] = true
 	ride.finished.connect(_arrive, CONNECT_DEFERRED)
+	ride.changed.connect(func() -> void: coins_changed.emit())
 	add_child(ride)
 
 
 func _arrive() -> void:
-	coins += ride.coins_taken
-	ride.bank()
-	for i: int in ride.counted:
-		_taken[Vector2i(ride.coin_at(i))] = true
+	_bank()
 	ride.release()
 	cat.unride()
 	riding = false
@@ -464,12 +455,20 @@ func _arrive() -> void:
 	_park(-ride.way)
 
 
+# The coins of the ride are the cat's, and none picked up will hang there again.
+func _bank() -> void:
+	var taken := ride.coins_taken
+	ride.bank()
+	for i: int in ride.counted:
+		_taken[Vector2i(ride.coin_at(i))] = true
+	for i in taken:
+		_on_coin.call()
+	coins_changed.emit()
+
+
 # Puts the cat down on the ground of an island.
 func _stand(column: float) -> void:
-	_checkpoint = _at(column, 0.0)
-	_checkpoint_season = season
-	cat.respawn(_checkpoint, false)
-	_last_x = cat.position.x
+	cat.respawn(_at(column, 0.0), false)
 	_view_y = VIEW_Y
 	_view_target = VIEW_Y
 
@@ -478,46 +477,27 @@ func _stand(column: float) -> void:
 func start_east() -> void:
 	_stand(EXIT)
 	_park(-1.0)
-	_follow(0.0)
-	_camera.reset_physics_interpolation()
+	reset_view()
 
 
-# Back where the cat last stood, in the season it was then: so there is always the
-# way it came.
-func _come_back() -> void:
-	set_season(_checkpoint_season)
-	cat.respawn(_checkpoint)
-	hanging = null
-	_caught = false
-	_safe = SAFE_SECONDS
-	for cannon in cannons:
-		cannon.reset()
-	for monkey in monkeys:
-		monkey.reset()
-	_last_x = cat.position.x
-	_view_y = minf(VIEW_Y, _checkpoint.y - 80.0)
-	_view_target = _view_y
-	_camera.reset_physics_interpolation()
+func reset_view() -> void:
+	if cat == null:
+		return
+	_view_target = minf(VIEW_Y, cat.position.y - 80.0)
+	_view_y = _view_target
+	_blend = 0.0
+	move_view(0.0)
 
 
-func _step_seasons(delta: float) -> void:
-	_shade = move_toward(_shade, float(season), delta / SeasonParts.FADE_SECONDS)
-	for item in _winter:
-		item.modulate.a = _shade
-	for item in _greenery:
-		item.modulate = Color.WHITE.lerp(Color(0.72, 0.86, 1.0), _shade)
-	# Multiplied, the pinks turn to lavender.
-	for item in _spring_hills:
-		item.modulate = Color.WHITE.lerp(Color(0.74, 0.9, 1.0), _shade)
-	# Under the snow, the waiting cart is not seen.
-	if not riding:
-		ride.body.modulate.a = 1.0 - _shade
+func view_at() -> Vector2:
+	return _view_at
 
 
-func _follow(delta: float) -> void:
+## With no time passed, the view is put where it belongs at once.
+func move_view(delta: float) -> void:
 	var half := get_viewport_rect().size / 2.0
 	var column := cat.position.x / T
-	var ahead := 2.5 * T if not riding and column > BLOSSOM.x - 1.0 and column < SEA.y else 0.0
+	var ahead := 2.5 * T if not riding and column > SEA.x - 3.5 and column < SEA.y else 0.0
 	_lead = ahead if delta == 0 else lerpf(_lead, ahead, 1.0 - exp(-3.0 * delta))
 	if not riding:
 		if hanging != null:    # the bough above stays in sight
@@ -534,8 +514,7 @@ func _follow(delta: float) -> void:
 	if rolling:
 		_ride_view = ride.view(half)
 	_blend = move_toward(_blend, 1.0 if rolling else 0.0, delta / BLEND_SECONDS)
-	_camera.position = walking.lerp(_ride_view, smoothstep(0.0, 1.0, _blend))
-	_camera.force_update_scroll()
+	_view_at = walking.lerp(_ride_view, smoothstep(0.0, 1.0, _blend))
 
 
 static func _at(column: float, height: float) -> Vector2:
@@ -551,17 +530,6 @@ func _build_backdrop() -> void:
 		if layer is Parallax2D and layer.z_index in [-104, -102, -101]:
 			remove_child(layer)
 			layer.free()
-	var sky := CanvasLayer.new()
-	sky.layer = -9
-	var winter_sky := TextureRect.new()
-	winter_sky.texture = Art.tex("season/sky")
-	winter_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	winter_sky.stretch_mode = TextureRect.STRETCH_SCALE
-	winter_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sky.add_child(winter_sky)
-	add_child(sky)
-	_winter.append(winter_sky)
-
 	var sea := Parallax2D.new()
 	sea.scroll_scale = Vector2(0.15, 0.35)
 	sea.repeat_size = Vector2(2600, 0)
@@ -593,7 +561,6 @@ func _build_backdrop() -> void:
 		ship.set_meta("speed", 14.0 * data[1] * data[3])
 		sea.add_child(ship)
 		_fleet.append(ship)
-	_greenery.append(sea)
 
 
 func _build_water() -> void:
@@ -606,9 +573,6 @@ func _build_water() -> void:
 	_waves.draw.connect(_draw_waves)
 	add_child(_waves)
 
-	_ice = SeasonParts.Ice.new(LAGOON.x, LAGOON.y)
-	add_child(_ice)
-
 	var rock := Node2D.new()
 	rock.z_index = -12    # behind the soil of the islands, in front of the water
 	var picture := Art.tex("mine/rock_center_01")
@@ -620,7 +584,7 @@ func _build_water() -> void:
 	add_child(rock)
 
 
-# The open sea is never still: that is why it does not freeze.
+# The open sea is never still.
 func _draw_waves() -> void:
 	for stretch: Vector2i in [SEA, STRAIT, Vector2i(PORT.x, END)]:
 		var from := stretch.x * T
@@ -722,7 +686,7 @@ func _cap(soil: Node2D, name: String, x: float, top: float, inset: float, on_rig
 
 
 func _build_ground() -> void:
-	# Grassy earth, and the snow of winter that fades in over it.
+	# Grassy earth.
 	# Held on to: a picture drawn and then dropped comes out white.
 	for name: String in ["sand_top", "sand_top_variation_01", "sand_top_variation_02", "fill",
 			"sand_left_edge", "sand_right_edge", "sand_outer_top_left_sharp",
@@ -734,42 +698,14 @@ func _build_ground() -> void:
 	soil.z_index = -10
 	soil.draw.connect(_draw_soil.bind(soil))
 	add_child(soil)
-	# In winter, snow on the sand: the season's tiles, their brown earth left out.
-	var only_snow := Shader.new()
-	only_snow.code = "shader_type canvas_item;\nvoid fragment() { if (COLOR.r > COLOR.b * 1.25) { COLOR.a = 0.0; } }"
-	var snow := ShaderMaterial.new()
-	snow.shader = only_snow
-	var winter := Node2D.new()
-	for column in END:
-		var height := height_at(column)
-		if height == LevelPlan.GAP:
-			continue
-		var top := "block-top-with-platform-horizontal-repeating"
-		if _side(column, -1) > 0:
-			top = "block-outer-corner-with-platform-top-left"
-		elif _side(column, 1) > 0:
-			top = "block-outer-corner-with-platform-top-right"
-		var cap := Sprite2D.new()
-		cap.texture = Art.tex("season/tiles/" + top)
-		cap.region_enabled = true
-		cap.region_rect = Rect2(0, 0, 256, 200)    # down to the tips of the icicles
-		cap.centered = false
-		cap.position = Vector2(column * T, Art.surface_y(height) - 22)
-		cap.scale = Vector2(Art.TILE_SCALE, Art.TILE_SCALE)
-		cap.z_index = -9
-		cap.material = snow
-		winter.add_child(cap)
-	add_child(winter)
-	_winter.append(winter)
-
 	for land: Array in LANDS:
 		add_child(CastleParts.box(Rect2(land[0] * T, Art.surface_y(land[2]),
 			(land[1] - land[0]) * T, (land[2] + 3) * T), false))
 	for x in [0, END]:    # invisible walls at both ends
 		add_child(CastleParts.box(Rect2(x * T - 10, -2400, 20, 3800), false))
 
-	# The way over the gate.
-	for floor_at: Vector3 in STEPS + [PLANKS] + LEDGES:
+	_build_jetty()
+	for floor_at: Vector3 in LEDGES:
 		var rect := Rect2(floor_at.x * T, Art.surface_y(floor_at.z), (floor_at.y - floor_at.x) * T, 20)
 		var boards := JungleParts.planks(rect.size.x)
 		boards.position = rect.position
@@ -778,6 +714,26 @@ func _build_ground() -> void:
 		var body := CastleParts.box(rect, true)
 		body.add_to_group(Cat.DROPPABLE_GROUP)
 		add_child(body)
+
+
+# Planks on posts over the lagoon, from the first island to the foot of the cliff.
+func _build_jetty() -> void:
+	_pier(JETTY)
+
+
+# A stretch of pier over the water, to walk on.
+func _pier(stretch: Vector2i) -> void:
+	var texture := Art.tex("pirate/port")
+	var long := (stretch.y - stretch.x) * T
+	var planks := Sprite2D.new()
+	planks.texture = texture
+	planks.centered = false
+	planks.scale = Vector2.ONE * (long / texture.get_width())
+	planks.position = Vector2(stretch.x * T,
+		Art.GROUND_Y - PORT_TOP * planks.scale.y * texture.get_height())
+	planks.z_index = -3
+	add_child(planks)
+	add_child(CastleParts.box(Rect2(stretch.x * T, Art.GROUND_Y, long, 24), false))
 
 
 func _build_decor() -> void:
@@ -820,7 +776,6 @@ func _palm(column: float, tall: float) -> void:
 	trunk.position = foot - Vector2(104.0, trunk.texture.get_height()) * size
 	trunk.z_index = -13
 	add_child(trunk)
-	_greenery.append(trunk)
 	# The top of the trunk is off to the left of its foot.
 	var head := Vector2(trunk.position.x + 64.0 * size, trunk.position.y + 14.0)
 	for part: Array in [["palm_2", Vector2(-58, 4), 0.42, true], ["palm_1", Vector2(52, -2), 0.46, false],
@@ -832,7 +787,6 @@ func _palm(column: float, tall: float) -> void:
 		leaves.flip_h = part[3]
 		leaves.z_index = -12
 		add_child(leaves)
-		_greenery.append(leaves)
 
 
 func _build_monkeys() -> void:
@@ -866,7 +820,6 @@ func _plant(path: String, column: float, size: float, z: int, shade: Color) -> v
 	var sprite := Art.standing(path, _at(column, height) + Vector2(0, 6), size, z)
 	sprite.self_modulate = shade
 	add_child(sprite)
-	_greenery.append(sprite)
 
 
 # The playground up in the trees: two trunks bear its bough, boards hang from it
@@ -881,7 +834,6 @@ func _build_treetops() -> void:
 		trunk.scale = Vector2(0.5, high / trunk.texture.get_height())
 		trunk.z_index = -14
 		add_child(trunk)
-		_greenery.append(trunk)
 	for data: Vector3 in HUNG:
 		var wide := (data.y - data.x) * T
 		var at := _at(data.x, data.z)
@@ -894,8 +846,10 @@ func _build_treetops() -> void:
 		add_child(body)
 	swinging = CastleParts.Mover.new(SWINGING)
 	add_child(swinging)
-	bounce = CastleParts.Spring.new({"x": BOUNCE.x, "h": BOUNCE.y, "kind": "up"})
-	add_child(bounce)
+	for spot: Vector2 in [BOUNCE, HUT_SPRING]:
+		var bounce := CastleParts.Spring.new({"x": spot.x, "h": spot.y, "kind": "up"})
+		add_child(bounce)
+		bounces.append(bounce)
 
 
 # The boughs with their lianas, and the huts.
@@ -903,14 +857,12 @@ func _build_jungle() -> void:
 	for data: Array in BOUGHS:
 		var bough := IslesTreetops.Bough.new(_at(data[0], data[1]), _at(data[2], data[3]))
 		add_child(bough)
-		_greenery.append(bough)
 	for i in HUTS.size():
 		var data: Vector3 = HUTS[i]
 		var wide := (data.y - data.x) * T
 		var hut := IslesTreetops.Hut.new(_at(data.x, data.z), wide, Art.GROUND_Y + 90, 4.2 * T,
 			["window_round", "window_square"][i])
 		add_child(hut)
-		_greenery.append(hut)
 		var body := CastleParts.box(Rect2(data.x * T, Art.surface_y(data.z), wide, 20), true)
 		body.add_to_group(Cat.DROPPABLE_GROUP)
 		add_child(body)
@@ -919,7 +871,6 @@ func _build_jungle() -> void:
 		liana.z_index = -6
 		add_child(liana)
 		lianas.append(liana)
-		_greenery.append(liana)
 
 
 func _build_cannons() -> void:
@@ -938,16 +889,7 @@ func _build_cannons() -> void:
 # Planks on posts out over the water, the ship at their end, and till everything
 # is found nothing past them.
 func _build_port() -> void:
-	var texture := Art.tex("pirate/port")
-	var long := (PORT.y - PORT.x) * T
-	var planks := Sprite2D.new()
-	planks.texture = texture
-	planks.centered = false
-	planks.scale = Vector2.ONE * (long / texture.get_width())
-	planks.position = Vector2(PORT.x * T, Art.GROUND_Y - PORT_TOP * planks.scale.y * texture.get_height())
-	planks.z_index = -3
-	add_child(planks)
-	add_child(CastleParts.box(Rect2(PORT.x * T, Art.GROUND_Y, long, 24), false))
+	_pier(PORT)
 	add_child(CastleParts.box(Rect2(PORT.y * T + 12, -600, 20, Art.GROUND_Y + 600), false))
 
 	_ship = Sprite2D.new()
@@ -967,40 +909,8 @@ func _build_tunnel() -> void:
 	add_child(tunnel)
 
 
-# Two posts and a beam, a veil of the other season between them and its sign.
-func _build_gate() -> void:
-	_gate = Node2D.new()
-	_gate.position = _at(GATE, 0.0)
-	_gate.z_index = -2
-	_gate.draw.connect(func() -> void:
-		var other := Color(0.6, 0.82, 1.0, 0.4) if season == SeasonParts.SPRING \
-			else Color(1.0, 0.6, 0.8, 0.4)
-		_gate.draw_rect(Rect2(-40, -176, 80, 176), other))
-	add_child(_gate)
-	for x: float in [-52.0, 28.0]:
-		var post := Sprite2D.new()
-		post.texture = Art.tex("mine/stilt")
-		post.centered = false
-		post.position = Vector2(x, -186)
-		post.scale = Vector2(24, 186) / post.texture.get_size()
-		_gate.add_child(post)
-	var beam := Sprite2D.new()
-	beam.texture = Art.tex("mine/beam")
-	beam.centered = false
-	beam.position = Vector2(-66, -200)
-	beam.scale = Vector2(132, 30) / beam.texture.get_size()
-	_gate.add_child(beam)
-	for brings in [SeasonParts.SPRING, SeasonParts.WINTER]:
-		# A drop that is never touched: only its picture.
-		var icon := SeasonParts.Drop.new(brings)
-		icon.position = Vector2(0, -135)
-		icon.scale = Vector2(0.75, 0.75)
-		_gate.add_child(icon)
-		_gate_icons.append(icon)
-
-
-# A station of the cart: timbers, boards over the open cutting that goes down
-# from it (`way` 1: to the east), and the snow that shuts it in winter.
+# A station of the cart: timbers, and boards over the open cutting that goes down
+# from it (`way` 1: to the east).
 func _build_mouth(column: float, way: float) -> void:
 	var foot := _at(column, 0.0)
 	var boards := JungleParts.planks(3.8 * T)
@@ -1017,31 +927,10 @@ func _build_mouth(column: float, way: float) -> void:
 		sprite.scale = rect.size / sprite.texture.get_size()
 		sprite.z_index = -6
 		add_child(sprite)
-	var snow := Node2D.new()
-	snow.z_index = -4
-	# One mound, drifted up to the lintel.
-	var mound := Art.standing("season/snow_hill", Vector2.ZERO, 1.0, 0)
-	var picture := mound.texture.get_size()
-	mound.scale = Vector2(210, 165) / picture
-	mound.position = foot + Vector2(0, 8 - 165 / 2.0)
-	snow.add_child(mound)
-	add_child(snow)
-	_winter.append(snow)
-
 
 func _build_things() -> void:
 	raft = Raft.new()
 	add_child(raft)
-
-	for brings: Array in [[SeasonParts.SPRING, BLOSSOM], [SeasonParts.WINTER, FLAKE]]:
-		var drop := SeasonParts.Drop.new(brings[0])
-		var spot: Vector2 = brings[1]
-		drop.position = _at(spot.x, spot.y)
-		drop.touched.connect(func(now: int) -> void:
-			set_season(now)
-			Sound.play("shatter" if now == SeasonParts.WINTER else "life", -8))
-		add_child(drop)
-		_drops.append(drop)
 
 	for which: Array in TREASURES:
 		var treasure := Node2D.new()
@@ -1061,41 +950,29 @@ func _build_things() -> void:
 		add_child(treasure)
 		_treasures.append(treasure)
 
-	for spot: Vector2 in [Vector2(4.6, 1.7), Vector2(5.3, 1.7), Vector2(8.0, 2.9),
-			Vector2(9.0, 2.9), Vector2(10.0, 2.9), Vector2(23.0, 1.5), Vector2(26.0, 2.5),
-			Vector2(29.5, 5.0), Vector2(30.5, 5.0), Vector2(40.0, 0.5), Vector2(41.5, 0.5),
-			Vector2(43.0, 0.5), Vector2(36.8, 4.9), Vector2(46.5, 6.5), Vector2(47.5, 6.5),
-			Vector2(54.9, 3.4), Vector2(58.5, 1.5), Vector2(73.0, 0.5), Vector2(76.6, 6.6),
-			Vector2(85.0, 4.0), Vector2(86.0, 4.0), Vector2(101.0, 0.5), Vector2(102.0, 0.5),
-			Vector2(107.5, 4.0), Vector2(108.5, 4.0)] + TREE_COINS:
+	for spot: Vector2 in LAND_COINS + TREE_COINS:
 		var coin := Coin.new()
 		coin.position = _at(spot.x, spot.y)
-		coin.collected.connect(func() -> void: coins += 1)
+		coin.collected.connect(_on_coin)
 		add_child(coin)
 
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var help := _label("Arrows: run    Space: jump, jump off a liana, fire    Up: take the cart    "
-		+ "Down: drop or let go    R: again    Esc: quit", 20)
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	help.offset_top = -36
-	layer.add_child(help)
-	_status = _label("", 28)
-	_status.position = Vector2(20, 14)
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	layer.add_child(_status)
+	_bag = Control.new()
+	_bag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_bag)
 	# The five things: dark until found.
 	for i in TREASURES.size():
 		var icon := TextureRect.new()
 		icon.texture = Art.tex("pirate/" + TREASURES[i][0])
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.position = Vector2(20 + i * 62, 56)
+		icon.position = Vector2(i * 62, 0)
 		icon.size = Vector2(52, 52)
 		icon.modulate = Color(0.08, 0.12, 0.25, 0.6)
-		layer.add_child(icon)
+		_bag.add_child(icon)
 		_icons.append(icon)
 	_message = _label("", 30)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -1115,120 +992,61 @@ static func _label(text: String, size: int) -> Label:
 
 
 func _show_texts() -> void:
-	var carried := ride.coins_taken if riding else 0
-	_status.text = "%s    Coins %d" % [
-		"Winter" if season == SeasonParts.WINTER else "Spring", coins + carried]
+	# Under the coins, and under the lives when there are some.
+	_bag.position = Vector2(20, 164 if Settings.is_medium() else 76)
+	_bag.visible = not done    # out of the way of what Main says
 	var text := ""
 	if done:
-		text = "You sail away with the treasure!  Enter or R: again"
+		text = ""    # Main says the level is won
 	elif sailing > 0.0:
-		text = "Anchors aweigh!"
-	elif _caught:
-		text = "A monkey got you!"
+		text = tr("ISLES_SAILING")
 	elif hanging != null:
-		text = "Space: jump off    Down: let go"
+		text = tr("ISLES_LIANA")
 	elif riding:
 		if ride.state == TrackRide.Run.WAITING:
-			text = "Space: go!    Then Space to hop, Down to duck"
+			text = tr("ISLES_GO")
 	elif at_mouth() != 0.0:
-		if season == SeasonParts.WINTER:
-			text = "Snowed in. The tunnel is open in spring."
-		else:
-			text = "Up: take the cart"
+		text = tr("ISLES_CART")
 	elif not _missing().is_empty() and cat.position.x > (PORT.x + 1) * T:
-		text = "The ship cannot sail yet.\nStill to find: %s." % ", ".join(_missing())
+		text = tr("ISLES_NOT_YET").format([", ".join(_missing())])
 	elif _flash_left > 0.0:
 		text = _flash
 	_message.text = text
 
 
-## A raft of planks on a log, adrift on the open sea. Loose, it gives way under
-## the cat; winter holds it fast where it is.
-class Raft extends Node2D:
-	var x := 0.0            # its left end, in pixels
-	var solid := false
-	var _way := 1.0
-	var _wanted := false
-	var _dip := 0.0         # seconds left of going under
-	var _shade := 0.0
-	var _shape := CollisionShape2D.new()
-	var _picture := Node2D.new()
-	var _ice := Node2D.new()
+## A raft of planks on a log, drifting over the open sea, from near one shore to
+## near the other, where it waits a moment. It carries the cat.
+class Raft extends AnimatableBody2D:
+	var time := 0.0
+
+	func _init() -> void:
+		# Before it enters the tree: afterwards it would only move at the next step.
+		position = Vector2(place(0.0), Art.surface_y(RAFT_TOP))
 
 	func _ready() -> void:
 		z_index = -2
-		x = (SEA.x + RAFT_EDGE) * T
 		var wide := RAFT_WIDE * T
-		var body := StaticBody2D.new()
-		_shape.shape = RectangleShape2D.new()
-		_shape.shape.size = Vector2(wide, 20)
-		_shape.position = Vector2(wide / 2, 10)
-		_shape.one_way_collision = true
-		_shape.disabled = true
-		body.add_child(_shape)
-		add_child(body)
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		shape.shape.size = Vector2(wide, 20)
+		shape.position = Vector2(wide / 2, 10)
+		shape.one_way_collision = true
+		add_child(shape)
 
 		var log_art := Sprite2D.new()
 		log_art.texture = Art.tex("jungle/log")
 		log_art.centered = false
 		log_art.position = Vector2(-8, 2)
 		log_art.scale = Vector2(wide + 16, 62) / log_art.texture.get_size()
-		_picture.add_child(log_art)
-		_picture.add_child(JungleParts.planks(wide))
-		add_child(_picture)
+		add_child(log_art)
+		add_child(JungleParts.planks(wide))
 
-		# The collar of ice that grips it, from the cave pack's ledge.
-		var look := ShaderMaterial.new()
-		look.shader = load("res://scripts/ice_rock.gdshader")
-		look.set_shader_parameter("dark", SeasonParts.ICE[0])
-		look.set_shader_parameter("mid", SeasonParts.ICE[1])
-		look.set_shader_parameter("light", SeasonParts.ICE[2])
-		for i in 3:
-			var piece: String = ["platform-left-edge", "platform-short", "platform-right-edge"][i]
-			var sprite := Sprite2D.new()
-			sprite.texture = Art.tex("cave/" + piece)
-			sprite.material = look
-			sprite.centered = false
-			sprite.position = Vector2(-22 + i * (wide + 44) / 3.0, 22)
-			sprite.scale = Vector2((wide + 44) / 3.0 / sprite.texture.get_width(), 0.3)
-			_ice.add_child(sprite)
-		_ice.modulate.a = 0.0
-		add_child(_ice)
-		position = Vector2(x, Art.surface_y(RAFT_TOP))
+	## Where its left end is at a given time.
+	func place(at: float) -> float:
+		var there := 1.0 - absf(2.0 * fposmod(at / RAFT_PERIOD, 1.0) - 1.0)
+		var along := clampf(there * 1.4 - 0.2, 0.0, 1.0)
+		return lerpf((SEA.x + RAFT_EDGE) * T, (SEA.y - RAFT_EDGE - RAFT_WIDE) * T, along)
 
-	func set_season(season: int) -> void:
-		_wanted = season == SeasonParts.WINTER
-		if not _wanted:
-			solid = false
-			_shape.disabled = true
-
-	## How far it is from the near shore, in tiles.
-	func along() -> float:
-		return x / T - SEA.x
-
-	## The way it drifts: 1 away from the near shore, -1 back.
-	func way() -> float:
-		return _way
-
-	func step(cat: Cat, cat_box: Rect2, delta: float) -> void:
-		var rect := Rect2(x, Art.surface_y(RAFT_TOP), RAFT_WIDE * T, 20)
-		if not _wanted:
-			x += _way * RAFT_SPEED * T * delta
-			var near := (SEA.x + RAFT_EDGE) * T
-			var far := (SEA.y - RAFT_EDGE - RAFT_WIDE) * T
-			if x <= near or x >= far:
-				x = clampf(x, near, far)
-				_way = -_way
-			# Stepped on while loose: it goes under.
-			if _dip <= 0 and cat.velocity.y > 0 and rect.intersects(cat_box):
-				_dip = 0.6
-				Sound.play("splash", -10)
-		elif not solid and not rect.intersects(cat_box.grow(-1)):
-			# Never solid where the cat is.
-			solid = true
-			_shape.disabled = false
-		_dip = maxf(0.0, _dip - delta)
-		position = Vector2(x, Art.surface_y(RAFT_TOP))
-		_picture.position.y = sin(_dip / 0.6 * PI) * 44.0
-		_shade = move_toward(_shade, 1.0 if solid else 0.0, delta / SeasonParts.FADE_SECONDS)
-		_ice.modulate.a = _shade
+	func _physics_process(delta: float) -> void:
+		time += delta
+		position.x = place(time)

@@ -1,6 +1,6 @@
 class_name IslesTreetops
 ## The wood over the Pirate Isles: the boughs the lianas are tied to, and the huts
-## up in the great trees. Only pictures: the floor of a hut is made by IslesTrial.
+## up in the great trees. Only pictures: the floor of a hut is made by IslesLevel.
 
 const T := Art.TILE
 const EDGE := Color("2a170c")

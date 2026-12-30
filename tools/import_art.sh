@@ -91,8 +91,6 @@ tools/import_mine_art.sh
 # Level 9, the jungle and the mine.
 tools/import_jungle_art.sh
 
-# Winter, for the frozen islands.
-tools/import_season_art.sh
 
 # The ships and the things of the pirates, level 11.
 tools/import_pirate_art.sh

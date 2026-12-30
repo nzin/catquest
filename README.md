@@ -15,7 +15,8 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 10 then goes on with new maps.
+Finishing a level leads to the next; level 11 then goes on with new games
+of itself.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -72,6 +73,13 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
    mine, through the cliff and over a wooden bridge that falls behind it. The map
    number changes the order of the pieces of both rides; the map itself is always
    the same. `make check-escape` plays it.
+11. The Pirate Isles: four islands and a port. Find five pirate things, then
+   take the ship. Each thing has one way there: a ledge behind the start, lianas
+   up to a hut and its cannon, a mine cart under the sea, lianas up to a second
+   hut, and a drifting log across the open sea. Monkeys must be jumped over, and
+   the sea is deadly. The springboard of the first hut leads up to treetops full
+   of coins. The islands are the same in every game. `make isles` starts there,
+   and `make check-isles` plays it.
 
 ### The rooms of levels 6 to 8
 

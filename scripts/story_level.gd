@@ -1,7 +1,7 @@
 class_name StoryLevel
 extends Node2D
 ## A level that builds and runs itself, with its own camera: the Jungle and the
-## Mine, and the Last Cart. Main asks what is below.
+## Mine, the Last Cart and the Pirate Isles. Main asks what is below.
 
 signal told(key: String)       # something to say on screen
 signal coins_changed
@@ -57,6 +57,11 @@ func view_zoom() -> float:
 ## Coins taken on a ride not yet ended.
 func riding_coins() -> int:
 	return 0
+
+
+## Is the level won already, though its end is still to be seen?
+func clock_stopped() -> bool:
+	return false
 
 
 ## What to add to the line of keys.

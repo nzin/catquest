@@ -7,15 +7,10 @@ enum Mood { SLEEPING, WAKING, PLAYING, CELEBRATING }
 
 ## Physics group of the floors the Down key can drop through.
 const DROPPABLE_GROUP := "droppable"
-## Physics group of the floors the paws slide on: frozen water.
-const ICE_GROUP := "ice"
 
 const MAX_FALL_SPEED := 1200.0
 const COYOTE_TIME := 0.1     # jump still works just after a ledge
 const JUMP_BUFFER := 0.12    # jump pressed just before landing
-# On ice, speed is slow to come and to go. In the air nothing changes.
-const ICE_GRIP := 900.0
-const ICE_DRAG := 500.0      # with no arrow held: sliding to a stop
 
 # Tune these in the inspector (Cat.tscn) to change how the game feels.
 @export var run_speed := 380.0
@@ -269,11 +264,7 @@ func _physics_process(delta: float) -> void:
 	var keeps := _gliding and (direction == 0 or (direction * velocity.x > 0
 		and absf(velocity.x) > run_speed))
 	if not keeps:
-		var rate := acceleration
-		# Once at the chest the claws dig in.
-		if state == Mood.PLAYING and is_on_floor() and _on_ice():
-			rate = ICE_GRIP if direction != 0 else ICE_DRAG
-		velocity.x = move_toward(velocity.x, direction * run_speed, rate * delta)
+		velocity.x = move_toward(velocity.x, direction * run_speed, acceleration * delta)
 	velocity.y = minf(velocity.y + gravity * delta, MAX_FALL_SPEED)
 
 	_coyote_left = COYOTE_TIME if is_on_floor() else _coyote_left - delta
@@ -320,15 +311,6 @@ func face(right: bool) -> void:
 func _face(right: bool) -> void:
 	_sprite.flip_h = right
 	_sprite.offset.x = -_art_shift if right else _art_shift
-
-
-# Is a floor of the last move made of ice?
-func _on_ice() -> bool:
-	for i in get_slide_collision_count():
-		var floor_body := get_slide_collision(i).get_collider() as Node
-		if floor_body != null and floor_body.is_in_group(ICE_GROUP):
-			return true
-	return false
 
 
 # Stops colliding with the floor under the paws. False on the base ground.

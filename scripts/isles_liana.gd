@@ -1,7 +1,7 @@
 class_name IslesLiana
 extends Node2D
 ## A liana of the jungle, swinging from a bough. The cat catches its lower part in
-## mid-air and hangs there until it jumps off: see IslesTrial. The node is where it
+## mid-air and hangs there until it jumps off: see IslesLevel. The node is where it
 ## is tied.
 
 const SWING := 0.42        # radians, to each side

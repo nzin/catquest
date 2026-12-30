@@ -36,8 +36,8 @@ help:
 	@echo "make check-escape  play many maps of level 10 (ESCAPES=4)"
 	@echo "make cart     ride the mine cart of level 9 on its own (SPEED=600)"
 	@echo "make check-cart   check the mine cart ride and play it"
-	@echo "make isles    try the test of level 11: two islands, a season gate, ice, a raft, a cart"
-	@echo "make check-isles  play that test by its keys"
+	@echo "make isles    start the game at level 11, the Pirate Isles"
+	@echo "make check-isles  play level 11 by its keys"
 	@echo "make art      copy the artwork again from assets/"
 	@echo "make clean    remove build output and the import cache"
 
@@ -113,9 +113,9 @@ cart: check-godot import
 check-cart: check-godot import
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/cart.gd
 
-# The test of level 11, the Pirate Isles, not yet part of the game.
+# Level 11, the Pirate Isles.
 isles: check-godot import
-	"$(GODOT)" --path . res://scenes/IslesTrial.tscn
+	START_LEVEL=11 "$(GODOT)" --path .
 
 check-isles: check-godot import
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/isles.gd
