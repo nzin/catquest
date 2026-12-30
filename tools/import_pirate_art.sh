@@ -75,7 +75,7 @@ shrink 256 "$(find "$jungle" -name 'grass_top_2.png' | head -1)" hut/leaves
 # The end of a liana: its rope is the jungle's vine.
 shrink 330 "$vines/vine_end.png" liana_end
 
-# The monkeys: walking, and jumping for joy.
+# The monkeys up in the trees: hanging, throwing, and swinging for joy.
 # monkey_frames <pose in the pack> <how many> <name in art>
 monkey_frames() {
   local i
@@ -83,5 +83,11 @@ monkey_frames() {
     shrink 240 "$monkey/__monkey_$1_$(printf %03d $i).png" "monkey/$3_$(printf %03d $i)"
   done
 }
-monkey_frames standing_walk 10 walk
-monkey_frames standing_jump 10 jump
+monkey_frames onbranch_idle 20 idle
+monkey_frames onbranch_throw 10 throw
+monkey_frames onbranch_swinging 10 swing
+# What they throw, and the smoke of the banana that blows up.
+parts_of_monkey="$monkey/../spriter_body_parts"
+shrink 124 "$parts_of_monkey/coconut_ammo.png" monkey/coconut
+shrink 120 "$parts_of_monkey/banana_ammo.png" monkey/banana
+shrink 1024 "$(echo "$assets"/Pirateship*)/smoke-effect/spritesheet/smoke-ring-spritesheet-512px-by-512px-per-frame.png" smoke

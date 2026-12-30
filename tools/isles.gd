@@ -15,6 +15,7 @@ var _failures := 0
 var _shots := ""
 var _main: Node
 var _room: Node      # the level
+var _thrown := {}    # what the careful cat saw coming
 
 
 func _initialize() -> void:
@@ -211,30 +212,73 @@ func _the_lianas() -> void:
 		and _column() < 45.0)
 
 
-# A touch loses; a jump passes.
+# Up in its tree each throws: standing about gets one hit, and so does running on
+# blindly; a careful cat gets past, both ways. From either side of each, where to
+# set out from: column, and height of the floor.
 func _the_monkeys() -> void:
+	var sides := [[Vector2(49.5, 5), Vector2(60.2, 0)], [Vector2(69.0, 0), Vector2(79.8, 0)],
+		[Vector2(108.5, 2), Vector2(119.5, 0)]]
 	for index in 3:
+		var west: Vector2 = sides[index][0]
+		var east: Vector2 = sides[index][1]
 		await _start()
 		var monkey: Node2D = _room.monkeys[index]
-		var stretch: Vector3 = _room.MONKEYS[index]
-		var near := stretch.x - 1.6
-		_put(near, _room.height_at(floori(near)))
+		var data: Array = _room.MONKEYS[index]
+
+		_put(west.x, west.y)
 		await _wait(0.5)
-		Input.action_press("move_right")
+		await _run_to(data[2] - 0.3 if index != 0 else 52.6)
+		var stages := {}
 		for i in 600:
 			await physics_frame
 			if _room.deaths > 0:
 				break
+			if is_instance_valid(monkey.ammo) and not stages.has(monkey.ammo.run):
+				stages[monkey.ammo.run] = true
+				await _wait(0.45 if monkey.ammo.run == monkey.ammo.Run.FLYING else 0.1)
+				await _picture("13_throw_%d_%d" % [index, stages.size()])
+		_check("monkey %d: standing about, one is hit (%s)" % [index, data[4]], _room.deaths == 1)
+		await _picture("13_hit_%d" % index)
+		await _wait(1.6)
+		var back := _column()
+		await _wait(3.0)
+		_check("monkey %d: and back out of its reach (%.1f), left alone" % [index, back],
+			_room.cat.is_on_floor() and back < data[2] - 1.0 and _room.deaths == 1)
+
+		await _start()
+		_put(west.x, west.y)
+		Input.action_press("move_right")
+		for i in 420:
+			await physics_frame
+			if _room.deaths > 0 or _column() > east.x:
+				break
 		_release()
-		_check("monkey %d: touching it loses" % index, _room.deaths == 1)
-		await _picture("13_caught_%d" % index)
-		await _wait(1.5)
-		_check("monkey %d: and back, out of its reach" % index,
-			_room.cat.is_on_floor() and not monkey.touches(Rect2(_room.cat.position - Vector2(28, 72),
-				Vector2(56, 72))) and _column() < stretch.x)
-		await _get_past(index, stretch.y + 1.0)
-		_check("monkey %d: a jump gets past it" % index,
-			_room.deaths == 1 and _column() > stretch.y)
+		_check("monkey %d: running on blindly, one is hit" % index, _room.deaths == 1)
+
+		for side: float in [1.0, -1.0]:
+			var from := west if side > 0 else east
+			var to := east if side > 0 else west
+			await _start()
+			_put(from.x, from.y)
+			await _wait(0.3)
+			_thrown.clear()
+			await _past(index, to.x, side)
+			_check("monkey %d: a careful cat gets past it going %s (%d thrown, at %.1f)"
+				% [index, "east" if side > 0 else "west", _thrown.size(), _column()],
+				_room.deaths == 0 and (to.x - _column()) * side < 0.3 and not _thrown.is_empty())
+
+	# Stepping out of the cart, one is left in peace till one moves.
+	await _start_east()
+	await _wait(6.0)
+	_check("by the cart's station, left alone", _room.deaths == 0)
+
+	# Above or out of the way, nothing is thrown.
+	await _start()
+	for spot: Array in [[1, 75.5, 6.0], [2, 108.0, 3.5]]:
+		_put(spot[1], spot[2])
+		await _wait(4.0)
+		_check("monkey %d: none at a cat up at %.1f, %.1f" % spot,
+			not is_instance_valid(_room.monkeys[spot[0]].ammo) and _room.deaths == 0)
 
 
 # Weak, middle and strong: the hut's cannon always clears the cliff.
@@ -327,6 +371,7 @@ func _with_nothing() -> void:
 # Every way round that could be thought of: none may get there.
 func _no_other_way() -> void:
 	await _start()
+	_room.monkeys.clear()    # nothing thrown to cut a try short
 	var on_second := func() -> bool:
 		return _room.cat.is_on_floor() and _column() >= 45.0 and _column() < 61.0
 	var in_first_hut := func() -> bool:
@@ -794,7 +839,7 @@ func _down_the_cliff() -> void:
 	await _run_to(42.0)
 
 
-# East to `to`, over the monkey on the way.
+# East to `to`, past the monkey on the way.
 func _get_past(index: int, to: float) -> void:
 	await _past(index, to, 1.0)
 
@@ -803,25 +848,46 @@ func _get_past_west(index: int, to: float) -> void:
 	await _past(index, to, -1.0)
 
 
-# Walks up to the monkey's stretch, waits for it to come near, and jumps it.
+# Walks to `to` as a careful cat would, up the steps on the way: it stops short of
+# where something is coming down, gets out of a blast, and jumps a rolling nut.
 func _past(index: int, to: float, side: float) -> void:
 	var monkey: Node2D = _room.monkeys[index]
-	var stretch: Vector3 = _room.MONKEYS[index]
-	var near := stretch.x if side > 0 else stretch.y
-	await _run_to(near - side * 1.4)
-	for i in 900:    # till it stands at our end
-		if absf(monkey.position.x / T - near) < 0.05:
+	var deaths: int = _room.deaths
+	var held := 0
+	for i in 1800:
+		if (to * T - _room.cat.position.x) * side <= 0 or _room.deaths > deaths:
 			break
+		var way := side
+		var hop: bool = _room.cat.is_on_wall()
+		var ammo: Node2D = monkey.ammo if is_instance_valid(monkey.ammo) else null
+		if ammo != null and not ammo.spent:
+			_thrown[ammo.get_instance_id()] = true
+			var ahead: float = (ammo.target.x - _room.cat.position.x) * side
+			if ammo.what == "banana":
+				if absf(ahead) < ammo.BLAST + 50:
+					way = side if ahead < 0 else -side
+				elif ahead > 0 and ahead < ammo.BLAST + 130:
+					way = 0.0
+			elif ammo.run == ammo.Run.FLYING:
+				if ahead > -60 and ahead < 200:
+					way = 0.0 if ahead > 70 else -side
+			else:
+				var near: float = (ammo.position.x - _room.cat.position.x) * side
+				hop = hop or (near > 0 and near < 130)
+		for key: Array in [["move_right", 1.0], ["move_left", -1.0]]:
+			if way == key[1]:
+				Input.action_press(key[0])
+			else:
+				Input.action_release(key[0])
+		held -= 1
+		if held == 0:
+			Input.action_release("jump")
+		if hop and held < -10 and _room.cat.is_on_floor():
+			Input.action_press("jump")
+			held = 20
 		await physics_frame
-	var key := "move_right" if side > 0 else "move_left"
-	Input.action_press(key)
-	Input.action_press("jump")
-	for i in 90:
-		await physics_frame
-		if i > 10 and _room.cat.is_on_floor():
-			break
 	_release()
-	await _run_to(to)
+	await _wait(0.4)
 
 
 func _height() -> float:

@@ -11,7 +11,8 @@ extends StoryLevel
 ## With all five, the ship in the port sails, and that is the end of the level.
 ##
 ## Lianas, huts and monkeys: in mid-air the cat catches the end of a liana, Space
-## jumps off, Down lets go; touching a monkey loses. All of it is one world. The
+## jumps off, Down lets go. Monkeys hang in the trees and throw coconuts and, at
+## the port, exploding bananas: being hit loses. All of it is one world. The
 ## treetops full of coins are reached by the springboard of the first hut only.
 ## The islands are the same in every game. `make isles` starts there.
 
@@ -49,8 +50,11 @@ const HUTS := [Vector3(35.8, 40.0, 4.4), Vector3(73.4, 77.6, 6.0)]
 ## The one cannon, on the first hut's deck: column, height, way, speed, lowest and
 ## highest aim. Every aim clears the cliff.
 const CANNONS := [[39.4, 4.4, 1.0, 1400.0, 40.0, 55.0]]
-## The monkeys: the stretch each walks, from, to and height.
-const MONKEYS := [Vector3(53.4, 56.4, 2), Vector3(73.5, 77.0, 0), Vector3(112.4, 115.6, 0)]
+## The monkeys: the column each hangs at, the height of the ground below, the
+## stretch its throws can come down on, from and to, and what it throws.
+const MONKEYS := [[55.0, 2, 52.3, 57.8, "coconut"], [75.2, 0, 72.2, 77.2, "coconut"],
+	[114.2, 0, 111.6, 117.2, "banana"]]
+const BRANCH := 4.5      # how far above the ground they hang: no jumping to them
 ## The treetops over the first island, for coins and fun: boards hung from the
 ## long bough (from, to, height), a swinging platform and two springboards. The
 ## one way up is the springboard on the first hut's deck, so they are all too high
@@ -81,13 +85,13 @@ const HORIZON := 430.0             # of the sea, far off
 const SAND_INSET := 72.0
 ## Palm trees: column and height in tiles.
 const PALMS := [Vector2(1.2, 3.6), Vector2(19.6, 4.2), Vector2(33.0, 3.4), Vector2(46.6, 3.6),
-	Vector2(71.2, 4.2), Vector2(90.6, 3.6), Vector2(101.2, 4.0), Vector2(113.6, 3.8)]
+	Vector2(71.2, 4.2), Vector2(90.6, 3.6), Vector2(101.2, 4.0)]
 const MOUTH := 15.5          # the station of the cart, on the first island
 const EXIT := MOUTH + IslesRide.LENGTH    # and on the second
 ## What is to be found: its picture, which also names it, and where.
 const TREASURES := [
 	["cutlass", Vector2(1.4, 4.2)],       # first island, behind the start
-	["wheel", Vector2(60.0, 1.0)],        # second, past the monkey
+	["wheel", Vector2(60.0, 1.0)],        # second, past the coconuts
 	["spyglass", Vector2(74.6, 6.75)],    # third, in the hut
 	["hook", Vector2(70.2, 1.0)],         # third, by the cart's way
 	["anchor", Vector2(108.0, 4.4)],      # by the port
@@ -106,7 +110,7 @@ const RAFT_PERIOD := 9.0     # seconds there and back
 const RAFT_EDGE := 1.2       # it turns this far from the shores
 
 const BLEND_SECONDS := 0.8    # for the camera, from walking to riding and back
-const SAFE_SECONDS := 1.5     # after coming back, no monkey catches
+const SAFE_SECONDS := 1.5     # after coming back, no monkey throws
 const ROCK := Color(0.45, 0.6, 0.68)    # the mine's, gone blue and wet
 
 var riding := false
@@ -126,7 +130,7 @@ var _on_coin: Callable
 var _on_chest: Callable
 var _greeted := false
 var _shot := false           # out of the cannon: it catches at nothing
-var _safe := 0.0             # seconds left that no monkey catches
+var _safe := 0.0             # seconds left that no monkey throws
 var _grip := 0.0             # how far down its liana the cat hangs
 var _left: IslesLiana        # the one just let go of
 var _left_for := 0.0         # seconds it cannot be caught again
@@ -220,8 +224,6 @@ func _physics_process(delta: float) -> void:
 	_flash_left -= delta
 	for liana in lianas:
 		liana.step(delta)
-	for monkey in monkeys:
-		monkey.step(delta)
 	for ship in _fleet:
 		ship.position.x = fposmod(ship.position.x + float(ship.get_meta("speed")) * delta, 2600.0)
 	_waves.queue_redraw()
@@ -234,6 +236,7 @@ func _physics_process(delta: float) -> void:
 		_sail(delta)
 	elif not riding:    # the cart sees to the ride
 		_step_land(delta)
+	_step_monkeys(delta)
 	_show_texts()
 
 
@@ -361,6 +364,14 @@ func _let_go(speed: Vector2) -> void:
 	cat.launch(speed, speed.x != 0)
 
 
+# They throw only at a cat on its own paws, out in the open.
+func _step_monkeys(delta: float) -> void:
+	var catchable := not riding and sailing == 0.0 and _safe <= 0 and not _shot \
+		and not cat.held and hanging == null and cat.state == Cat.Mood.PLAYING
+	for monkey in monkeys:
+		monkey.step(delta, cat, catchable)
+
+
 ## The last firm floor away from the monkeys is where to come back to. Low over
 ## the water only the jetty is firm: not an edge of the land, where the cat may
 ## hang half over, nor the log.
@@ -384,15 +395,15 @@ func fell(at: Vector2) -> bool:
 	return true
 
 
-## A monkey's touch.
+## What a monkey threw.
 func hurts(body: Rect2) -> bool:
 	if riding or sailing > 0.0 or _safe > 0 or cat.state != Cat.Mood.PLAYING:
 		return false
 	for monkey in monkeys:
-		if monkey.touches(body):
-			monkey.gloat(cat.position.x)
+		if monkey.hits(body):
+			monkey.gloat()
 			deaths += 1
-			told.emit("ISLES_MONKEY")
+			told.emit("ISLES_" + monkey.what.to_upper())
 			return true
 	return false
 
@@ -789,12 +800,35 @@ func _palm(column: float, tall: float) -> void:
 		add_child(leaves)
 
 
+# Each in its tree: a bough to hang from and, where no hut has one, a trunk.
 func _build_monkeys() -> void:
-	for stretch: Vector3 in MONKEYS:
-		var monkey := IslesMonkey.new(stretch.x * T, stretch.y * T, Art.surface_y(stretch.z))
+	for data: Array in MONKEYS:
+		var column: float = data[0]
+		var hand := _at(column, data[1] + BRANCH)
+		add_child(IslesTreetops.Bough.new(hand + Vector2(-1.2 * T, 0), hand + Vector2(1.2 * T, 0)))
+		if not HUTS.any(func(hut: Vector3) -> bool: return column > hut.x and column < hut.y):
+			_trunk(column + 1.2, data[1] + BRANCH + 0.2, data[1], 0.4)
+		var monkey := IslesMonkey.new(hand, Vector2(data[2], data[3]) * T, data[4], floor_y)
 		monkey.z_index = -1
 		add_child(monkey)
 		monkeys.append(monkey)
+
+
+## The floor at an x over the land or the planks of the port.
+static func floor_y(x: float) -> float:
+	var height := height_at(floori(x / T))
+	return Art.surface_y(0 if height == LevelPlan.GAP else height)
+
+
+# A great trunk behind, from the ground at `foot` up to `top`, both in tiles.
+func _trunk(column: float, top: float, foot: float, wide: float) -> void:
+	var trunk := Sprite2D.new()
+	trunk.texture = Art.tex("jungle/trunk_2")
+	var high := (top - foot) * T + 10.0
+	trunk.position = Vector2(column * T, Art.surface_y(foot) + 10.0 - high / 2.0)
+	trunk.scale = Vector2(wide, high / trunk.texture.get_height())
+	trunk.z_index = -14
+	add_child(trunk)
 
 
 # A pole with the skull and bones.
@@ -827,13 +861,7 @@ func _plant(path: String, column: float, size: float, z: int, shade: Color) -> v
 func _build_treetops() -> void:
 	var bough: Array = BOUGHS.back()
 	for end in [0, 2]:
-		var trunk := Sprite2D.new()
-		trunk.texture = Art.tex("jungle/trunk_2")
-		var high: float = (bough[end + 1] + 0.2) * T
-		trunk.position = Vector2(bough[end] * T, Art.GROUND_Y + 10 - high / 2.0)
-		trunk.scale = Vector2(0.5, high / trunk.texture.get_height())
-		trunk.z_index = -14
-		add_child(trunk)
+		_trunk(bough[end], bough[end + 1] + 0.2, 0.0, 0.5)
 	for data: Vector3 in HUNG:
 		var wide := (data.y - data.x) * T
 		var at := _at(data.x, data.z)
