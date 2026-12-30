@@ -4,6 +4,21 @@ A small side-scrolling platformer prototype: Godot 4.8 (**standard build**) and
 GDScript, so it can be built for the web. The C# version is on the other branches;
 run `make clean` after switching between them.
 
+<table>
+<tr>
+<td><img src="docs/screenshots/level-01.jpg" alt="Level 1" width="400"><br>Level 1</td>
+<td><img src="docs/screenshots/level-04.jpg" alt="Level 4: black widows under the floors" width="400"><br>Level 4: black widows under the floors</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/level-06.jpg" alt="Level 6: the Ice Caverns" width="400"><br>Level 6: the Ice Caverns</td>
+<td><img src="docs/screenshots/level-09.jpg" alt="Level 9: the Jungle and the Mine" width="400"><br>Level 9: the Jungle and the Mine</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/level-10.jpg" alt="Level 10: the Last Cart" width="400"><br>Level 10: the Last Cart</td>
+<td><img src="docs/screenshots/level-11.jpg" alt="Level 11: the Pirate Isles" width="400"><br>Level 11: the Pirate Isles</td>
+</tr>
+</table>
+
 ## Run
 
 ```bash
@@ -15,7 +30,8 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 10 then goes on with new maps.
+Finishing a level leads to the next; level 11 then goes on with new games
+of itself.
 
 1. Short and gentle, with a few floating floors.
 2. Longer, with paths of floating floors and platforms to hop on over the water.
@@ -72,6 +88,13 @@ Finishing a level leads to the next; level 10 then goes on with new maps.
    mine, through the cliff and over a wooden bridge that falls behind it. The map
    number changes the order of the pieces of both rides; the map itself is always
    the same. `make check-escape` plays it.
+11. The Pirate Isles: four islands and a port. Find five pirate things, then
+   take the ship. Each thing has one way there: a ledge behind the start, lianas
+   up to a hut and its cannon, a mine cart under the sea, lianas up to a second
+   hut, and a drifting log across the open sea. Monkeys must be jumped over, and
+   the sea is deadly. The springboard of the first hut leads up to treetops full
+   of coins. The islands are the same in every game. `make isles` starts there,
+   and `make check-isles` plays it.
 
 ### The rooms of levels 6 to 8
 

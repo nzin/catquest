@@ -115,3 +115,22 @@ RAFT_GO,"Space: hop, and push off!  Down: duck","Espace : sauter, et en route ! 
 PIPE_HOME,Back in the station,De retour à la gare,回到车站了,De vuelta en la estación
 PIPES_HINT,Jump into a pipe!,Sautez dans un tuyau !,跳进管道！,¡Salta a una tubería!
 RAFT_END,"Jump ashore, then into the pipe!","Sautez à terre, puis dans le tuyau !",跳上岸，再跳进管道！,"¡Salta a tierra y luego a la tubería!"
+HELP_ISLES,Up: cart,Haut : wagonnet,上：矿车,Arriba: vagoneta
+ISLES_START,"Find five pirate things, then sail!","Cinq objets à trouver, puis au bateau !",找齐五件海盗宝物，然后上船！,"¡Busca cinco cosas y toma el barco!"
+ISLES_FOUND,You found {0}!  {1} more to find.,Vous avez trouvé {0} !  Encore {1} à trouver.,找到了{0}！还差 {1} 件。,¡Has encontrado {0}!  Quedan {1}.
+ISLES_ALL,You found {0}!  That is all: to the ship!,Vous avez trouvé {0} !  C'est tout : au bateau !,找到了{0}！都齐了：快上船！,¡Has encontrado {0}!  Ya está todo: ¡al barco!
+ITEM_CUTLASS,the cutlass,le sabre,弯刀,el sable
+ITEM_WHEEL,the ship's wheel,la barre du navire,船舵,el timón
+ITEM_SPYGLASS,the spyglass,la longue-vue,望远镜,el catalejo
+ITEM_HOOK,the hook,le crochet,铁钩,el garfio
+ITEM_ANCHOR,the anchor,l'ancre,船锚,el ancla
+ISLES_NOT_YET,"The ship cannot sail yet.
+Still to find: {0}.","Le bateau ne peut pas encore partir.
+Il manque : {0}.","船还不能起航。
+还要找到：{0}。","El barco aún no puede zarpar.
+Falta: {0}."
+ISLES_SAILING,Anchors aweigh!,Levez l'ancre !,起锚！,¡Levad anclas!
+ISLES_MONKEY,A monkey got you!,Un singe vous a attrapé !,被猴子抓住了！,¡Un mono te ha atrapado!
+ISLES_LIANA,Space: jump off   Down: let go,Espace : sauter   Bas : lâcher,空格：跳出去   下：松手,Espacio: saltar   Abajo: soltarse
+ISLES_CART,Up: take the cart,Haut : prendre le wagonnet,上：坐矿车,Arriba: subir a la vagoneta
+ISLES_GO,"Space: go, then hop!  Down: duck","Espace : partez, puis sautez !  Bas : se baisser",空格：出发，之后跳跃！下：低头,"Espacio: ¡en marcha y a saltar!  Abajo: agacharse"

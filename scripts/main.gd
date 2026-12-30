@@ -7,7 +7,7 @@ const DEATH_FREEZE_SECONDS := 1.0
 const START_LIVES := 3
 const MAX_LIVES := 6
 const COINS_PER_LIFE := 100    # counted over all the levels
-const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200, 10: 900}    # seconds, for each level
+const TIME_LIMITS := {1: 90, 2: 120, 3: 150, 4: 180, 5: 240, 6: 300, 7: 480, 8: 900, 9: 1200, 10: 900, 11: 600}    # seconds, for each level
 const LAST_SECONDS := 15       # the timer turns red
 const NEWS_SECONDS := 3.0      # how long a piece of news stays up
 
@@ -24,7 +24,7 @@ static var _life_coins := 0    # towards the next life
 
 var _plan: LevelPlan
 var _cave: Cave              # the Ice Caverns, or null outdoors
-var _story: StoryLevel       # levels 9 and 10, which run themselves, or null
+var _story: StoryLevel       # levels 9 to 11, which run themselves, or null
 var _cat: Cat
 var _camera: Camera2D
 var _coin_label: Label
@@ -68,6 +68,8 @@ func _ready() -> void:
 		_story = JungleLevel.create(_plan, _on_coin, _on_chest)
 	elif not _plan.escape.is_empty():
 		_story = EscapeLevel.create(_plan, _on_coin, _on_chest)
+	elif _plan.isles:
+		_story = IslesLevel.create(_plan, _on_coin, _on_chest)
 	if _story != null:
 		add_child(_story)
 		_story.told.connect(_tell)
@@ -142,7 +144,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# The clock runs from the moment the cat is awake until the chest.
-	if Settings.is_medium() and _cat.state == Cat.Mood.PLAYING and not _finished:
+	if Settings.is_medium() and _cat.state == Cat.Mood.PLAYING and not _finished \
+			and not (_story != null and _story.clock_stopped()):
 		_time_left -= delta
 		_update_time_label()
 		if _time_left <= 0:

@@ -6,7 +6,7 @@ class_name LevelGenerator
 enum Chunk { FLAT, TERRACE, WATER, ISLAND, CRATE, CRATES, HIGH, SKYWAY, STONES, CROSSING,
 	STAIRS, NEST }
 
-const LEVEL_COUNT := 10
+const LEVEL_COUNT := 11
 ## From this level on, hand drawn rooms (cave_generator.gd) instead of chunks.
 const CAVE_LEVEL := 5
 const TWO_KEYS_LEVEL := 6
@@ -14,6 +14,7 @@ const MAZE_LEVEL := 7    # a maze of rooms (cave_maze.gd)
 const BIG_MAZE_LEVEL := 8    # a larger one, with levers and plates (cave_big_maze.gd)
 const JUNGLE_LEVEL := 9    # the jungle and the mine (jungle_generator.gd)
 const ESCAPE_LEVEL := 10    # the last cart (escape_generator.gd)
+const ISLES_LEVEL := 11    # the pirate isles (isles_level.gd)
 const BASE := 0    # elevation of the base floor
 ## The levels with routes through the sky, and the elevation of their islands.
 ## Level 4's are higher, clear of its tall stacks of floors.
@@ -40,6 +41,8 @@ const WATER_CHUNKS := [Chunk.WATER, Chunk.STONES, Chunk.CROSSING]
 
 
 static func generate(seed_value: int, level := 1) -> LevelPlan:
+	if level == ISLES_LEVEL:
+		return IslesLevel.layout(seed_value, level)
 	if level == ESCAPE_LEVEL:
 		return EscapeGenerator.generate(seed_value, level)
 	if level == JUNGLE_LEVEL:

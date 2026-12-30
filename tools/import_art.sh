@@ -12,6 +12,8 @@ mkdir -p art/tiles/purple art/tiles/pink art/props art/env art/bg art/water art/
 for color in white_cat orange_cat orange_patch black_cat black_cat_yellow_eyes \
              black_and_white_cat grey_cat sandy_cat tan_cat; do
   mkdir -p "art/cat/$color"
+  # Hanging from a liana: one still of the cat up on its hind legs.
+  cp "$cat_src/__${color}_beg_005.png" "art/cat/$color/hang_000.png"
   # game name : name in the pack ("tranistion" is the pack's own spelling)
   for pair in idle:idle run:run jump:jump sleeping:sleeping wake:sleep_transition_from \
               sit_down:sit_tranistion_to sitting:sitting scratch:scratch; do
@@ -88,5 +90,9 @@ tools/import_mine_art.sh
 
 # Level 9, the jungle and the mine.
 tools/import_jungle_art.sh
+
+
+# The ships and the things of the pirates, level 11.
+tools/import_pirate_art.sh
 
 echo "Art imported."
