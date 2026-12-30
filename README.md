@@ -4,6 +4,21 @@ A small side-scrolling platformer prototype: Godot 4.8 (**standard build**) and
 GDScript, so it can be built for the web. The C# version is on the other branches;
 run `make clean` after switching between them.
 
+<table>
+<tr>
+<td><img src="docs/screenshots/level-01.jpg" alt="Level 1" width="400"><br>Level 1</td>
+<td><img src="docs/screenshots/level-04.jpg" alt="Level 4: black widows under the floors" width="400"><br>Level 4: black widows under the floors</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/level-06.jpg" alt="Level 6: the Ice Caverns" width="400"><br>Level 6: the Ice Caverns</td>
+<td><img src="docs/screenshots/level-09.jpg" alt="Level 9: the Jungle and the Mine" width="400"><br>Level 9: the Jungle and the Mine</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/level-10.jpg" alt="Level 10: the Last Cart" width="400"><br>Level 10: the Last Cart</td>
+<td><img src="docs/screenshots/level-11.jpg" alt="Level 11: the Pirate Isles" width="400"><br>Level 11: the Pirate Isles</td>
+</tr>
+</table>
+
 ## Run
 
 ```bash
