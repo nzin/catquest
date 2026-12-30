@@ -160,6 +160,9 @@ class Cannon extends Node2D:
 	var _rest := 0.0       # just fired: not to be caught again at once
 	var dir := 1.0         # -1: it fires to the left
 	var folder := "castle"    # of its pictures
+	var speed := SPEED
+	var low := LOW
+	var high := HIGH
 
 	func _ready() -> void:
 		_barrel = Node2D.new()
@@ -205,14 +208,14 @@ class Cannon extends Node2D:
 				loaded = null
 				_rest = 1.0
 				cat.position = muzzle()
-				cat.launch(_aimed() * SPEED, true)
+				cat.launch(_aimed() * speed, true)
 				Sound.play("boom")
 		_label.visible = loaded != null
 		_aim()
 
 	func _aim() -> void:
 		var there := 0.7 if loaded == null else 1.0 - absf(2.0 * fposmod(_time / PERIOD, 1.0) - 1.0)
-		angle = lerpf(LOW, HIGH, there)
+		angle = lerpf(low, high, there)
 		_barrel.rotation = deg_to_rad(-angle) * dir
 
 	func reset() -> void:
