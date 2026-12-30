@@ -7,6 +7,8 @@ class_name CartTrack
 ##   ~  rail under hanging ropes: duck, but a miss only ruffles the cat
 ##   \  rail going down half a tile
 ##   /  rail going up half a tile
+##   V  a waterfall: the track is FALL lower from the start of this cell, to fly
+##      off the edge (the river under the mine of level 10)
 ##
 ## Nothing on the ride can kill. Gaps are two tiles or more: one tile is rolled
 ## over.
@@ -16,6 +18,8 @@ class_name CartTrack
 
 const T := 96.0
 const SLOPE := 48.0    # what a slope drops or climbs in a tile
+const FALL := 3.0 * T  # what a waterfall drops
+const FALL_SPEED := 430.0    # of the ride over it: its coins hang along the flight
 
 ## The ride is a switchback of LEGS, each made of these pieces. Each leg begins and
 ## ends with plain rail, so they can be moved about. The ropes come first: they
@@ -56,6 +60,7 @@ var end := 0.0       # where the rail stops
 var gaps: Array[Vector2] = []       # x: where each begins, y: where it ends
 var beams: Array[Vector2] = []
 var ropes: Array[Vector2] = []
+var falls: Array[Vector2] = []      # x: the edge of a waterfall
 var _heights := PackedFloat32Array()    # at the left of each cell, and at the end
 
 
@@ -96,10 +101,13 @@ func _init(text: String) -> void:
 			y += SLOPE
 		elif text[i] == "/":
 			y -= SLOPE
+		elif text[i] == "V":
+			y += FALL
 		_heights.append(y)
 	gaps = _runs("_")
 	beams = _runs("=")
 	ropes = _runs("~")
+	falls = _runs("V")
 
 
 ## The line the rail follows, also across the gaps.
@@ -109,6 +117,8 @@ func height(x: float) -> float:
 	if x >= end:
 		return _heights[-1]
 	var i := int(x / T)
+	if cells[i] == "V":
+		return _heights[i + 1]
 	return lerpf(_heights[i], _heights[i + 1], x / T - i)
 
 
@@ -141,6 +151,10 @@ func coins() -> Array[Vector2]:
 		if cells[i] == "\\" and i % 2 == 0:
 			var x := (i + 0.5) * T
 			places.append(Vector2(x, height(x) - 70.0))
+	for edge in falls:
+		for seconds: float in [0.12, 0.25, 0.38]:
+			places.append(Vector2(edge.x + FALL_SPEED * seconds,
+				height(edge.x - 1.0) - 70.0 + Cart.GRAVITY / 2.0 * seconds * seconds))
 	return places
 
 

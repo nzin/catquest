@@ -23,6 +23,8 @@ const EDGE := Color("2a170c")
 var riding := false
 var armed := false            # does it take the cat? Not before the rail
 var travelled := 0.0          # along the whole way, in pixels
+var speed := PIPE_SPEED       # in a pipe
+var walled := true            # is the way past the mouth shut? Not for the net of pipes
 var post_foot: float = EscapeGenerator.GROUND * T    # where its posts stand
 var post_from := -INF                                # none to the left of this
 
@@ -75,6 +77,8 @@ func _ready() -> void:
 		_bulge.width_curve.add_point(point)
 	_bulge.visible = false
 	var mouth := mouth_at()
+	if not walled:
+		return
 	# No way past the mouth, on whichever side the pipe goes off.
 	var beyond := 60.0 if _parts[0].points[1].x > mouth.x else -80.0
 	add_child(CastleParts.box(Rect2(mouth.x + beyond, mouth.y - 2 * T, 20, 2 * T), false))
@@ -87,6 +91,11 @@ func _px(corner: Array) -> Vector2:
 ## The way in: where the cat stands to be taken.
 func mouth_at() -> Vector2:
 	return _parts[0].points[0]
+
+
+## Where the way ends.
+func end_at() -> Vector2:
+	return _parts[-1].points[-1]
 
 
 ## Is the cat on a chute, where it can hop?
@@ -102,16 +111,21 @@ func step(cat: Cat, delta: float) -> void:
 	if armed and cat.is_on_floor() and not cat.held and not cat.riding \
 			and cat.state == Cat.Mood.PLAYING and absf(cat.position.x - mouth.x) < 50 \
 			and absf(cat.position.y - mouth.y) < 30:
-		riding = true
-		travelled = 0.0
-		_speed = SLOWEST
-		_hop = 0.0
-		_rise = 0.0
-		_part = 0
-		_cat_at = mouth
-		cat.ride()
-		cat.visible = false
-		Sound.play("bounce", -4)
+		take(cat)
+
+
+## Into the first pipe, wherever the cat is.
+func take(cat: Cat) -> void:
+	riding = true
+	travelled = 0.0
+	_speed = SLOWEST
+	_hop = 0.0
+	_rise = 0.0
+	_part = 0
+	_cat_at = mouth_at()
+	cat.ride()
+	cat.visible = false
+	Sound.play("bounce", -4)
 
 
 ## After a death.
@@ -125,7 +139,7 @@ func _move(cat: Cat, delta: float) -> void:
 	var where := _sample(part, travelled - part.start)
 	var way: Vector2 = where[1]
 	if part.pipe:
-		_speed = move_toward(_speed, PIPE_SPEED, 1200.0 * delta)
+		_speed = move_toward(_speed, speed, 1200.0 * speed / PIPE_SPEED * delta)
 	else:
 		_speed = clampf(_speed + (PULL * way.y - DRAG) * delta, SLOWEST, FASTEST)
 	travelled += _speed * delta

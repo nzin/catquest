@@ -30,6 +30,7 @@ var _start := 0.0             # where it waits
 var _stop := 0.0              # where it comes to rest
 var _cruise: float
 var _coins: Array[Sprite2D] = []
+var _held: Array[int] = []    # all picked up on this ride, even if knocked away since
 var _spilled: Array[Dictionary] = []    # {coin, speed, age}
 var _hurt := 0.0
 var _duck := 0.0
@@ -37,6 +38,11 @@ var _lead := 0.0
 var _half_width := 640.0
 var _time := 0.0
 var _art := {}                # what _draw uses, by path: see _tex
+
+
+## The coins picked up on an earlier ride on this water, by their number. A new
+## ride on the same water is given the same ones, before it enters the tree.
+var counted := {}
 
 
 func _init(text: String, cruise: float, start: float, stop: float) -> void:
@@ -50,7 +56,9 @@ func _init(text: String, cruise: float, start: float, stop: float) -> void:
 
 func _ready() -> void:
 	for place in track.coins():
-		_coins.append(_coin(place))
+		var coin := _coin(place)
+		coin.visible = not counted.has(_coins.size())
+		_coins.append(coin)
 	coins_total = _coins.size()
 
 
@@ -61,6 +69,14 @@ func board(who: Cat) -> void:
 	_lead = _ahead()
 	_place(1.0)
 	cat.reset_physics_interpolation()
+
+
+## The coins taken have been counted. None picked up will hang there again.
+func bank() -> void:
+	for i in _held:
+		counted[i] = true
+	_held.clear()
+	coins_taken = 0
 
 
 ## The cat has got off: everything stays where it is.
@@ -124,7 +140,8 @@ func _place(delta: float) -> void:
 	if not cart.grounded:
 		tilt = clampf(cart.fall / 3500.0, -0.2, 0.2)
 	else:
-		tilt = atan2(track.height(cart.x + 30) - track.height(cart.x - 30), 60.0)
+		# Clamped: at the edge of a waterfall the drop is all but upright.
+		tilt = clampf(atan2(track.height(cart.x + 30) - track.height(cart.x - 30), 60.0), -0.5, 0.5)
 	_put(at, tilt)
 	var down := cart.ducked and state == Run.ROLLING
 	_duck = move_toward(_duck, 1.0 if down else 0.0, delta * 12.0)
@@ -151,9 +168,11 @@ func _take_coins() -> void:
 	if state != Run.ROLLING:
 		return
 	var middle := Vector2(cart.x, cart.y - 70.0)
-	for coin in _coins:
+	for i in _coins.size():
+		var coin := _coins[i]
 		if coin.visible and coin.position.distance_to(middle) < 62:
 			coin.visible = false
+			_held.append(i)
 			coins_taken += 1
 			Sound.play("coin", -6)
 			changed.emit()

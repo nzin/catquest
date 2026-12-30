@@ -36,10 +36,15 @@ func _build_background() -> void:
 
 	var random := RandomNumberGenerator.new()
 	random.seed = _plan.seed_value ^ 0x91e
-	for floor_row: int in [EscapeGenerator.STATION, EscapeGenerator.DEEP]:
-		var x := 2.0 * T
+	for floor_row: int in [EscapeGenerator.HALL_FLOOR, EscapeGenerator.UPPER,
+			EscapeGenerator.LOWER]:
+		var x := 4.0 * T
 		while x < width - 4 * T:
 			var feet := Vector2(x, floor_row * T)
+			# Only where there is room over a floor, not in the rock.
+			if _rock(int(x / T), floor_row - 1) or not _rock(int(x / T), floor_row):
+				x += T
+				continue
 			match random.randi_range(0, 3):
 				0:
 					_picture_at("mine/pillar_%d" % random.randi_range(1, 3),
