@@ -130,7 +130,8 @@ Il manque : {0}.","船还不能起航。
 还要找到：{0}。","El barco aún no puede zarpar.
 Falta: {0}."
 ISLES_SAILING,Anchors aweigh!,Levez l'ancre !,起锚！,¡Levad anclas!
-ISLES_MONKEY,A monkey got you!,Un singe vous a attrapé !,被猴子抓住了！,¡Un mono te ha atrapado!
+ISLES_COCONUT,Bonk! A coconut got you!,Paf ! Une noix de coco !,砰！被椰子砸中了！,¡Toc! ¡Te ha dado un coco!
+ISLES_BANANA,Boom! An exploding banana!,Boum ! Une banane explosive !,轰！是爆炸香蕉！,¡Bum! ¡Un plátano explosivo!
 ISLES_LIANA,Space: jump off   Down: let go,Espace : sauter   Bas : lâcher,空格：跳出去   下：松手,Espacio: saltar   Abajo: soltarse
 ISLES_CART,Up: take the cart,Haut : prendre le wagonnet,上：坐矿车,Arriba: subir a la vagoneta
 ISLES_GO,"Space: go, then hop!  Down: duck","Espace : partez, puis sautez !  Bas : se baisser",空格：出发，之后跳跃！下：低头,"Espacio: ¡en marcha y a saltar!  Abajo: agacharse"

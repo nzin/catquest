@@ -91,10 +91,11 @@ of itself.
 11. The Pirate Isles: four islands and a port. Find five pirate things, then
    take the ship. Each thing has one way there: a ledge behind the start, lianas
    up to a hut and its cannon, a mine cart under the sea, lianas up to a second
-   hut, and a drifting log across the open sea. Monkeys must be jumped over, and
-   the sea is deadly. The springboard of the first hut leads up to treetops full
-   of coins. The islands are the same in every game. `make isles` starts there,
-   and `make check-isles` plays it.
+   hut, and a drifting log across the open sea. Monkeys up in the trees throw
+   coconuts, and exploding bananas at the port: watch for the shadow. The sea is
+   deadly. The springboard of the first hut leads up to treetops full of coins.
+   The islands are the same in every game. `make isles` starts there, and
+   `make check-isles` plays it.
 
 ### The rooms of levels 6 to 8
 
