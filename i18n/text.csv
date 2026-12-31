@@ -136,3 +136,37 @@ ISLES_CRAB,Snap! A crab pinched you!,Clac ! Un crabe vous a pincé !,咔嚓！�
 ISLES_LIANA,Space: jump off   Down: let go,Espace : sauter   Bas : lâcher,空格：跳出去   下：松手,Espacio: saltar   Abajo: soltarse
 ISLES_CART,Up: take the cart,Haut : prendre le wagonnet,上：坐矿车,Arriba: subir a la vagoneta
 ISLES_GO,"Space: go, then hop!  Down: duck","Espace : partez, puis sautez !  Bas : se baisser",空格：出发，之后跳跃！下：低头,"Espacio: ¡en marcha y a saltar!  Abajo: agacharse"
+HELP_QUEST,Up: use,Haut : utiliser,上：使用,Arriba: usar
+QUEST_START,A map in three pieces! One is in this wreck.,Une carte en trois morceaux ! L'un est dans cette épave.,地图分成三块！一块在这艘沉船里。,¡Un mapa en tres trozos! Uno está en este naufragio.
+QUEST_ARRIVE_WRECK,A wreck! The map is in its cabin.,Une épave ! La carte est dans sa cabine.,一艘沉船！地图在船长室里。,¡Un naufragio! El mapa está en el camarote.
+QUEST_LOCKED,Locked! Where is the key?,Fermée à clé ! Où est la clé ?,锁着！钥匙在哪里？,¡Cerrado! ¿Dónde está la llave?
+QUEST_KEY,The key of the cabin!,La clé de la cabine !,船长室的钥匙！,¡La llave del camarote!
+QUEST_OPEN,The cabin is open!,La cabine est ouverte !,船长室打开了！,¡El camarote está abierto!
+QUEST_PIECE,A piece of the map!,Un morceau de carte !,一块地图！,¡Un trozo del mapa!
+QUEST_ARRIVE_GROTTO,A cenote! Climb down: a boat waits on the water.,Un cénote ! Descendez : une barque attend sur l'eau.,天然井！爬下去：水面上有一艘小船。,¡Un cenote! Baja: una barca espera en el agua.
+QUEST_ARRIVE_VILLAGE,The village of the monkeys.,Le village des singes.,猴子的村庄。,La aldea de los monos.
+QUEST_BAT,A bat got you!,Une chauve-souris vous a eu !,被蝙蝠抓到了！,¡Te atrapó un murciélago!
+QUEST_CHIEF,The chief wants 8 bananas!,Le chef veut 8 bananes !,首领想要8根香蕉！,¡El jefe quiere 8 plátanos!
+QUEST_BANANAS,Eight bananas! To the chief!,Huit bananes ! Chez le chef !,八根香蕉！去找首领！,¡Ocho plátanos! ¡Al jefe!
+QUEST_CHEST,The treasure is yours!,Le trésor est à vous !,宝藏是你的了！,¡El tesoro es tuyo!
+QUEST_TAXI,Up: take the flying taxi,Haut : prendre le taxi volant,上：乘坐飞行出租车,Arriba: tomar el taxi volador
+QUEST_STEER,Up / Down: steer,Haut / Bas : piloter,上下键：控制方向,Arriba / Abajo: pilotar
+QUEST_LENT,"The chief lends you an airship, at the pier!","Le chef vous prête un dirigeable, au ponton !",首领借给你一艘飞艇，就在码头！,"¡El jefe te presta un dirigible, en el muelle!"
+QUEST_AIRSHIP,Up: board the airship,Haut : monter dans le dirigeable,上：登上飞艇,Arriba: subir al dirigible
+QUEST_BOAT,Left / Right: row   Down: duck   Space: jump out,Gauche / Droite : ramer   Bas : se baisser   Espace : sauter,左右：划船   下：低头   空格：跳出,Izquierda / Derecha: remar   Abajo: agacharse   Espacio: saltar
+QUEST_GATE,The gate is shut: its lever is in the other grotto.,La grille est fermée : son levier est dans l'autre grotte.,闸门关着：拉杆在另一个洞穴里。,La reja está cerrada: la palanca está en la otra gruta.
+QUEST_NO_TAXI,No taxi without the piece of the map down there.,Pas de taxi sans le morceau de carte d'en bas.,没找到下面的地图碎片，出租车不会来。,Sin el trozo de mapa de abajo no hay taxi.
+QUEST_TEMPLE_GATE,"The gate is shut: its lever is down in the maze.","La grille est fermée : son levier est en bas, dans le dédale.",闸门关着：拉杆在下面的迷宫里。,"La reja está cerrada: la palanca está abajo, en el laberinto."
+QUEST_GATE_UP,The way is open!,Le passage est ouvert !,路开了！,¡El paso está abierto!
+QUEST_DUCK,Down: duck under the bats,Bas : passer sous les chauves-souris,下：低头躲过蝙蝠,Abajo: agáchate bajo los murciélagos
+QUEST_STALACTITE,A falling stalactite!,Une stalactite !,钟乳石掉下来了！,¡Una estalactita!
+QUEST_SPIKES,Spikes!,Des pointes !,尖刺！,¡Pinchos!
+QUEST_ARRIVE_LAB,The professor's island. His notes open his bunker.,L'île du professeur. Ses notes ouvrent son bunker.,教授的岛。他的笔记能打开地堡。,La isla del profesor. Sus notas abren su búnker.
+QUEST_NOTE,A note of the professor! One colour of his lock.,Une note du professeur ! Une couleur de sa serrure.,教授的笔记！密码锁的一个颜色。,¡Una nota del profesor! Un color de su cerradura.
+QUEST_NEEDS_NOTES,Which order? Find his three notes first.,Dans quel ordre ? Trouvez d'abord ses trois notes.,什么顺序？先找到他的三张笔记。,¿En qué orden? Busca primero sus tres notas.
+QUEST_PUSH,Up: push the button,Haut : appuyer sur le bouton,上：按下按钮,Arriba: pulsar el botón
+QUEST_WRONG,Wrong order! Start again.,Mauvais ordre ! Recommencez.,顺序错了！重新来。,¡Orden equivocado! Empieza de nuevo.
+QUEST_DOOR,The bunker opens!,Le bunker s'ouvre !,地堡打开了！,¡El búnker se abre!
+QUEST_STEAM,Scalding steam!,De la vapeur brûlante !,好烫的蒸汽！,¡Vapor ardiendo!
+QUEST_SAW,The saw!,La scie !,电锯！,¡La sierra!
+QUEST_PIPE,A travel pipe: jump onto it!,Un tuyau de voyage : sautez dessus !,传送管道：跳上去！,¡Un tubo de viaje: salta encima!

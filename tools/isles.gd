@@ -16,6 +16,8 @@ var _shots := ""
 var _main: Node
 var _room: Node      # the level
 var _thrown := {}    # what the careful cat saw coming
+var _level_played := 11
+var _map_seed := 1
 
 
 func _initialize() -> void:
@@ -48,7 +50,7 @@ func _run() -> void:
 # the cat back where it stood, whatever killed it.
 func _the_game() -> void:
 	await _start(1)    # medium
-	_check("eleven levels", load("res://scripts/level_generator.gd").LEVEL_COUNT == 11 and _main._plan.level == 11)
+	_check("level 11 of the twelve", load("res://scripts/level_generator.gd").LEVEL_COUNT == 12 and _main._plan.level == 11)
 	var there := _room.get_children().filter(func(node: Node) -> bool:
 		return node.get_script() != null and node.get_script().resource_path.ends_with("coin.gd")).size()
 	var spots := {}
@@ -699,7 +701,24 @@ func _put(column: float, height: float, shut := false) -> void:
 	_room.cat.respawn(_room._at(column, height), false)
 
 
-# Helpers.
+# Helpers. Level 12's test builds on them (tools/quest.gd): what differs there is
+# behind these.
+
+# Who holds the lianas: `lianas`, `hanging`, HANG and LEAP.
+func _rig() -> Variant:
+	return _room
+
+
+func _cannons() -> Array:
+	return _room.cannons
+
+
+func _crabs() -> Array:
+	return _room.crabs
+
+
+func _monkey(index: int) -> Node2D:
+	return _room.monkeys[index]
 
 # Onto the log from the near shore, across with it, and off onto the far rock.
 func _cross_the_sea() -> void:
@@ -805,8 +824,8 @@ func _start(difficulty := 0) -> void:
 		await process_frame
 	var main_script: GDScript = load("res://scripts/main.gd")
 	load("res://scripts/settings.gd").difficulty = difficulty
-	main_script._next_seed = 1
-	main_script._level = 11
+	main_script._next_seed = _map_seed
+	main_script._level = _level_played
 	main_script._lives = 3
 	_main = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(_main)
@@ -835,7 +854,7 @@ func _column() -> float:
 
 # Would a jump now, going `speed`, take the hands within reach of the liana?
 func _would_catch(liana: Node2D, speed: Vector2) -> bool:
-	var from: Vector2 = _room.cat.position + Vector2(0, -_room.HANG)
+	var from: Vector2 = _room.cat.position + Vector2(0, -_rig().HANG)
 	for i in range(4, 60):
 		var t := i / 60.0
 		var hands := from + speed * t + Vector2(0, 1200.0 * t * t)
@@ -851,7 +870,7 @@ func _would_catch(liana: Node2D, speed: Vector2) -> bool:
 # From `takeoff`, waits for the right moment of the swing and jumps for the liana.
 # `side` is the way one goes, 1 east.
 func _catch(index: int, side: float, takeoff: float) -> void:
-	var liana: Node2D = _room.lianas[index]
+	var liana: Node2D = _rig().lianas[index]
 	if absf(_column() - takeoff) > 0.15:
 		await _run_to(takeoff)
 	for i in 900:
@@ -863,26 +882,26 @@ func _catch(index: int, side: float, takeoff: float) -> void:
 	Input.action_press(key)
 	for i in 90:
 		await physics_frame
-		if _room.hanging == liana or (i > 10 and _room.cat.is_on_floor()):
+		if _rig().hanging == liana or (i > 10 and _room.cat.is_on_floor()):
 			break
 	_release()
-	_check("caught liana %d" % index, _room.hanging == liana)
+	_check("caught liana %d" % index, _rig().hanging == liana)
 	await _wait(0.4)
 
 
 # Waits for the swing and jumps off it: on to liana `next`, or else forward onto
 # a floor.
 func _swing_on(side: float, next := -1) -> void:
-	var liana: Node2D = _room.hanging
+	var liana: Node2D = _rig().hanging
 	if liana == null:
 		_check("hanging, to swing on", false)
 		return
 	for i in 900:
 		var swing: Vector2 = liana.velocity()
-		var off := Vector2(side * _room.LEAP.x + swing.x * 0.6,
-			_room.LEAP.y + minf(swing.y, 0.0) * 0.3)
+		var off := Vector2(side * _rig().LEAP.x + swing.x * 0.6,
+			_rig().LEAP.y + minf(swing.y, 0.0) * 0.3)
 		var forward: bool = liana.angle() * side > 0.12 and swing.x * side > 0
-		if forward and (next < 0 or _would_catch(_room.lianas[next], off)):
+		if forward and (next < 0 or _would_catch(_rig().lianas[next], off)):
 			break
 		await physics_frame
 	var key := "move_right" if side > 0 else "move_left"
@@ -891,12 +910,12 @@ func _swing_on(side: float, next := -1) -> void:
 	Input.action_press("jump")
 	for i in 150:
 		await physics_frame
-		if (next >= 0 and _room.hanging == _room.lianas[next]) or _room.deaths > deaths \
+		if (next >= 0 and _rig().hanging == _rig().lianas[next]) or _room.deaths > deaths \
 				or (i > 10 and _room.cat.is_on_floor()):
 			break
 	_release()
 	if next >= 0:
-		_check("on to liana %d" % next, _room.hanging == _room.lianas[next])
+		_check("on to liana %d" % next, _rig().hanging == _rig().lianas[next])
 	await _wait(0.3)
 
 
@@ -921,7 +940,7 @@ func _get_past_west(index: int, to: float) -> void:
 # Walks to `to` as a careful cat would, up the steps on the way: it stops short of
 # where something is coming down, gets out of a blast, and jumps a rolling nut.
 func _past(index: int, to: float, side: float) -> void:
-	var monkey: Node2D = _room.monkeys[index]
+	var monkey: Node2D = _monkey(index)
 	var deaths: int = _room.deaths
 	var held := 0
 	for i in 1800:
@@ -985,11 +1004,12 @@ func _run_to(column: float) -> void:
 		held -= 1
 		if held == 0:
 			Input.action_release("jump")
-		var crab_ahead: bool = _room.crabs.any(func(crab: Node2D) -> bool:
+		var crab_ahead: bool = _crabs().any(func(crab: Node2D) -> bool:
 			var ahead: float = (crab.position.x - _room.cat.position.x) * side
 			return not crab.stunned() and ahead > 0 and ahead < 170 \
 				and absf(crab.position.y - _room.cat.position.y) < 100)
-		if held < -10 and _room.cat.is_on_floor() and (_room.cat.is_on_wall() or crab_ahead):
+		if _room.cat.is_on_floor() and ((held < -10 and _room.cat.is_on_wall())
+				or (held <= 0 and crab_ahead)):    # at once: it may be right there
 			Input.action_press("jump")
 			held = 20 if crab_ahead else 15
 	_release()
@@ -998,7 +1018,7 @@ func _run_to(column: float) -> void:
 
 # Waits for the barrel to come by `aim`, fires, and lands.
 func _fire(index: int, aim: float, picture: String) -> void:
-	var cannon: Node2D = _room.cannons[index]
+	var cannon: Node2D = _cannons()[index]
 	await _wait(0.3)
 	for i in 600:
 		if cannon.loaded != null and absf(cannon.angle - aim) < 1.0:

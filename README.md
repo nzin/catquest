@@ -30,7 +30,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 11 then goes on with new games
+Finishing a level leads to the next; level 12 then goes on with new games
 of itself.
 
 1. Short and gentle, with a few floating floors.
@@ -97,6 +97,31 @@ of itself.
    them for a moment. The sea is deadly. The springboard of the first hut leads
    up to the treetops, full of coins. The islands are the same in every game. `make isles` starts there, and
    `make check-isles` plays it.
+12. The Captain's Treasure: a map torn in three, and one long journey west to
+   east over the islands:
+   - you start on the beach of a wreck, a navy ship broken in two, its captain's
+     cabin locked. The key is up in a crow's nest, over the break by two ropes of
+     the rigging, and the ship's cannon shoots you back. Through the cabin, you
+     drop to the sand and walk on east, past a crab;
+   - to the cenote, a deep well of turquoise water. Ledges lead down to a rowing boat: left and right row, down ducks, Space jumps out.
+     West, row between the falling stalactites and climb to the lever of the
+     gate; east, past it, duck under the bats and climb to the piece of the map.
+     A rope lift goes back up to the other rim, where a flying taxi takes you
+     out: steer it up and down for coins;
+   - to the monkey village, deep in the jungle, where the chief wants eight
+     bananas and lends you their airship. Some are on roofs, boughs and vines,
+     and three are in the maze under the Maya temple on the way, as is the lever
+     of its stone gate. Watch for spikes, bats, saws and steam;
+   - to the professor's island: jungle cliffs covered in machines that no longer
+     work. His three notes (in a cave under the hill, in a hut up a tree, on a
+     tower) give the order of the coloured buttons that open his bunker. It is a
+     maze in two wings, and travel pipes join them by way of two lookout huts
+     high in the canopy. The treasure is in the second wing.
+
+   The level is done as you take the chest. What you have picked up stays yours
+   when you lose a life. The mazes and the order of the buttons change with the
+   map; the islands do not. `make quest` starts there, and `make check-quest`
+   plays it.
 
 ### The rooms of levels 6 to 8
 
@@ -205,6 +230,11 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Size and animations of the cat and the dog | `load_look` in `scripts/cat.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
+| Level 12: the journey, what islands share | `scripts/quest_level.gd`, `quest_place.gd`, `quest_map.gd` |
+| Level 12: the islands | `scripts/quest_wreck.gd`, `quest_cenote.gd`, `quest_boat.gd`, `quest_bat.gd`, `quest_village.gd`, `quest_lab.gd` |
+| Level 12: the mazes under the temple and the bunker, the travel pipes | `scripts/quest_maze.gd`, `quest_pipes.gd` |
+| Level 12: the flying taxi and the airship | `scripts/quest_flight.gd` |
+| Levels 11 and 12: the sea and sand, the lianas and ropes, the crabs | `scripts/isles_scenery.gd`, `isles_rigging.gd`, `isles_crab.gd` |
 | Level 9: its trees, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd` |
 | Level 9: the maze of the mine, its look and its small map | `scripts/mine_maze.gd`, `mine_cave.gd`, `mine_map.gd` |
 | Level 9: the mine cart | `scripts/cart_track.gd`, `cart.gd`, `cart_ride.gd` |
@@ -213,7 +243,8 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
 The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
-`tools/import_cave_art.sh` for the caverns, `tools/import_jungle_art.sh` and
+`tools/import_cave_art.sh` for the caverns, `tools/import_quest_art.sh` for
+level 12, `tools/import_jungle_art.sh` and
 `tools/import_mine_art.sh` for level 9, `tools/import_castle_art.sh` for its
 springs and other moving parts, and `tools/import_dog_art.sh` for the dog).
 

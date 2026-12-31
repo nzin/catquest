@@ -12,6 +12,7 @@ const END_HIGH := 120.0    # of the picture of its end
 const ROPE_SIZE := 0.34    # of the vine's picture
 
 var length: float
+var rigging := false      # a ship's rope, knotted at its end, and not a vine
 var _phase: float
 var _time := 0.0
 
@@ -23,6 +24,10 @@ func _init(tied: Vector2, long: float, phase: float) -> void:
 
 
 func _ready() -> void:
+	if rigging:
+		draw.connect(_draw_rope)
+		_turn()
+		return
 	var rope := Art.tex("jungle/vine_straight")
 	var down := 0.0
 	var left := length - END_HIGH + 8.0
@@ -44,6 +49,16 @@ func _ready() -> void:
 	tip.position = Vector2(0, length - END_HIGH / 2.0 + 6.0)
 	add_child(tip)
 	_turn()
+
+
+# Hung straight: the node turns with the swing.
+func _draw_rope() -> void:
+	var end := Vector2(0, length)
+	draw_line(Vector2.ZERO, end, CastleParts.DARK, 12, true)
+	draw_line(Vector2.ZERO, end, CastleParts.ROPE, 6, true)
+	for down: float in [length * END_PART, length]:    # the knots to hold on by
+		draw_circle(Vector2(0, down), 13, CastleParts.DARK)
+		draw_circle(Vector2(0, down), 9, CastleParts.ROPE)
 
 
 func step(delta: float) -> void:

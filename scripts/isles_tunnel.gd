@@ -34,7 +34,7 @@ func roof(x: float) -> float:
 
 
 func _length() -> float:
-	return IslesRide.LENGTH * T
+	return (track.cells.length() - 2) * T    # the last two are past the station
 
 
 func _draw_cutting(node: Node2D) -> void:
