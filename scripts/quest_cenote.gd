@@ -1,8 +1,8 @@
 class_name QuestCenote
 extends QuestPlace
 ## The second island of level 12: a cenote, a deep well of turquoise water open to
-## the sky, with a grotto off each side of its floor. The mine cart comes up on
-## its west rim. Ledges lead down to a jetty and a rowing boat (see QuestBoat).
+## the sky, with a grotto off each side of its floor. One walks to its west rim
+## from the wreck. Ledges lead down to a jetty and a rowing boat (see QuestBoat).
 ## West, a grotto whose stalactites fall, then a tall one with, up its ledges, the
 ## lever of the gate to the other side. East, past that gate, a low grotto of
 ## bats, to duck under, and a tall one with, up its ledges, the piece of the map.
@@ -60,7 +60,11 @@ const BATS := [[49.0, 2.05, 52.4, 2.05, 2.6, 0.0], [53.4, 2.05, 56.8, 2.05, 3.0,
 const COINS := [Vector2(27.9, 8.7), Vector2(31.1, 7.1), Vector2(27.9, 5.5), Vector2(31.1, 3.9),
 	Vector2(20.5, 1.9), Vector2(17.5, 1.9), Vector2(11.0, 1.9), Vector2(3.9, 5.1),
 	Vector2(50.0, 1.6), Vector2(55.0, 1.6), Vector2(63.0, 1.9), Vector2(72.4, 5.1),
-	Vector2(10.0, 10.2), Vector2(56.0, 10.2)]
+	Vector2(10.0, 10.2), Vector2(56.0, 10.2),
+	# Along the sand, from the wreck to the well.
+	Vector2(3.0, 10.2), Vector2(4.0, 10.2), Vector2(5.0, 10.2), Vector2(9.0, 10.2), Vector2(11.0, 10.2),
+	Vector2(12.6, 11.3), Vector2(13.6, 11.7), Vector2(14.6, 11.3), Vector2(16.5, 11.6), Vector2(18.5, 11.6),
+	Vector2(21.0, 11.3), Vector2(22.0, 11.7), Vector2(23.0, 11.3)]
 
 var boat: QuestBoat
 var bats: Array[QuestBat] = []
@@ -88,6 +92,7 @@ func _ready() -> void:
 	_build_rock()
 	_build_floors()
 	_build_wells()
+	_add_crab(14.0, 21.0, 0.0, "red")    # on the way to the well
 	for data: Array in BATS:
 		var bat := QuestBat.new(at(data[0], data[1]), at(data[2], data[3]), data[4], data[5])
 		add_child(bat)
@@ -126,9 +131,11 @@ func arrival() -> Vector2:
 
 
 # From the rim one looks down into the well, and the view goes down with the cat.
+# Walking there from the wreck, it lowers as one nears.
 func lowest_view() -> float:
 	var deep := clampf((cat.position.y - Art.GROUND_Y) / (2.0 * T), 0.0, 1.0)
-	return lerpf(RIM_VIEW, at(0.0, 0.0).y - 200.0, deep)
+	var near := clampf((cat.position.x / T - origin - WELL.x + 8.0) / 6.0, 0.0, 1.0)
+	return lerpf(lerpf(360.0, RIM_VIEW, near), at(0.0, 0.0).y - 200.0, deep)
 
 
 func fell(spot: Vector2) -> bool:
@@ -225,9 +232,10 @@ func hint() -> String:
 	return "QUEST_BOAT" if column > WELL.x and column < WELL.y else ""
 
 
-# Any stone underfoot is a place to come back to, but not the lift.
+# Any stone underfoot is a place to come back to, but not the lift, nor the
+# crab's beat.
 func checkpoint(spot: Vector2, current: Vector2) -> Vector2:
-	if boat.aboard:
+	if boat.aboard or crabs.any(func(crab: IslesCrab) -> bool: return crab.guards(spot)):
 		return current
 	var column := spot.x / T - origin
 	var height := (at(0.0, 0.0).y - spot.y) / T
@@ -344,15 +352,17 @@ func _build_rock() -> void:
 	for column: int in ARCHES:
 		var foot := at(column, ARCH_FOOT)
 		add_child(CastleParts.box(Rect2(foot.x, Art.GROUND_Y, T, foot.y - Art.GROUND_Y), false))
-	# Where the cart comes up, over the western landing.
+	# Under the sand, over the western landing.
 	add_child(CastleParts.box(Rect2(at(0.0, RIM), Vector2(2.0 * T, (RIM - ROCK_TOP) * T)), false))
-	# Outside, under the sand: behind the tunnel of the cart, which crosses it.
+	# Outside, under the sand. West of column 0 the wreck's own sand goes on.
 	var outside := _drawing(-9, func() -> void: pass)
 	outside.draw.connect(func() -> void:
-		for column: int in range(-10, WIDE + 9):
+		for column: int in range(1, WIDE + 9):
 			if column < 2 or column >= WIDE:
 				_block(outside, (origin + column) * T, Art.GROUND_Y + 30, 14.0 * T)
-		for column in range(-10, 2):    # the sand the cart comes up through
+		# Under the rounded end of the wreck's sand, set in as it is.
+		_block(outside, origin * T + 28, Art.GROUND_Y + 64, 14.0 * T)
+		for column in range(1, 2):    # column 0 keeps the rounded end of the wreck's sand
 			outside.draw_texture_rect(_art["sand_top"], Rect2((origin + column) * T, Art.GROUND_Y - 32, T, T),
 				false))    # as the beach is
 	var rock := _drawing(-5, func() -> void: pass)
@@ -417,7 +427,8 @@ func _draw_rock(rock: Node2D) -> void:
 
 # The landings, the jetties, the ledges, and the bed of the water.
 func _build_floors() -> void:
-	_wall(0.0)
+	# Its west end is a wall only under the sand, which one walks in by.
+	add_child(CastleParts.box(Rect2(origin * T - 10, Art.GROUND_Y + 8, 20, 1400), false))
 	_wall(WIDE)
 	for landing: Vector3 in LANDINGS:
 		add_child(CastleParts.box(Rect2(at(landing.x, landing.z),
@@ -476,12 +487,12 @@ func _build_wells() -> void:
 		vine.scale = Vector2(0.4, data[1] * T / vine.texture.get_height())
 		vine.position = Vector2((origin + data[0]) * T, Art.GROUND_Y + data[1] * T / 2.0 - 12)
 		add_child(vine)
-	for thing: Array in [["jungle/bush", -0.6, 0.5], ["jungle/bush_2", -3.4, 0.4],
+	for thing: Array in [["jungle/bush", 1.6, 0.5], ["jungle/bush_2", 6.8, 0.4],
 			["jungle/bush_2", 11.6, 0.5], ["jungle/bush", 19.0, 0.4], ["jungle/bush_2", 24.6, 0.45],
 			["jungle/bush", 47.4, 0.5], ["jungle/bush_2", 62.0, 0.5], ["jungle/bush_2", WIDE + 0.6, 0.5],
 			["jungle/bush", WIDE + 3.6, 0.4]]:
 		add_child(Art.standing(thing[0], Vector2((origin + thing[1]) * T, Art.GROUND_Y + 6), thing[2], -3))
-	for palm: Vector2 in [Vector2(-6.0, 3.6), Vector2(8.0, 3.0), Vector2(21.0, 3.8), Vector2(50.0, 2.8),
+	for palm: Vector2 in [Vector2(2.6, 3.6), Vector2(8.0, 3.0), Vector2(21.0, 3.8), Vector2(50.0, 2.8),
 			Vector2(66.0, 3.6), Vector2(WIDE + 6.0, 3.0)]:
 		IslesScenery.palm(self, Vector2((origin + palm.x) * T, Art.GROUND_Y), palm.y)
 

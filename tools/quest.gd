@@ -1,6 +1,6 @@
 extends "res://tools/isles.gd"
 ## Plays level 12, the Captain's Treasure, in the game, by its keys, from the
-## beach of the wreck to the chest: the mine cart to the cenote, the boat through
+## beach of the wreck to the chest: on foot to the cenote, the boat through
 ## its grottoes, the flying taxi to the village, the maze under the temple and on
 ## to the chief, the airship to the professor's island, his notes, his buttons,
 ## the two wings of his bunker and the travel pipes between them. Then what can go
@@ -13,9 +13,9 @@ extends "res://tools/isles.gd"
 
 # The first column of each island (QuestLevel).
 const WRECK := 24.0
-const CENOTE := 131.0
-const VILLAGE := 233.0
-const LAB := 360.0
+const CENOTE := 81.0
+const VILLAGE := 183.0
+const LAB := 310.0
 
 
 func _run() -> void:
@@ -71,8 +71,6 @@ func _the_start() -> void:
 	var there: int = _room.get_children().filter(coin).size()    # the taxi's
 	for place: Node in _room.places:
 		there += place.get_children().filter(coin).size()
-	for i in _room.cart.track.coins().size():
-		there += int(not _room.cart.counted.has(i))
 	_check("%d coins to take, %d counted" % [there, _main._plan.coins.size()], there == _main._plan.coins.size())
 	_check("on the beach of the wreck", _room.here == _room.wreck and _room.cat.is_on_floor()
 		and absf(_height()) < 0.1 and _local() > 2.0 and _local() < 9.0)
@@ -94,7 +92,7 @@ func _the_quest() -> void:
 	_trace()
 	await _picture("01_the_beach")
 	await _through_the_wreck()
-	await _ride_the_cart()
+	await _walk_to_the_well()
 	await _through_the_cenote()
 	await _fly_the_taxi()
 	await _round_the_village()
@@ -141,49 +139,20 @@ func _through_the_wreck() -> void:
 	await _wait(0.3)
 	_check("the cabin opens, and the piece of the map is in it", _room.wreck.open and _room.wreck.found)
 	await _picture("10_the_piece")
-	await _run_to(WRECK + 61.0)
-	_check("through the cabin and down to the cart", _room.at_cart())
-	await _picture("11_the_cart")
 
 
-# Space to set off, a jump at each gap, down under what hangs.
-func _ride_the_cart() -> void:
-	await _tap("use")
-	await _wait(0.3)
-	_check("in the cart", _room.riding)
-	await _tap("jump")
-	var held := 0
-	var bumps := -1
-	var pictured := false
-	for i in 1800:
-		if not _room.riding:
-			break
-		var cart: RefCounted = _room.cart.cart
-		var track: RefCounted = _room.cart.track
-		bumps = _room.cart.bumps
-		var down := false
-		for hanging: Vector2 in track.beams + track.ropes:
-			down = down or (cart.x + 110 > hanging.x and cart.x - 60 < hanging.y)
-		if down:
-			Input.action_press("move_down")
-		else:
-			Input.action_release("move_down")
-		held -= 1
-		if held == 0:
-			Input.action_release("jump")
-		for gap: Vector2 in track.gaps:
-			if cart.grounded and held < 0 and cart.x + 45 > gap.x and cart.x < gap.x:
-				Input.action_press("jump")
-				held = 24
-		if cart.x > 26.0 * T and not pictured:
-			pictured = true
-			await _picture("12_under_the_sea")
-		await physics_frame
-	_release()
-	await _wait(1.0)
-	_check("the ride under the sea, without a miss", bumps == 0 and not _room.riding)
-	_check("up on the rim of the cenote", _room.here == _room.cenote and _room.cat.is_on_floor()
-		and absf(_deep() - 9.7) < 0.1)
+# Out of the back of the cabin and east along the sand, over a crab, to the well.
+func _walk_to_the_well() -> void:
+	var had: int = _main._coins
+	await _run_to(CENOTE + 3.0)
+	_check("through the cabin and onto the sand of the cenote", _room.here == _room.cenote
+		and _room.cat.is_on_floor() and absf(_height()) < 0.1)
+	await _picture("11_off_the_wreck")
+	await _run_to(CENOTE + 24.0)
+	_check("on to the well, past the crab (%d coins)" % (_main._coins - had), _room.deaths == 0
+		and absf(_column() - CENOTE - 24.0) < 0.8 and absf(_deep() - 9.7) < 0.1
+		and _main._coins - had >= 8)
+	await _picture("12_to_the_well")
 
 
 # The height of the cat over the floor of the cenote.
@@ -749,6 +718,16 @@ func _in_boat(column: float) -> void:
 # The water, the stalactites, the gate, the bats, the well.
 func _the_dangers_of_the_cenote() -> void:
 	await _start()
+	_set_down(_room.cenote, 11.0, 9.7)
+	await _wait(0.3)
+	Input.action_press("move_right")
+	for i in 420:
+		await physics_frame
+		if _room.deaths > 0:
+			break
+	_release()
+	_check("on the way to the well, walking into the crab, one is pinched", _room.deaths == 1)
+	await _start()
 	_set_down(_room.cenote, 38.0, 1.6)    # no boat under
 	await _wait(1.5)
 	_check("out of the boat, the water takes one", _room.deaths == 1)
@@ -1025,7 +1004,7 @@ func _no_way_round() -> void:
 	hits = 0
 	for spot: Array in [[54.0, 5.0], [56.8, 5.0], [46.0, 9.6], [43.9, 8.1]]:
 		hits += await _try(spot[0], spot[1], 1, past)
-	_check("no way to the cart but through the cabin (%d ways round)" % hits, hits == 0)
+	_check("no way east but through the cabin (%d ways round)" % hits, hits == 0)
 
 	var nest := func() -> bool: return _room.cat.is_on_floor() and _height() > 8.0
 	hits = 0

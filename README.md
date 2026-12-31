@@ -101,10 +101,9 @@ of itself.
    east over the islands:
    - you start on the beach of a wreck, a navy ship broken in two, its captain's
      cabin locked. The key is up in a crow's nest, over the break by two ropes of
-     the rigging, and the ship's cannon shoots you back. Behind the cabin a mine
-     cart runs under the sea;
-   - it comes up on the rim of the cenote, a deep well of turquoise water. Ledges
-     lead down to a rowing boat: left and right row, down ducks, Space jumps out.
+     the rigging, and the ship's cannon shoots you back. Through the cabin, you
+     drop to the sand and walk on east, past a crab;
+   - to the cenote, a deep well of turquoise water. Ledges lead down to a rowing boat: left and right row, down ducks, Space jumps out.
      West, row between the falling stalactites and climb to the lever of the
      gate; east, past it, duck under the bats and climb to the piece of the map.
      A rope lift goes back up to the other rim, where a flying taxi takes you
@@ -234,7 +233,7 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Level 12: the journey, what islands share | `scripts/quest_level.gd`, `quest_place.gd`, `quest_map.gd` |
 | Level 12: the islands | `scripts/quest_wreck.gd`, `quest_cenote.gd`, `quest_boat.gd`, `quest_bat.gd`, `quest_village.gd`, `quest_lab.gd` |
 | Level 12: the mazes under the temple and the bunker, the travel pipes | `scripts/quest_maze.gd`, `quest_pipes.gd` |
-| Level 12: the flying taxi and the airship, the cart under the sea | `scripts/quest_flight.gd`, `isles_ride.gd`, `isles_tunnel.gd` |
+| Level 12: the flying taxi and the airship | `scripts/quest_flight.gd` |
 | Levels 11 and 12: the sea and sand, the lianas and ropes, the crabs | `scripts/isles_scenery.gd`, `isles_rigging.gd`, `isles_crab.gd` |
 | Level 9: its trees, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd` |
 | Level 9: the maze of the mine, its look and its small map | `scripts/mine_maze.gd`, `mine_cave.gd`, `mine_map.gd` |

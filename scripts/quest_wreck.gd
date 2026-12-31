@@ -4,15 +4,14 @@ extends QuestPlace
 ## captain's piece of the map is in the cabin, at the stern, which is locked. The
 ## key is up in a crow's nest: from the fore deck to a yard, over the break by two
 ## ropes of the rigging, and up. The cabin is by the stern's deck; through it, one
-## drops to the sand where the mine cart waits. The only way back over the break is
+## drops to the sand, which goes on east to the cenote. The only way back over the break is
 ## the ship's cannon. Crabs walk the beach and the stern.
 
 const WIDE := 58
 const PART := 0
 ## The sand and the rocks, from, to and height of the top; between them, water.
-const LANDS := [[3, 9, 0], [11, 13, 0], [15, 24, 0], [24, 28, 1], [57, 65, 0]]
+const LANDS := [[3, 9, 0], [11, 13, 0], [15, 24, 0], [24, 28, 1], [57, 59, 0]]
 const PIER := 3.2                  # planks from the left end
-const CART := 61.0                 # where the cart waits
 const DECK := 2.0
 const DECKS := [Vector2(28.0, 36.0), Vector2(43.0, 57.4)]    # fore, and stern
 const END := 57.4
