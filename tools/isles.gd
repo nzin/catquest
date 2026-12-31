@@ -17,6 +17,7 @@ var _main: Node
 var _room: Node      # the level
 var _thrown := {}    # what the careful cat saw coming
 var _level_played := 11
+var _map_seed := 1
 
 
 func _initialize() -> void:
@@ -823,7 +824,7 @@ func _start(difficulty := 0) -> void:
 		await process_frame
 	var main_script: GDScript = load("res://scripts/main.gd")
 	load("res://scripts/settings.gd").difficulty = difficulty
-	main_script._next_seed = 1
+	main_script._next_seed = _map_seed
 	main_script._level = _level_played
 	main_script._lives = 3
 	_main = load("res://scenes/Main.tscn").instantiate()

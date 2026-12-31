@@ -15,6 +15,7 @@ var wide: int        # in columns
 var crabs: Array[IslesCrab] = []
 var rigging := IslesRigging.new()    # what one swings from, there
 var found := false       # its piece of the map
+var seed_value := 0      # of the map, for what changes from one to the next
 var _on_coin: Callable
 var _time := 0.0
 
@@ -43,6 +44,11 @@ func view_lead() -> float:
 ## How far down the view may go.
 func lowest_view() -> float:
 	return 360.0
+
+
+## Is the cat being carried somewhere here, out of everything's reach?
+func travelling() -> bool:
+	return false
 
 
 ## A frame of the cat being here and on its own.

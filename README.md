@@ -97,32 +97,32 @@ of itself.
    them for a moment. The sea is deadly. The springboard of the first hut leads
    up to the treetops, full of coins. The islands are the same in every game. `make isles` starts there, and
    `make check-isles` plays it.
-12. The Captain's Treasure: your own ship, a map torn in three, and one long
-   journey west to east over the islands:
-   - your cannon shoots you to the wreck, a navy ship broken in two, its
-     captain's cabin locked. The key is up in the crow's nest, over the break by
-     two ropes of the rigging, and the ship's cannon shoots you back. Behind the
-     cabin a mine cart runs under the sea;
-   - to the cenote, a deep well of turquoise water with grottoes leading off
-     it, crossed in a rowing boat: left and right row, down ducks, Space jumps
-     out. Row between the falling stalactites, climb the ledges to the lever that
-     lifts the gate, duck under the bats, and swing on the vines in the last well
-     to the piece of the map. A flying taxi takes you out: steer it up and down
-     for coins;
+12. The Captain's Treasure: a map torn in three, and one long journey west to
+   east over the islands:
+   - you start on the beach of a wreck, a navy ship broken in two, its captain's
+     cabin locked. The key is up in a crow's nest, over the break by two ropes of
+     the rigging, and the ship's cannon shoots you back. Behind the cabin a mine
+     cart runs under the sea;
+   - it comes up on the rim of the cenote, a deep well of turquoise water. Ledges
+     lead down to a rowing boat: left and right row, down ducks, Space jumps out.
+     West, row between the falling stalactites and climb to the lever of the
+     gate; east, past it, duck under the bats and climb to the piece of the map.
+     A rope lift goes back up to the other rim, where a flying taxi takes you
+     out: steer it up and down for coins;
    - to the monkey village, deep in the jungle, where the chief wants eight
      bananas and lends you their airship. Some are on roofs, boughs and vines,
-     and three are in the Maya temple on the way: its loft, a ledge over a hole,
-     and the crypt below. A lever in the loft lifts the stone gate; watch for the
-     spikes;
+     and three are in the maze under the Maya temple on the way, as is the lever
+     of its stone gate. Watch for spikes, bats, saws and steam;
    - to the professor's island: jungle cliffs covered in machines that no longer
      work. His three notes (in a cave under the hill, in a hut up a tree, on a
-     tower) give the order of the coloured buttons that open his bunker, where
-     the treasure is. Leaking pipes blow steam and saws still turn.
+     tower) give the order of the coloured buttons that open his bunker. It is a
+     maze in two wings, and travel pipes join them by way of two lookout huts
+     high in the canopy. The treasure is in the second wing.
 
-   With the chest the airship takes you home over all the islands, and the level
-   is done. What you have picked up stays yours when you lose a life. The order
-   of the buttons changes from game to game; the islands do not. `make quest`
-   starts there, and `make check-quest` plays it.
+   The level is done as you take the chest. What you have picked up stays yours
+   when you lose a life. The mazes and the order of the buttons change with the
+   map; the islands do not. `make quest` starts there, and `make check-quest`
+   plays it.
 
 ### The rooms of levels 6 to 8
 
@@ -231,8 +231,9 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Size and animations of the cat and the dog | `load_look` in `scripts/cat.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
-| Level 12: the journey, your ship, what islands share | `scripts/quest_level.gd`, `quest_ship.gd`, `quest_place.gd`, `quest_map.gd` |
+| Level 12: the journey, what islands share | `scripts/quest_level.gd`, `quest_place.gd`, `quest_map.gd` |
 | Level 12: the islands | `scripts/quest_wreck.gd`, `quest_cenote.gd`, `quest_boat.gd`, `quest_bat.gd`, `quest_village.gd`, `quest_lab.gd` |
+| Level 12: the mazes under the temple and the bunker, the travel pipes | `scripts/quest_maze.gd`, `quest_pipes.gd` |
 | Level 12: the flying taxi and the airship, the cart under the sea | `scripts/quest_flight.gd`, `isles_ride.gd`, `isles_tunnel.gd` |
 | Levels 11 and 12: the sea and sand, the lianas and ropes, the crabs | `scripts/isles_scenery.gd`, `isles_rigging.gd`, `isles_crab.gd` |
 | Level 9: its trees, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd` |

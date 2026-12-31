@@ -29,7 +29,7 @@ const ROOF := 5.0                  # of the cabin
 const KEY := Vector2(46.1, 10.4)
 const PIECE := Vector2(54.6, 2.8)
 const CRABS := [[16.5, 21.0, 0.0, "red"], [47.4, 49.2, DECK, "blue"]]
-const COINS := [Vector2(5.0, 0.5), Vector2(6.0, 0.5), Vector2(7.0, 0.5), Vector2(10.0, 1.4),
+const COINS := [Vector2(6.6, 0.5), Vector2(7.5, 0.5), Vector2(8.4, 0.5), Vector2(10.0, 1.4),
 	Vector2(14.0, 1.4), Vector2(18.5, 0.5), Vector2(20.0, 0.5), Vector2(25.0, 1.5),
 	Vector2(26.5, 1.5), Vector2(29.0, 2.5), Vector2(34.5, 2.5), Vector2(31.0, 4.2),
 	Vector2(39.5, 8.6), Vector2(41.0, 8.6), Vector2(42.5, 8.6), Vector2(47.3, 2.5),

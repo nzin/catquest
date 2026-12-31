@@ -1,39 +1,37 @@
 class_name QuestLevel
 extends StoryLevel
 ## Level 12, the Captain's Treasure: a map torn in three and a treasure, over one
-## long stretch of sea. Each island is reached by its own ride: the cannon of the
-## cat's ship throws it to the wreck; a mine cart runs from there under the sea to
-## the bottom of a cenote; a pedalled flying taxi takes it up and over to the
-## monkeys' village; the chief lends an airship to the professor's island, and the
-## airship takes it home with the chest. The islands are the same in every game
-## (see QuestShip, QuestWreck, QuestCenote, QuestVillage, QuestLab and
-## QuestFlight). `make quest` starts there.
+## long stretch of sea. The cat starts on the beach of a wreck; a mine cart runs
+## from there under the sea and up to the rim of a cenote; from its other rim a
+## pedalled flying taxi takes it over to the monkeys' village; the chief lends an airship to the
+## professor's island, where the chest is. The level is won as it is taken. The
+## islands are the same in every game but for the mazes under them (see
+## QuestWreck, QuestCenote, QuestVillage, QuestLab, QuestMaze and QuestFlight).
+## `make quest` starts there.
 
 const T := Art.TILE
 const VIEW_Y := 360.0
 const BLEND_SECONDS := 0.8    # for the camera, from walking to riding and back
-const DONE_AFTER := 1.2       # seconds home with the chest before the level is done
-## The first column of each island.
-const PORT_AT := 0
+const DONE_AFTER := 1.5       # seconds with the chest before the level is done
+## The first column of each island: open sea before the first.
 const WRECK_AT := 24
 const CENOTE_AT := 131
 const VILLAGE_AT := 233
 const LAB_AT := 360
 const END := LAB_AT + QuestLab.WIDE + 8
-## Where the cart waits, and the line it rides: down 8 tiles to the cenote.
+## Where the cart waits, and the line it rides: down 4 tiles, under the sea, and up
+## to the rim of the cenote.
 const MOUTH := WRECK_AT + QuestWreck.CART
 const CART_FLAT := "----__----====----~~~~----__----"
-const CART_DOWN := 16
-const CART_TILES := CART_DOWN + 32
+const CART_DOWN := 8          # cells of each slope
+const CART_TILES := 2 * CART_DOWN + 32
 ## The flights: from and to (column and height), how high over them, the seconds.
-const TAXI := [CENOTE_AT + QuestCenote.TAXI, QuestCenote.BASE + 7.5, VILLAGE_AT + 1.4, 0.0, 4.0, 9.0]
+const TAXI := [CENOTE_AT + QuestCenote.TAXI, 0.0, VILLAGE_AT + 1.4, 0.0, 4.0, 9.0]
 const AIRSHIP := [VILLAGE_AT + QuestVillage.DOCK, 0.0, LAB_AT + 1.8, 0.0, 8.0, 12.0]
-const HOME := [LAB_AT + 110.2, 0.0, PORT_AT + QuestShip.ARRIVAL, QuestShip.DECK, 9.0, 24.0]
 ## The coins along the taxi's way: how far of it, and how many tiles off it.
 const TAXI_COINS := [Vector2(0.28, 0.6), Vector2(0.37, -0.3), Vector2(0.45, -1.2),
 	Vector2(0.53, -0.1), Vector2(0.61, 1.1), Vector2(0.69, 0.4), Vector2(0.77, -0.7)]
 
-var port: QuestShip
 var wreck: QuestWreck
 var cenote: QuestCenote
 var village: QuestVillage
@@ -44,8 +42,8 @@ var cart: IslesRide
 var riding := false              # in the cart
 var taxi: QuestFlight
 var airship: QuestFlight         # to the professor's
-var home: QuestFlight            # and back
 var flights: Array[QuestFlight] = []
+var seed_value := 0
 var deaths := 0
 var done := false
 
@@ -57,7 +55,7 @@ var _view_target := VIEW_Y
 var _view_at := Vector2.ZERO
 var _ride_view := Vector2.ZERO
 var _blend := 0.0                # 0 the walking view, 1 the riding one
-var _home_for := 0.0
+var _won_for := 0.0
 var _lead := 0.0                 # the view looks ahead, to the dragon
 var _time := 0.0
 var _waves: Node2D
@@ -71,7 +69,8 @@ static func create(_plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Q
 	level._on_coin = on_coin
 	level._on_chest = on_chest
 	level.process_physics_priority = 5    # after the cat has moved, before Main
-	level.spawn = _spot(PORT_AT + QuestShip.ARRIVAL, QuestShip.DECK)
+	level.seed_value = _plan.seed_value
+	level.spawn = _spot(WRECK_AT + 5.0, 0.0)
 	return level
 
 
@@ -81,8 +80,8 @@ static func layout(seed_value: int, level: int) -> LevelPlan:
 	plan.seed_value = seed_value
 	plan.level = level
 	plan.quest = true
-	plan.coins.append_array(QuestShip.COINS + QuestWreck.COINS + QuestCenote.COINS
-		+ QuestVillage.COINS + QuestLab.COINS)
+	plan.coins.append_array(QuestWreck.COINS + QuestCenote.COINS + QuestVillage.coins_of(seed_value)
+		+ QuestLab.coins_of(seed_value))
 	for place in CartTrack.new(_rails()).coins():
 		if _rideable(place):
 			plan.coins.append((_spot(MOUTH, 0.0) + place) / T)
@@ -96,7 +95,7 @@ static func _spot(column: float, height: float) -> Vector2:
 
 
 static func _rails() -> String:
-	return "\\".repeat(CART_DOWN) + CART_FLAT + "--"
+	return "\\".repeat(CART_DOWN) + CART_FLAT + "/".repeat(CART_DOWN) + "--"
 
 
 # A coin of the line that the cart goes by: not at its two ends.
@@ -117,24 +116,22 @@ static func _taxi_coins() -> Array[Vector2]:
 func _ready() -> void:
 	_fleet = IslesScenery.backdrop(self)
 	_build_water()
-	port = QuestShip.new(PORT_AT, QuestShip.WIDE, _on_coin)
 	wreck = QuestWreck.new(WRECK_AT, QuestWreck.WIDE, _on_coin)
 	cenote = QuestCenote.new(CENOTE_AT, QuestCenote.WIDE, _on_coin)
 	village = QuestVillage.new(VILLAGE_AT, QuestVillage.WIDE, _on_coin)
 	lab = QuestLab.new(LAB_AT, QuestLab.WIDE, _on_coin)
-	places = [port, wreck, cenote, village, lab]
+	places = [wreck, cenote, village, lab]
 	for place in places:
+		place.seed_value = seed_value
 		add_child(place)
 		place.told.connect(func(key: String) -> void: told.emit(key))
 		place.piece_found.connect(_show_pieces)
+	cenote.piece_found.connect(func() -> void: taxi.call_up())
 	village.piece_found.connect(func() -> void: airship.call_up())
-	lab.treasure_taken.connect(func() -> void: home.call_up())
-	here = port
+	here = wreck
 	_build_cart()
 	taxi = _flight("taxi", TAXI)
 	airship = _flight("airship", AIRSHIP)
-	home = _flight("airship", HOME)
-	taxi.call_up()
 	for coin in _taxi_coins():
 		var picked := Coin.new()
 		picked.position = coin
@@ -157,9 +154,9 @@ func riding_coins() -> int:
 	return cart.coins_taken if riding else 0
 
 
-## The treasure is on its way home: nothing can be lost any more.
+## The treasure is had: nothing can be lost any more.
 func clock_stopped() -> bool:
-	return done or home.state == QuestFlight.Run.FLYING or home.state == QuestFlight.Run.LEAVING
+	return done or lab.carrying
 
 
 ## Are the three pieces of the map had?
@@ -181,7 +178,6 @@ func at_cart() -> bool:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	IslesScenery.sail_by(_fleet, delta)
-	port.rock(_time)
 	_waves.queue_redraw()
 	if cat == null:
 		return
@@ -193,15 +189,13 @@ func _physics_process(delta: float) -> void:
 			_come_to(_place_at(cat.position.x))
 		here.step(delta)
 		_use_rides()
-		_step_home(delta)
+		_step_won(delta)
 	_show_texts()
 
 
 # The island a spot of the world belongs to.
 func _place_at(x: float) -> QuestPlace:
 	var column := x / T
-	if column < WRECK_AT - 2:
-		return port
 	if column < CENOTE_AT - 8:
 		return wreck
 	if column < VILLAGE_AT - 8:
@@ -236,15 +230,13 @@ func _use_rides() -> void:
 		if flight.within_reach(cat):
 			flight.board(cat)
 			Sound.play("gate")
-			if flight == home:
-				told.emit("QUEST_HOME")
 
 
-func _step_home(delta: float) -> void:
-	if done or here != port or not lab.carrying or cat.state != Cat.Mood.PLAYING:
+func _step_won(delta: float) -> void:
+	if done or not lab.carrying or cat.state != Cat.Mood.PLAYING:
 		return
-	_home_for += delta
-	if _home_for >= DONE_AFTER and cat.is_on_floor():
+	_won_for += delta
+	if _won_for >= DONE_AFTER and cat.is_on_floor():
 		done = true
 		_on_chest.call()
 
@@ -312,22 +304,36 @@ func park_cart() -> void:
 # After a death, the cat is put on an island where it stood; should the last such
 # spot be on the island it came from, where one comes to this one.
 func checkpoint(at: Vector2, current: Vector2) -> Vector2:
-	if riding or flying() or cat.held or _place_at(at.x) != here:
+	if riding or flying() or here.travelling() or cat.held or _place_at(at.x) != here:
 		return current
 	var spot := here.checkpoint(at, current)
+	if spot == at and not _footing(at):
+		return current
 	return spot if _place_at(spot.x) == here else here.arrival()
+
+
+# Is there floor under both sides of the cat? At the brink of a ledge it still
+# counts as standing there, but put back, it would fall, again and again.
+func _footing(at: Vector2) -> bool:
+	var space := get_world_2d().direct_space_state
+	for side: float in [-30.0, 30.0]:
+		var ray := PhysicsRayQueryParameters2D.create(at + Vector2(side, -6), at + Vector2(side, 16),
+			cat.collision_mask)
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
 
 
 ## Into the water, or the lava.
 func fell(at: Vector2) -> bool:
-	if riding or flying() or cat.riding or not here.fell(at):
+	if riding or flying() or cat.riding or here.travelling() or not here.fell(at):
 		return false
 	deaths += 1
 	return true
 
 
 func hurts(body: Rect2) -> bool:
-	if riding or flying() or cat.state != Cat.Mood.PLAYING or not here.hurts(body):
+	if riding or flying() or here.travelling() or cat.state != Cat.Mood.PLAYING or not here.hurts(body):
 		return false
 	deaths += 1
 	return true
@@ -361,7 +367,11 @@ func view_at() -> Vector2:
 func move_view(delta: float) -> void:
 	var half := get_viewport_rect().size / 2.0
 	var lowest := here.lowest_view()
-	var rides := flying() or (riding and cart.state == TrackRide.Run.ROLLING)
+	var piped := here.travelling()    # down a pipe, wherever it goes
+	var rides := piped or flying() or (riding and cart.state == TrackRide.Run.ROLLING)
+	if piped:
+		_view_target = cat.position.y - 80.0
+		_view_y = _view_target
 	if not rides:
 		if here.rigging.hanging != null or (cat.is_on_floor() and not cat.held):
 			_view_target = minf(lowest, cat.position.y - 80.0)
@@ -393,18 +403,18 @@ func _build_water() -> void:
 	add_child(IslesTunnel.new(CartTrack.new(_rails())))
 	var tunnel := get_child(-1) as IslesTunnel
 	tunnel.position = _spot(MOUTH, 0.0)
-	# The head of the line: a frame of timber.
-	var foot := _spot(MOUTH, 0.0)
-	for part: Array in [["mine/stilt", Rect2(-84, -160, 22, 160)],
-			["mine/stilt", Rect2(62, -160, 22, 160)], ["mine/beam", Rect2(-100, -184, 200, 34)]]:
-		var sprite := Sprite2D.new()
-		sprite.texture = Art.tex(part[0])
-		sprite.centered = false
-		var rect: Rect2 = part[1]
-		sprite.position = foot + rect.position
-		sprite.scale = rect.size / sprite.texture.get_size()
-		sprite.z_index = -6
-		add_child(sprite)
+	# The two ends of the line: a frame of timber.
+	for column: int in [MOUTH, MOUTH + CART_TILES]:
+		for part: Array in [["mine/stilt", Rect2(-84, -160, 22, 160)],
+				["mine/stilt", Rect2(62, -160, 22, 160)], ["mine/beam", Rect2(-100, -184, 200, 34)]]:
+			var sprite := Sprite2D.new()
+			sprite.texture = Art.tex(part[0])
+			sprite.centered = false
+			var rect: Rect2 = part[1]
+			sprite.position = _spot(column, 0.0) + rect.position
+			sprite.scale = rect.size / sprite.texture.get_size()
+			sprite.z_index = -6
+			add_child(sprite)
 
 
 func _build_hud() -> void:
@@ -443,7 +453,7 @@ func _show_texts() -> void:
 		key = "ISLES_CART"
 	elif taxi.within_reach(cat):
 		key = "QUEST_TAXI"
-	elif airship.within_reach(cat) or home.within_reach(cat):
+	elif airship.within_reach(cat):
 		key = "QUEST_AIRSHIP"
 	elif not flying():
 		key = here.hint()

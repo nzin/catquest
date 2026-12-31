@@ -1,12 +1,14 @@
 extends "res://tools/isles.gd"
 ## Plays level 12, the Captain's Treasure, in the game, by its keys, from the
-## cannon on the cat's ship to the chest brought home: the cannon to the wreck, the
-## mine cart to the cenote, the boat through its grottoes, the flying taxi to the
-## village, through the temple to the chief, the airship to the professor's island,
-## his notes, his buttons and his bunker, and the airship back. Then what can go
-## wrong on each island, and that there is no other way round.
+## beach of the wreck to the chest: the mine cart to the cenote, the boat through
+## its grottoes, the flying taxi to the village, the maze under the temple and on
+## to the chief, the airship to the professor's island, his notes, his buttons,
+## the two wings of his bunker and the travel pipes between them. Then what can go
+## wrong on each island, and that there is no other way round. The mazes change
+## with the map: `seed N` plays another.
 ##
 ##   godot --headless --fixed-fps 60 --path . -s tools/quest.gd
+##   godot --headless --fixed-fps 60 --path . -s tools/quest.gd -- seed 7
 ##   godot --fixed-fps 60 --path . -s tools/quest.gd -- shots FOLDER
 
 # The first column of each island (QuestLevel).
@@ -20,8 +22,11 @@ func _run() -> void:
 	await process_frame
 	_level_played = 12
 	var arguments := OS.get_cmdline_user_args()
-	if arguments.size() > 1 and arguments[0] == "shots":
-		_shots = arguments[1]
+	for i in range(0, arguments.size() - 1, 2):
+		if arguments[i] == "shots":
+			_shots = arguments[i + 1]
+		elif arguments[i] == "seed":
+			_map_seed = int(arguments[i + 1])
 
 	await _the_start()
 	await _the_quest()
@@ -32,7 +37,6 @@ func _run() -> void:
 	await _the_lock()
 	await _the_ropes()
 	await _the_ship_cannon()
-	await _your_cannon()
 	await _the_crabs_there()
 	if _shots.is_empty():    # many jumps: too slow with a window to draw
 		await _no_way_round()
@@ -45,7 +49,7 @@ func _rig() -> Variant:
 
 
 func _cannons() -> Array:
-	return [_room.wreck.cannon, _room.port.cannon]
+	return [_room.wreck.cannon]
 
 
 func _crabs() -> Array:
@@ -56,8 +60,8 @@ func _monkey(_index: int) -> Node2D:
 	return _room.village.monkey
 
 
-# It is the last level, its coins are all there, the cat wakes aboard its ship,
-# and drowning costs a life.
+# It is the last level, its coins are all there, the cat wakes on the beach of
+# the wreck, and drowning costs a life.
 func _the_start() -> void:
 	await _start(1)    # medium
 	_check("level 12 of twelve", load("res://scripts/level_generator.gd").LEVEL_COUNT == 12
@@ -70,8 +74,8 @@ func _the_start() -> void:
 	for i in _room.cart.track.coins().size():
 		there += int(not _room.cart.counted.has(i))
 	_check("%d coins to take, %d counted" % [there, _main._plan.coins.size()], there == _main._plan.coins.size())
-	_check("aboard the ship", _room.here == _room.port and _room.cat.is_on_floor()
-		and absf(_height() - 1.2) < 0.1)
+	_check("on the beach of the wreck", _room.here == _room.wreck and _room.cat.is_on_floor()
+		and absf(_height()) < 0.1 and _local() > 2.0 and _local() < 9.0)
 	var time: float = _main._time_left
 	await _wait(0.5)
 	_check("the clock runs", _main._time_left < time)
@@ -88,13 +92,7 @@ func _the_start() -> void:
 func _the_quest() -> void:
 	await _start()
 	_trace()
-	await _picture("01_aboard")
-	await _run_to(14.0)
-	_check("in the cannon of the ship", _room.port.cannon.loaded != null)
-	await _fire(1, 45.0, "02_shot_to_the_wreck")
-	_check("on the beach of the wreck (at %.1f)" % _local(), _room.here == _room.wreck
-		and _room.cat.is_on_floor() and _local() > 2.0 and _local() < 9.0)
-	await _picture("03_the_beach")
+	await _picture("01_the_beach")
 	await _through_the_wreck()
 	await _ride_the_cart()
 	await _through_the_cenote()
@@ -106,7 +104,7 @@ func _the_quest() -> void:
 	_check("on the professor's island", _room.here == _room.lab and _room.cat.is_on_floor())
 	await _the_professors_island()
 	await _into_the_bunker()
-	_check("home with the chest: done", _room.done and _main._finished)
+	_check("the chest: done", _room.done and _main._finished)
 	_check("nothing drowned, nothing caught (%d)" % _room.deaths, _room.deaths == 0)
 	await _picture("40_done")
 
@@ -184,8 +182,8 @@ func _ride_the_cart() -> void:
 	_release()
 	await _wait(1.0)
 	_check("the ride under the sea, without a miss", bumps == 0 and not _room.riding)
-	_check("at the bottom of the cenote", _room.here == _room.cenote and _room.cat.is_on_floor()
-		and absf(_deep() - 1.7) < 0.1)
+	_check("up on the rim of the cenote", _room.here == _room.cenote and _room.cat.is_on_floor()
+		and absf(_deep() - 9.7) < 0.1)
 
 
 # The height of the cat over the floor of the cenote.
@@ -224,51 +222,110 @@ func _stalactite_over(index: int, seconds := 1.4) -> void:
 		await physics_frame
 
 
-# The boat through the grottoes, the gate's lever, the bats, the vines.
+# Down the ledges, the two grottoes by boat, the lever, the piece, and the lift up.
 func _through_the_cenote() -> void:
 	var cenote: Node = _room.cenote
 	await _picture("20_the_cenote")
+	_check("no taxi yet", _room.taxi.state == _room.taxi.Run.HIDDEN)
+	await _stand_at(CENOTE + 25.5)
+	await _picture("20_the_rim")
+	await _jump_to(CENOTE + 27.9)
+	_check("on the first ledge (%.1f up)" % _deep(), absf(_deep() - 8.1) < 0.1)
+	for column: float in [31.1, 27.9, 31.1]:    # off one ledge onto the next below
+		await _stand_at(CENOTE + column)
+	await _picture("20_the_descent")
+	await _stand_at(CENOTE + 32.8)
+	await _tap("move_down")
+	await _wait(0.9)
+	_check("on the jetty (%.1f up)" % _deep(), absf(_deep() - 1.7) < 0.1)
 	await _jump_to(CENOTE + _boat())
 	_check("in the boat", cenote.boat.aboard)
-	for index in 3:
-		await _row_to(cenote.STALACTITES[index] - 1.2)
+	await _picture("21_the_boat")
+
+	for index in 3:    # west, under the stalactites
+		await _row_to(cenote.STALACTITES[index] + 1.2)
 		await _stalactite_over(index)
 		if index == 1:
 			await _picture("21_the_stalactites")
-	await _row_to(31.9)
+	await _row_to(7.2)
 	_check("past the stalactites", cenote.boat.aboard and _room.deaths == 0)
-	await _jump_to(CENOTE + 33.2)
-	await _jump_to(CENOTE + 36.2)
-	await _jump_to(CENOTE + 39.6)
-	await _stand_at(CENOTE + 39.8)
+	await _jump_to(CENOTE + 4.6)
+	await _stand_at(CENOTE + 5.6)
+	await _jump_to(CENOTE + 7.6)
+	await _stand_at(CENOTE + 6.6)
+	await _jump_to(CENOTE + 4.0)
+	await _stand_at(CENOTE + 4.8)
+	await _jump_to(CENOTE + 7.0)
+	await _stand_at(CENOTE + cenote.LEVER)
 	_check("up by the lever (%.1f up)" % _deep(), absf(_deep() - 5.9) < 0.1)
 	await _picture("22_the_lever")
 	await _tap("use")
 	await _wait(1.5)
 	_check("the gate goes up", cenote.gate_open)
-	await _jump_to(CENOTE + 36.2)
-	await _jump_to(CENOTE + 33.2)
-	await _stand_at(CENOTE + maxf(_boat(), 32.2))    # the boat lies under the ledge
-	await _tap("move_down")
-	await _wait(1.0)
-	_check("dropped back into the boat", cenote.boat.aboard)
-	await _row_to(41.0)
+
+	await _down_to_the_boat()
+	for index in [2, 1, 0]:    # back east, under them again
+		await _row_to(cenote.STALACTITES[index] - 1.2)
+		await _stalactite_over(index)
+	await _row_to(43.0)
 	await _picture("23_through_the_gate")
-	await _row_to(cenote.MOORINGS[2] + 0.5, true)
+	await _row_to(cenote.EAST_END, true)
 	_check("ducked under the bats", cenote.boat.aboard and _room.deaths == 0)
-	await _jump_to(CENOTE + 62.0)
-	_check("up on the ledge", absf(_deep() - 3.1) < 0.1)
-	await _picture("24_the_last_well")
-	await _catch(0, 1.0, CENOTE + 63.5)
-	await _swing_on(1.0, 1)
-	await _picture("24_on_the_vines")
-	await _swing_on(1.0)
-	_check("on the high ledge (%.1f up)" % _deep(), absf(_deep() - 7.5) < 0.1)
-	await _run_to(CENOTE + 70.4)
+	await _jump_to(CENOTE + 71.0)
+	await _stand_at(CENOTE + 70.4)
+	await _jump_to(CENOTE + 68.6)
+	await _stand_at(CENOTE + 69.0)
+	await _jump_to(CENOTE + 72.0)
+	await _stand_at(CENOTE + 71.4)
+	await _jump_to(CENOTE + 68.6)
+	await _picture("24_the_piece")
+	await _stand_at(CENOTE + cenote.PIECE.x)
 	_check("the piece of the cenote", cenote.found)
+
+	await _down_to_the_boat()
+	await _row_to(41.0, true)
+	await _jump_to(CENOTE + 42.8)
+	_check("on the jetty by the lift (%.1f up)" % _deep(), absf(_deep() - 1.7) < 0.1)
+	await _picture("24_the_lift")
+	await _ride_the_lift()
+	await _picture("24_up_again")
 	await _run_to(CENOTE + cenote.TAXI)
+	for i in 180:
+		if _room.taxi.within_reach(_room.cat):
+			break
+		await physics_frame
 	_check("at the taxi", _room.taxi.within_reach(_room.cat))
 	await _picture("25_the_taxi")
+
+
+# Drops from ledge to ledge until the cat is back in the boat.
+func _down_to_the_boat() -> void:
+	var cenote: Node = _room.cenote
+	for i in 5:
+		if cenote.boat.aboard:
+			break
+		await _stand_at(CENOTE + _boat())
+		await _tap("move_down")
+		await _wait(0.9)
+	_check("dropped back into the boat", cenote.boat.aboard)
+
+
+# Onto the rope lift as it waits at the foot, and off at the rim.
+func _ride_the_lift() -> void:
+	var cenote: Node = _room.cenote
+	var lift: Node2D = cenote.lift
+	for i in 900:
+		var t := fposmod(lift.time, cenote.LIFT_ROUND)
+		if t > cenote.LIFT_ROUND - 0.3 or t < 0.1:
+			break
+		await physics_frame
+	await _stand_at(CENOTE + cenote.LIFT + 1.0)
+	for i in 900:
+		if absf(lift.position.y - cenote.at(0.0, cenote.RIM).y) < 2:
+			break
+		await physics_frame
+	await _stand_at(CENOTE + 48.0)
+	_check("up on the east rim (%.1f)" % _height(), absf(_height()) < 0.1 and _column() > CENOTE + 46.0)
 
 
 # Up and away, steering for each coin in turn.
@@ -353,7 +410,7 @@ func _round_the_village() -> void:
 	await _jump_onto_board()
 	await _board_at(false)
 	await _jump_to(VILLAGE + 25.8)
-	_took(7)
+	_took(4)
 	await _picture("26_the_high_nest")
 	await _tap("move_down")
 	await _wait(0.75)    # no standing about: the crab is below
@@ -366,7 +423,7 @@ func _round_the_village() -> void:
 	_release()
 	await _wait(0.8)
 	_check("thrown up by the spring (%.1f up)" % _height(), absf(_height() - 4.6) < 0.1)
-	_took(4)
+	_took(2)
 	await _run_to(VILLAGE + 37.4)
 	await _past(0, VILLAGE + 42.0, 1.0)
 	await _jump_to(VILLAGE + 43.4)
@@ -376,68 +433,121 @@ func _round_the_village() -> void:
 	await _swing_on(1.0, 1)
 	await _swing_on(1.0)
 	await _run_to(VILLAGE + 55.0)
-	_took(6)
+	_took(3)
 	await _tap("move_down")
 	await _wait(1.5)
 
 
-# Waits till the bat of the crypt stays high for a moment.
-func _crypt_bat_up() -> void:
-	var village: Node = _room.village
-	for i in 600:
-		var high := true
-		for frame in 45:
-			high = high and village.crypt_bat.spot_at(frame / 60.0).y < village.at(0.0, -2.2).y
-		if high:
+# Waits till the trap of a room of a maze leaves `seconds` to cross it.
+func _trap_over(maze: Node2D, room: int, seconds := 1.2) -> void:
+	for i in 900:
+		var clear := true
+		for frame in int(seconds * 60):
+			if maze.data.traps[room] == "bat":
+				clear = clear and maze.bats[room].spot_at(frame / 60.0).y < maze.point(room, 3.0, 1.45).y
+			else:
+				clear = clear and maze.trap_state(room, frame / 60.0) != 2
+		if clear:
 			return
 		await physics_frame
+	_check("the trap of room %d lets one by" % room, false)
 
 
-# The loft and its lever, the ledge over the hole, the crypt, the gate, the chief.
+# Off the ledges of a room, down to its floor.
+func _to_the_floor(maze: Node2D) -> void:
+	for again in 4:
+		var room: int = maze.room_of(_room.cat.position)
+		if room >= 0 and _room.cat.is_on_floor() and _room.cat.position.y < maze.point(room, 0.0).y - 6:
+			await _tap("move_down")
+			await _wait(0.9)
+
+
+# Walks a maze, room by room, from where the cat is to `target`.
+func _walk(maze: Node2D, target: int) -> void:
+	await _to_the_floor(maze)
+	var from: int = maze.room_of(_room.cat.position)
+	if from < 0:
+		_check("in the %s maze" % maze.theme, false)
+		return
+	var way: Array = maze.path(from, target)
+	var across: int = maze.data.columns
+	for i in way.size() - 1:
+		var here: int = way[i]
+		var next: int = way[i + 1]
+		var west: float = maze.point(here, 0.0).x / T
+		if next == here + across:    # down, through the hatch
+			await _stand_at(west + 2.0)
+			for again in 4:
+				if maze.room_of(_room.cat.position) == next and _room.cat.is_on_floor() \
+						and absf(_room.cat.position.y - maze.point(next, 0.0).y) < 6:
+					break
+				await _tap("move_down")
+				await _wait(0.9)
+		elif next == here - across:    # up: two ledges and the hatch
+			await _stand_at(west + 1.7)
+			await _jump_up()
+			await _stand_at(west + 2.0)
+			await _jump_to(west + 3.2)
+			await _jump_up()
+		else:
+			var side := 1.0 if next == here + 1 else -1.0
+			var near: float = maze.point(next, 3.0 - side * 2.0).x / T
+			var far: float = maze.point(next, 3.0 + side * 2.0).x / T
+			var kind: String = maze.data.traps.get(next, "")
+			if kind.is_empty():
+				await _stand_at(maze.point(next, 3.0).x / T)
+			elif kind == "saw":    # over it, as it sets off towards this side
+				await _stand_at(near)
+				var saw: Node2D = maze.saws[next]
+				var end: float = saw.data.x1 if side > 0 else saw.data.x0
+				for again in 600:
+					if absf(saw.position.x / T - end) < 0.1:
+						break
+					await physics_frame
+				await _jump_to(far)
+			else:
+				await _stand_at(near)
+				await _trap_over(maze, next)
+				await _run_to(far)
+		if maze.room_of(_room.cat.position) != next or _room.deaths > 0:
+			_check("from room %d to room %d of the %s" % [here, next, maze.theme], false)
+			return
+
+
+# Down into the maze, the lever and the three bananas, up again and to the chief.
 func _through_the_temple() -> void:
 	var village: Node = _room.village
+	var maze: Node2D = village.maze
 	await _stand_at(VILLAGE + 61.5)
 	await _picture("27_the_temple")
-	await _run_to(VILLAGE + 68.5)
-	await _jump_to(VILLAGE + 72.0)
-	_check("in the temple, over the spikes", _room.deaths == 0 and absf(_height()) < 0.1 and _column() > VILLAGE + 71.3)
-	await _stand_at(VILLAGE + 74.2)
-	await _jump_to(VILLAGE + 76.5)
-	await _stand_at(VILLAGE + 75.8)
-	await _jump_to(VILLAGE + 73.5)
-	await _stand_at(VILLAGE + 72.8)
-	await _jump_to(VILLAGE + 70.5)
-	_check("up in the loft", absf(_height() - 4.65) < 0.1)
-	await _stand_at(VILLAGE + 68.4)
-	_took(2)
-	await _stand_at(VILLAGE + 66.0)
-	await _picture("27_the_loft")
+	await _stand_at(VILLAGE + 67.5)
+	await _wait(0.8)
+	await _to_the_floor(maze)
+	_check("fallen into the maze (%.1f)" % _height(), maze.room_of(_room.cat.position) == 0
+		and absf(_height() + 4.0) < 0.1)
+	await _picture("27_the_maze")
+	var rewards: Array = maze.data.rewards
+	for i in [1, 2, 3, 0]:
+		await _walk(maze, rewards[i])
+		await _stand_at(maze.point(rewards[i], maze.far_side(rewards[i])).x / T)
+		if i > 0:
+			_took(4 + i)
+			await _picture("28_banana_%d" % i)
 	await _tap("use")
 	await _wait(1.0)
 	_check("the lever lifts the stone gate", village.gate_open)
-	await _tap("move_down")
-	await _wait(1.2)
-	await _run_to(VILLAGE + 68.5)
-	await _jump_to(VILLAGE + 72.0)
-	await _stand_at(VILLAGE + 78.6)
-	await _jump_to(VILLAGE + 80.8)
-	_took(5)
-	await _picture("28_over_the_hole")
-	await _tap("move_down")
-	await _wait(1.0)
-	_check("down in the crypt (%.1f)" % _height(), absf(_height() + 3.2) < 0.1)
-	await _picture("28_the_crypt")
-	await _stand_at(VILLAGE + 79.0)
-	await _crypt_bat_up()
-	await _stand_at(VILLAGE + 74.6)
-	_took(3)
 	_check("all eight", village.count() == 8)
-	await _stand_at(VILLAGE + 75.8)
-	await _crypt_bat_up()
-	await _stand_at(VILLAGE + 85.0)
-	await _jump_to(VILLAGE + 87.4)
-	await _jump_to(VILLAGE + 89.4)
-	_check("out of the crypt", absf(_height()) < 0.1 and _column() > VILLAGE + 88.8)
+	await _picture("28_the_lever")
+	var last: int = maze.data.columns - 1
+	await _walk(maze, last)
+	var west: float = maze.point(last, 0.0).x / T
+	await _stand_at(west + 1.7)
+	await _jump_up()
+	await _stand_at(west + 2.0)
+	await _jump_to(west + 3.2)
+	await _jump_up()
+	_check("up past the wall (%.1f)" % _height(), absf(_height()) < 0.1 and _column() > VILLAGE + village.MIDDLE.y)
+	await _picture("28_past_the_wall")
 	await _run_to(VILLAGE + village.CHIEF)
 	_check("the chief pays", village.found)
 	await _picture("28_the_chief")
@@ -558,7 +668,26 @@ func _push(button: int) -> void:
 	await _wait(0.7)
 
 
-# The buttons in the order of the notes, the den below, the chest, the way home.
+# Jumps onto a mouth from beside it, and waits to be let out of the pipe.
+func _take_pipe(id: String, picture: String) -> void:
+	var pipes: Node2D = _room.lab.pipes
+	var mouth: Vector2 = pipes.mouth_of(id)
+	var side := 1.0 if _column() > mouth.x / T else -1.0
+	await _stand_at(mouth.x / T + side * 1.6)
+	await _jump_to(mouth.x / T)
+	_check("into the pipe \"%s\"" % id, pipes.riding() or pipes.reached == id)
+	await _wait(0.6)
+	await _picture(picture)
+	for i in 900:
+		if not pipes.riding() and _room.cat.is_on_floor():
+			break
+		await physics_frame
+	await _wait(0.5)
+	_check("out of it", pipes.reached == id and not pipes.riding() and _room.cat.is_on_floor())
+
+
+# The buttons in the order of the notes, the first wing, the pipes through the
+# lookouts, the second wing and its chest.
 func _into_the_bunker() -> void:
 	var lab: Node = _room.lab
 	await _push(lab.code[0])
@@ -566,31 +695,35 @@ func _into_the_bunker() -> void:
 	await _picture("35_the_buttons")
 	await _push(lab.code[2])
 	_check("the buttons open the bunker (%s)" % str(lab.code), lab.open)
+	await _picture("35_the_door")
 	await _wait(1.0)
-	await _stand_at(LAB + 92.9)
-	await _stand_at(LAB + 94.8)
-	_check("down in the den (%.1f)" % _height(), absf(_height() + 3.5) < 0.1)
-	await _picture("36_the_den")
-	await _stand_at(LAB + 95.6)
-	await _saw_at(1, 97.5, -1.0)
-	await _jump_to(LAB + 98.9)
-	await _jet_over(2)
-	await _run_to(LAB + lab.CHEST)
+	await _stand_at(LAB + 91.0)
+	await _picture("36_the_hall")
+	await _stand_at(LAB + 93.5)
+	await _wait(0.8)
+	var first: Node2D = lab.wings[0]
+	await _to_the_floor(first)
+	_check("down in the first wing (%.1f)" % _height(), first.room_of(_room.cat.position) == 0
+		and absf(_height() + 4.0) < 0.1)
+	await _picture("36_the_first_wing")
+	await _walk(first, first.data.rewards[0])
+	await _picture("36_the_pipe")
+	await _take_pipe("out", "37_in_the_pipe")
+	_check("in the western lookout", absf(_height() - lab.LOOKOUTS[0].z) < 0.1)
+	await _picture("37_the_west_lookout")
+	await _take_pipe("across", "37_across")
+	_check("in the eastern lookout", absf(_height() - lab.LOOKOUTS[1].z) < 0.1)
+	await _picture("37_the_east_lookout")
+	await _take_pipe("vault", "38_down_again")
+	var second: Node2D = lab.wings[1]
+	_check("down in the second wing", second.room_of(_room.cat.position) >= 0)
+	await _picture("38_the_second_wing")
+	var room: int = second.data.rewards[0]
+	await _walk(second, room)
+	await _stand_at(second.point(room, second.far_side(room)).x / T)
 	_check("the chest", lab.carrying and _room.deaths == 0)
-	await _wait(1.0)
-	_check("the airship has come for one", _room.home.state == _room.home.Run.WAITING)
-	await _picture("37_the_chest")
-	await _take_lift(1, 104.8, 108.8)
-	_check("up out of the den", absf(_height()) < 0.1)
-	await _run_to(LAB + 110.2)
-	_check("at the airship home", _room.home.within_reach(_room.cat))
-	await _picture("38_the_airship_home")
-	await _tap("use")
-	await _wait(0.1)
-	_check("aboard, with the chest", _room.home.state == _room.home.Run.FLYING)
-	await _wait(_room.home.seconds * 0.3)
-	await _picture("39_flying_home")
-	await _wait(_room.home.seconds * 0.7 + 3.0)
+	await _picture("39_the_chest")
+	await _wait(2.0)
 
 
 # The cat set down on an island, all there as at rest.
@@ -613,34 +746,38 @@ func _in_boat(column: float) -> void:
 	_check("sat in the boat at %.1f" % column, cenote.boat.aboard)
 
 
-# The water, the stalactites, the gate, the bats.
+# The water, the stalactites, the gate, the bats, the well.
 func _the_dangers_of_the_cenote() -> void:
 	await _start()
-	_set_down(_room.cenote, 14.0, 1.6)    # no boat under
+	_set_down(_room.cenote, 38.0, 1.6)    # no boat under
 	await _wait(1.5)
 	_check("out of the boat, the water takes one", _room.deaths == 1)
 	await _start()
-	await _in_boat(16.0)
+	_set_down(_room.cenote, 24.0, 9.7)
+	await _wait(0.3)
+	Input.action_press("move_right")
+	await _wait(3.0)
+	_release()
+	_check("walking off the rim ends on a ledge or in the water (%.1f up)" % _deep(), _deep() < 8.5)
+	await _start()
+	await _in_boat(22.0)
 	await _wait(5.0)
 	_check("a stalactite, waited under, falls on one", _room.deaths == 1)
-	await _wait(2.0)
-	_check("after it the boat waits at the last landing (at %.1f)" % _boat(), absf(_boat() - 5.9) < 0.2
-		and _room.cat.is_on_floor())
 	await _start()
 	await _in_boat(40.0)
 	Input.action_press("move_right")
 	await _wait(3.0)
 	_release()
-	_check("the gate stops the boat (at %.1f)" % _boat(), _boat() < 42.7 and _room.deaths == 0)
+	_check("the gate stops the boat (at %.1f)" % _boat(), _boat() < 45.6 and _room.deaths == 0)
 	for duck: bool in [false, true]:
 		await _start()
 		_set_down(_room.cenote, 2.0, 1.7)
 		_room.cenote._open_gate()
 		await _wait(1.5)
-		await _in_boat(44.6)
-		await _row_to(56.0, duck)
+		await _in_boat(47.6)
+		await _row_to(58.0, duck)
 		if duck:
-			_check("ducked, one passes under them", _room.deaths == 0 and _boat() > 54.0)
+			_check("ducked, one passes under them", _room.deaths == 0 and _boat() > 57.0)
 		else:
 			_check("sat up, the bats get one", _room.deaths == 1)
 
@@ -651,7 +788,7 @@ func _the_bananas() -> void:
 	var village: Node = _room.village
 	for i in 7:
 		village.taken[i] = true
-	_set_down(village, 93.5, 0.0)
+	_set_down(village, 93.8, 0.0)
 	await _wait(0.3)
 	await _run_to(VILLAGE + village.CHIEF)
 	_check("seven bananas buy nothing", not village.found)
@@ -660,28 +797,50 @@ func _the_bananas() -> void:
 	_check("drowned, the bananas are kept", _room.deaths == 1 and village.count() == 7)
 
 
-# The spikes, the bat of the crypt, the gate that only the lever lifts.
+# Each kind of trap of a maze, stood in.
+func _traps_of(maze: Node2D) -> void:
+	var theme: String = maze.theme
+	var traps: Dictionary = maze.data.traps.duplicate()    # the maze goes with each new game
+	var done := {}
+	for room: int in traps:
+		var kind: String = traps[room]
+		if done.has(kind):
+			continue
+		done[kind] = true
+		await _start()
+		var here: Node2D = _room.village if theme == "temple" else _room.lab
+		var fresh: Node2D = here.maze if theme == "temple" else here.wings[0]
+		var column: float = fresh.point(room, 3.0).x / T - here.origin
+		_set_down(here, column, fresh.floor_of(fresh.cell(room).y))
+		await _wait(5.0)
+		_check("%s of the %s get one" % [kind, theme], _room.deaths >= 1)
+
+
+# The traps of the maze, the wall, the gate that only the lever lifts.
 func _the_dangers_of_the_temple() -> void:
 	await _start()
-	_set_down(_room.village, 70.2, 0.0)
-	await _wait(3.5)
-	_check("the spikes prick", _room.deaths == 1)
+	await _traps_of(_room.village.maze)
 	await _start()
-	_set_down(_room.village, 77.4, -3.2)
-	await _wait(2.6)
-	_check("the bat of the crypt bites", _room.deaths == 1)
+	_set_down(_room.village, 71.0, 0.0)
+	Input.action_press("move_right")
+	await _wait(1.5)
+	Input.action_press("jump")
+	await _wait(1.0)
+	_release()
+	_check("the wall cuts the hall in two (at %.1f)" % (_column() - VILLAGE),
+		_column() < VILLAGE + _room.village.MIDDLE.x)
 	await _start()
-	_set_down(_room.village, 88.9, 0.0)
+	_set_down(_room.village, 90.0, 0.0)
 	Input.action_press("move_right")
 	await _wait(1.5)
 	Input.action_press("jump")
 	await _wait(1.0)
 	_release()
 	_check("the stone gate is shut without its lever (at %.1f)" % (_column() - VILLAGE),
-		_column() < VILLAGE + 90.0)
+		_column() < VILLAGE + _room.village.TEMPLE.y)
 
 
-# Steam, saw, ravine; the lock; and the chest, once had, is kept.
+# Steam, saw, ravine; the traps of the bunker; the lock.
 func _the_dangers_of_the_professor() -> void:
 	await _start()
 	_set_down(_room.lab, 12.0, 1.0)
@@ -695,6 +854,8 @@ func _the_dangers_of_the_professor() -> void:
 	_set_down(_room.lab, 47.0, 4.0)
 	await _wait(2.0)
 	_check("the ravine kills", _room.deaths == 1)
+	await _start()
+	await _traps_of(_room.lab.wings[0])
 
 	await _start()
 	var lab: Node = _room.lab
@@ -714,13 +875,19 @@ func _the_dangers_of_the_professor() -> void:
 	await _push(lab.code[2])
 	_check("a wrong button, and it all comes up again", lab.pushed == 0 and not lab.open)
 
-	_set_down(lab, 102.0, -3.5)
-	await _wait(0.2)
-	await _stand_at(LAB + lab.CHEST)
-	_set_down(lab, 101.0, -3.5)
-	await _wait(3.5)
-	_check("scalded on the way out, the chest is kept", _room.deaths >= 1 and lab.carrying
-		and _room.home.state == _room.home.Run.WAITING)
+	# The lookouts are walled in.
+	for deck: Vector3 in lab.LOOKOUTS:
+		for side: int in [-1, 1]:
+			await _start()
+			_set_down(_room.lab, (deck.x + deck.y) / 2.0, deck.z)
+			await _wait(0.3)
+			await _jump_and_see(side, func() -> bool: return false)
+			Input.action_press("move_right" if side > 0 else "move_left")
+			await _wait(1.5)
+			await _jump_and_see(side, func() -> bool: return false)
+			_check("no way out of the lookout but its pipe (at %.1f, %.1f up)" % [_column() - LAB, _height()],
+				_room.lab.pipes.riding() or (_column() - LAB > deck.x - 0.2 and _column() - LAB < deck.y + 0.2
+				and _height() > deck.z - 0.1))
 
 
 # Without the key the cabin stays shut; what was picked up is kept after a death.

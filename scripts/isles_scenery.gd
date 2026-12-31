@@ -224,10 +224,12 @@ class Sand extends Node2D:
 	const INSET := 72.0    # of a picture 256 px a side: how much of an edge is left clear
 	var _lands: Array      # from, to, height of its top; between those apart, water
 	var _end: int          # columns drawn
+	var _solid: Array      # what is stood on, of what is drawn
 	var _art := {}         # held on to: a picture drawn and then dropped comes out white
 
-	func _init(lands: Array, end: int) -> void:
+	func _init(lands: Array, end: int, solid: Array = []) -> void:
 		_lands = lands
+		_solid = lands if solid.is_empty() else solid
 		_end = end
 		z_index = -10
 
@@ -238,7 +240,7 @@ class Sand extends Node2D:
 				"stone_to_sand_fill_variation_01", "stone_fill_variation_01",
 				"stone_fill_variation_02"]:
 			_art[name] = Art.tex("pirate/sand/" + name)
-		for land: Array in _lands:
+		for land: Array in _solid:
 			add_child(CastleParts.box(Rect2(land[0] * T, Art.surface_y(land[2]),
 				(land[1] - land[0]) * T, (land[2] + 3) * T), false))
 

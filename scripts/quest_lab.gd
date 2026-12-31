@@ -1,17 +1,21 @@
 class_name QuestLab
 extends QuestPlace
 ## The last island of level 12: where a professor with strange ideas once lived,
-## and left the jungle to grow over his machines. His treasure is in a hidden
-## bunker behind a steel door, whose three buttons must be pushed in an order only
-## his three notes give: one in a cave under the hill, one in a hut up a tree,
-## one on top of a tower. Leaking pipes blow steam, and a saw or two still turn.
+## and left the jungle to grow over his machines. His treasure is deep in a bunker
+## under a long mound. Its steel door has three buttons, to be pushed in an order
+## only his three notes give: one in a cave under the hill, one in a hut up a
+## tree, one on top of a tower. Behind the door is the first wing of the bunker, a
+## maze (see QuestMaze); a travel pipe (see QuestPipes) in one of its dead ends
+## shoots the cat up to a lookout hut in the canopy, a second pipe across to
+## another, and a third down into the second wing, where the chest is. Leaking
+## pipes blow steam, and a saw or two still turn.
 
 signal treasure_taken
 
-const WIDE := 112
+const WIDE := 144
 ## The land: from, to, height of its top. Between some, the ravine.
 const LANDS := [[0, 10, 0.0], [10, 14, 1.0], [14, 18, 2.5], [18, 24, 4.0], [40, 44, 4.0], [50, 66, 5.5],
-	[66, 70, 4.0], [70, 73, 2.0], [73, 90, 0.0], [108, 112, 0.0]]
+	[66, 70, 4.0], [70, 73, 2.0], [73, 90, 0.0]]
 ## The hill over the cave: its top, in pieces around the two holes.
 const CAVE := Vector2(24.0, 40.0)
 const HILL := 4.0
@@ -20,12 +24,11 @@ const CAVE_ROOF := 3.3
 ## Ledges and decks: from, to, height.
 const LEDGES := [Vector3(34.2, 36.2, 1.35), Vector3(36.8, 38.8, 2.65),     # out of the cave
 	Vector3(56.5, 61.5, 10.0),      # the hut in the tree
-	Vector3(76.3, 81.0, 6.0),       # the tower
-	Vector3(92.0, 93.8, -1.3)]      # down into the bunker
+	Vector3(76.3, 81.0, 6.0)]       # the tower
 const VINES := [[46.3, 10.6, 4.3, 0.0], [48.5, 11.8, 4.0, 0.0]]
 const SPRING := 55.0               # up to the hut
-## The two lifts: the left end, from and to. Seconds there and back.
-const LIFTS := [[74.2, 0.0, 6.0], [105.6, -3.5, 0.0]]
+## The lift of the tower: its left end, from and to. Seconds there and back.
+const LIFTS := [[74.2, 0.0, 6.0]]
 const LIFT_WIDE := 2.0
 const LIFT_ROUND := 6.0
 ## Where the notes lie: first, second, third button.
@@ -34,22 +37,30 @@ const BUTTONS := [82.6, 84.3, 86.0, 87.7]
 const COLOURS := ["red", "blue", "green", "yellow"]
 const TINTS := [Color("e8261f"), Color("1fb7f0"), Color("73c80c"), Color("ffcc12")]
 const DOOR := 90.0
-const BUNKER := Vector3(90.0, 107.6, -3.5)     # from, to, its floor
-const BUNKER_ROOF := 2.8
-const CHEST := 102.6
+## The mound over the bunker: from, to, its top.
+const BUNKER := Vector3(90.0, 143.0, 3.6)
+const BUNKER_ROOF := 2.8     # of the hall behind the door
+const HALL_END := 97.0
+## The two wings under it: their west walls, rooms across and down, coins each.
+const WINGS := [90.0, 118.0]
+const WING := Vector2i(3, 3)
+const WING_COINS := 6
+## The lookout huts in the canopy: from, to, the height of their floor.
+const LOOKOUTS := [Vector3(29.0, 36.0, 9.0), Vector3(95.0, 102.0, 8.5)]
+const RAIL := 2.4            # too high to jump over
 ## Leaks in the pipes: column, height of the floor, when in its round.
-const JETS := [[12.0, 1.0, 0.0], [16.2, 2.5, 0.5], [101.0, -3.5, 0.25]]
+const JETS := [[12.0, 1.0, 0.0], [16.2, 2.5, 0.5]]
 const JET_QUIET := 1.6
 const JET_WARN := 0.5
 const JET_BLOW := 1.0
 const JET_ROUND := JET_QUIET + JET_WARN + JET_BLOW
 const JET_HIGH := 2.2
 ## The saws: from, to, height, seconds there and back.
-const SAWS := [[31.2, 32.8, 0.0, 2.2], [96.4, 97.8, -3.5, 2.4]]
+const SAWS := [[31.2, 32.8, 0.0, 2.2]]
 const COINS := [Vector2(8.0, 0.5), Vector2(12.0, 3.4), Vector2(16.0, 4.0), Vector2(21.0, 4.5),
 	Vector2(29.5, 0.5), Vector2(35.0, 2.0), Vector2(42.0, 4.5), Vector2(53.0, 6.0), Vector2(58.0, 10.5),
-	Vector2(63.0, 6.0), Vector2(68.0, 4.5), Vector2(75.2, 3.5), Vector2(77.8, 6.5), Vector2(96.4, -1.6),
-	Vector2(101.0, -3.0), Vector2(104.0, -3.0)]
+	Vector2(63.0, 6.0), Vector2(68.0, 4.5), Vector2(75.2, 3.5), Vector2(77.8, 6.5), Vector2(32.0, 9.5),
+	Vector2(33.0, 9.5), Vector2(98.0, 9.0)]
 
 var code: Array[int] = []        # the colours to push, in order
 var known: Array[bool] = [false, false, false]
@@ -62,6 +73,9 @@ var lifts: Array[CastleParts.Mover] = []
 var spring: CastleParts.Spring
 var _chest: Node2D
 var _chest_art: Texture2D
+var _earth: Array[Texture2D] = []
+var wings: Array[QuestMaze] = []
+var pipes: QuestPipes
 var _door: StaticBody2D
 var _lifted := 0.0
 var _buttons: Array[Sprite2D] = []
@@ -75,8 +89,8 @@ var _art := {}
 func _ready() -> void:
 	for name: String in ["jungle/ground_top_1", "jungle/ground_top_2", "jungle/ground_fill", "jungle/cliff_edge",
 			"jungle/vine_down", "jungle/bush", "jungle/bush_2", "jungle/ground_leaves", "quest/note", "quest/wheel_spoked", "quest/winch",
-			"quest/bucket_wheel", "quest/pulley_gold", "quest/pulley_rust", "quest/gear", "quest/tank",
-			"quest/crane_hook", "quest/temple_web_01", "quest/temple_web_02", "cave/glow"]:
+			"mine/lamp", "quest/bucket_wheel", "quest/pulley_gold", "quest/pulley_rust", "quest/gear", "quest/tank",
+			"quest/temple_web_01", "quest/temple_web_02", "cave/glow"]:
 		_art[name.get_file()] = Art.tex(name)
 	var order: Array = range(COLOURS.size())
 	order.shuffle()
@@ -89,12 +103,31 @@ func _ready() -> void:
 	_build_land()
 	_build_machines()
 	_build_bunker()
+	_build_pipes()
+	_build_lookouts()    # the huts stand in front of the pipes
 	_build_things()
 	_build_coins()
 
 
+## The mazes of the two wings for a map: the pipe out is in the furthest dead end
+## of the first, the chest in that of the second.
+static func wing_plans(map_seed: int) -> Array:
+	return [QuestMaze.design(map_seed * 31 + 2, WING.x, WING.y, [0], 1, ["steam", "saw", "steam"], WING_COINS),
+		QuestMaze.design(map_seed * 31 + 3, WING.x, WING.y, [0], 1, ["saw", "steam", "saw"], WING_COINS)]
+
+
+## All the coins of the island for a map: columns of this place and heights.
+static func coins_of(map_seed: int) -> Array:
+	var all: Array = COINS.duplicate()
+	var plans := wing_plans(map_seed)
+	for i in WINGS.size():
+		for spot: Vector2 in plans[i].coins:
+			all.append(Vector2(WINGS[i] + spot.x, spot.y))
+	return all
+
+
 func coins() -> Array:
-	return COINS
+	return coins_of(seed_value)
 
 
 func arrival() -> Vector2:
@@ -111,31 +144,40 @@ func jet_at(index: int, later := 0.0) -> int:
 	return 0 if t < JET_QUIET else (1 if t < JET_QUIET + JET_WARN else 2)
 
 
-## Is the cat in the bunker?
+## Is the cat in the bunker: behind the door, under the mound, or below?
 func inside() -> bool:
 	var column := cat.position.x / T - origin
-	return column > BUNKER.x + 0.1 and column < BUNKER.y + 0.3
+	return column > DOOR + 0.1 and column < BUNKER.y and cat.position.y > Art.surface_y(BUNKER.z)
 
 
 func fell(spot: Vector2) -> bool:
 	var column := spot.x / T - origin
-	if column > BUNKER.x - 0.3 and column < BUNKER.y + 0.3:
-		return spot.y > Art.surface_y(BUNKER.z) + 60
+	if column > DOOR - 0.3 and column < BUNKER.y:
+		return spot.y > Art.surface_y(-QuestMaze.depth(WING.y)) + 60
 	return super(spot)
 
 
 # Down in the bunker, the view goes down with the cat.
 func lowest_view() -> float:
 	var column := cat.position.x / T - origin
-	if column < BUNKER.x or column > BUNKER.y + 0.4:
+	if column < DOOR or column > BUNKER.y:
 		return 360.0
-	var deep := clampf((cat.position.y - Art.GROUND_Y) / (-BUNKER.z * T), 0.0, 1.0)
-	return lerpf(360.0, Art.surface_y(BUNKER.z) - 220.0, deep)
+	var deep := clampf((cat.position.y - Art.GROUND_Y) / (2.0 * T), 0.0, 1.0)
+	return lerpf(360.0, Art.surface_y(-QuestMaze.depth(WING.y)) - 220.0, deep)
+
+
+func travelling() -> bool:
+	return pipes.riding()
 
 
 func step(delta: float) -> void:
-	super(delta)
+	pipes.step(cat, delta)
+	for wing in wings:
+		wing.step(delta)
 	clock += delta
+	if pipes.riding():    # nothing is met on the way
+		return
+	super(delta)
 	spring.step(cat, delta)
 	rigging.work(cat, delta)
 	_read_notes()
@@ -155,7 +197,10 @@ func _physics_process(delta: float) -> void:
 		_lifted = move_toward(_lifted, 1.0, delta * 0.8)
 		_door_art.queue_redraw()
 	if cat != null:
-		_facade.modulate.a = move_toward(_facade.modulate.a, 0.0 if inside() else 1.0, delta * 3.5)
+		var column := cat.position.x / T - origin    # coming up to the open door, one sees in
+		var seen := inside() or (open and column > DOOR - 5.0 and column < DOOR + 1.0)
+		_facade.modulate.a = move_toward(_facade.modulate.a, 0.0 if seen else 1.0, delta * 3.5)
+		_facade.queue_redraw()
 	_steam.queue_redraw()
 
 
@@ -221,6 +266,11 @@ func hurts(body: Rect2) -> bool:
 		if saw.hurts(body):
 			told.emit("QUEST_SAW")
 			return true
+	for wing in wings:
+		var trap := wing.hurts(body)
+		if not trap.is_empty():
+			told.emit({"spikes": "QUEST_SPIKES", "bat": "QUEST_BAT", "saw": "QUEST_SAW", "steam": "QUEST_STEAM"}[trap])
+			return true
 	return super(body)
 
 
@@ -229,15 +279,24 @@ func hint() -> String:
 		return "ISLES_LIANA"
 	if button_at() >= 0 and not open:
 		return "QUEST_PUSH"
+	if pipes.near(cat.position):
+		return "QUEST_PIPE"
 	return ""
 
 
 # Firm footing, clear of the leaks and the saws, and not a lift.
 func checkpoint(spot: Vector2, current: Vector2) -> Vector2:
-	if rigging.hanging != null:
+	if rigging.hanging != null or pipes.on_mouth(spot):
 		return current
 	var column := spot.x / T - origin
 	var height := (Art.GROUND_Y - spot.y) / T
+	if height < -0.5 and column > DOOR:    # in a wing: any floor of a room without a trap
+		return spot if wings.all(func(wing: QuestMaze) -> bool: return wing.safe(spot)) else current
+	for deck: Vector3 in LOOKOUTS:
+		if absf(height - deck.z) < 0.1 and column > deck.x and column < deck.y:
+			return spot
+	if absf(height) < 0.1 and column > DOOR + 0.4 and column < HALL_END:
+		return current if column < DOOR + 5.3 and column > DOOR + 1.7 else spot    # not over the shaft
 	for jet: Array in JETS:
 		if absf(column - jet[0]) < 1.4 and absf(height - jet[1]) < 1.0:
 			return current
@@ -253,8 +312,7 @@ func checkpoint(spot: Vector2, current: Vector2) -> Vector2:
 	for ledge: Vector3 in LEDGES:
 		if absf(height - ledge.z) < 0.1 and column > ledge.x + 0.3 and column < ledge.y - 0.3:
 			return spot
-	var under := (column > CAVE.x + 0.4 and column < CAVE.y - 0.4 and absf(height) < 0.1) \
-		or (column > BUNKER.x + 0.4 and column < BUNKER.y - 0.4 and absf(height - BUNKER.z) < 0.1)
+	var under := column > CAVE.x + 0.4 and column < CAVE.y - 0.4 and absf(height) < 0.1
 	var on_hill := HILL_TOP.any(func(top: Vector2) -> bool:
 		return absf(height - HILL) < 0.1 and column > top.x + 0.4 and column < top.y - 0.4)
 	return spot if under or on_hill else current
@@ -263,6 +321,9 @@ func checkpoint(spot: Vector2, current: Vector2) -> Vector2:
 func reset() -> void:
 	super()
 	clock = 0.0
+	pipes.reset()
+	for wing in wings:
+		wing.reset()
 
 
 # What has been found: the three places in the order, with their colours.
@@ -442,7 +503,7 @@ func _draw_pipes(node: Node2D) -> void:
 	_pipe(node, [Vector2(41.0, 4.0), Vector2(41.0, 7.0), Vector2(43.6, 7.8)], verdigris)
 	_pipe(node, [Vector2(50.6, 5.5), Vector2(51.4, 9.0), Vector2(53.0, 8.2), Vector2(53.0, 10.4)], copper)
 	_pipe(node, [Vector2(68.0, 4.0), Vector2(69.2, 7.6), Vector2(72.0, 6.4), Vector2(72.0, 2.0)], rust)
-	_pipe(node, [Vector2(82.0, 0.0), Vector2(82.0, 3.6), Vector2(88.0, 4.4), Vector2(90.6, 3.0)], verdigris)
+	_pipe(node, [Vector2(82.0, 0.0), Vector2(82.0, 3.6), Vector2(88.0, 4.4), Vector2(89.6, 3.0)], verdigris)
 
 
 # A picture of a machine, at a spot, so wide, turned so much.
@@ -475,7 +536,6 @@ func _draw_machines(node: Node2D) -> void:
 			node.draw_line(from + Vector2(0, -7), to + Vector2(0, 7), Color("5a3a10"), 4.0, true)
 	for data: Array in VINES:
 		_part(node, "pulley_gold", Vector2(data[0], data[1]), 0.6)
-	_part(node, "crane_hook", Vector2(50.0, 9.2), 0.45)
 	_part(node, "tank", Vector2(52.0, 6.1), 1.4)
 	_part(node, "gear", Vector2(65.0, 6.2), 1.2, 0.2)
 	_part(node, "bucket_wheel", Vector2(71.6, 2.6), 1.9, -0.5)
@@ -520,71 +580,118 @@ func _draw_steam(node: Node2D) -> void:
 				Color(0.93, 0.96, 0.98, 0.9 - rise * 0.55))
 
 
-# The bunker: a steel door in a mound, and under the ground the professor's den.
+# The bunker: a steel door in a mound, a hall behind it, the two wings below.
 func _build_bunker() -> void:
-	add_child(CastleParts.box(_span(BUNKER.x, BUNKER.y, BUNKER.z, -5.0), false))
-	add_child(CastleParts.box(_span(BUNKER.x - 0.4, BUNKER.x, -0.3, BUNKER.z), false))
-	add_child(CastleParts.box(_span(BUNKER.y, BUNKER.y + 0.4, 0.0, BUNKER.z), false))
-	add_child(CastleParts.box(_span(DOOR, 92.0, 0.0, -0.3), false))    # the sill inside
-	add_child(CastleParts.box(_span(DOOR, BUNKER.y + 0.4, BUNKER_ROOF + 0.5, BUNKER_ROOF), false))
+	add_child(CastleParts.box(_span(DOOR, HALL_END, BUNKER_ROOF + 0.5, BUNKER_ROOF), false))
+	add_child(CastleParts.box(_span(HALL_END, HALL_END + 0.4, BUNKER_ROOF, 0.0), false))
 	add_child(CastleParts.box(Rect2(at(DOOR, 0.0).x - 16, -2400, 32,
 		Art.surface_y(2.4) + 2400), false))    # over the door, nothing passes
 	_door = CastleParts.box(Rect2(at(DOOR - 0.2, 2.4), Vector2(0.4 * T, 2.4 * T)), false)
 	add_child(_door)
+	QuestMaze.soil(self, at(DOOR - 6.0, 0.0).x, at(BUNKER.y + 14.0, 0.0).x, 0.0)
+	_earth = QuestMaze.earth_pictures()
 	_layer(-6, _draw_den)
+	var plans := wing_plans(seed_value)
+	for i in WINGS.size():    # one falls into the first from the hall
+		var wing := QuestMaze.new(origin + WINGS[i], "bunker", plans[i], [[0, false]] if i == 0 else [])
+		add_child(wing)
+		wings.append(wing)
 	_door_art = _layer(-2, _draw_door)
 	_facade = _layer(6, _draw_mound)
 
 
+# The lookouts: a deck in the canopy, walled in so that one can only leave by a pipe.
+func _build_lookouts() -> void:
+	for i in LOOKOUTS.size():
+		var deck: Vector3 = LOOKOUTS[i]
+		_floor(deck.x, deck.y, deck.z, true)
+		var hut := IslesTreetops.Hut.new(at((deck.x + deck.y) / 2.0 - 1.6, deck.z), 3.0 * T,
+			at(0.0, 0.0 if i == 1 else HILL).y, 170.0, "window_round" if i == 0 else "window_square")
+		hut.modulate = Color(0.85, 0.88, 0.8)
+		hut.z_index = -3
+		add_child(hut)
+		for column: float in [deck.x - 0.1, deck.y + 0.1]:
+			add_child(CastleParts.box(Rect2(at(column, deck.z + RAIL) - Vector2(10, 0), Vector2(20, RAIL * T)), false))
+	_layer(3, func(node: Node2D) -> void:
+		for deck: Vector3 in LOOKOUTS:
+			for column: float in [deck.x - 0.1, deck.y + 0.1]:    # the posts of the rails
+				var foot := at(column, deck.z)
+				node.draw_line(foot + Vector2(0, 8), foot - Vector2(0, RAIL * T), Color("241407"), 24.0)
+				node.draw_line(foot + Vector2(0, 8), foot - Vector2(0, RAIL * T), Color("8a5a2c"), 14.0)
+				for i in 3:
+					var y := foot.y - 40.0 - i * 80.0
+					node.draw_line(Vector2(foot.x - 22, y), Vector2(foot.x + 22, y - 18), Color("241407"), 12.0)
+					node.draw_line(Vector2(foot.x - 22, y), Vector2(foot.x + 22, y - 18), Color("c9a86a"), 6.0))
+
+
+func _build_pipes() -> void:
+	pipes = QuestPipes.new()
+	add_child(pipes)
+	var room: int = wings[0].data.rewards[0]
+	var foot := wings[0].point(room, wings[0].far_side(room))
+	var west: Vector3 = LOOKOUTS[0]
+	var east: Vector3 = LOOKOUTS[1]
+	var under := at(0.0, -QuestMaze.depth(WING.y) - 2.0).y
+	# Out of the first wing, to the western hut.
+	var into := west.x + 1.6
+	pipes.add("out", foot, [Vector2(foot.x, under), Vector2(at(west.x - 2.0, 0.0).x, under),
+		at(west.x - 2.0, west.z + 4.0), at(into, west.z + 4.0)], at(into, west.z + 3.0), 1.0)
+	# Across the island, over the trees.
+	var mouth := at(west.y - 1.2, west.z)
+	into = east.x + 1.6
+	pipes.add("across", mouth, [at(west.y - 1.2, west.z - 1.6), at(west.y + 2.0, west.z - 1.6),
+		at(west.y + 2.0, west.z + 5.0), at(into, west.z + 5.0)], at(into, east.z + 3.0), 1.0)
+	# And down through the mound, into the second wing.
+	mouth = at(east.y - 1.2, east.z)
+	var way := 1.0 if wings[1].data.links[0] & QuestMaze.RIGHT else -1.0
+	var spout := wings[1].point(0, 3.0, 2.6)
+	pipes.add("vault", mouth, [at(east.y - 1.2, east.z - 1.6), at(east.y + 2.5, east.z - 1.6),
+		at(east.y + 2.5, east.z + 3.5), Vector2(spout.x, at(0.0, east.z + 3.5).y)], spout, way)
+
+
+# Behind the door, the hall with its machines; the rest of the mound is earth.
 func _draw_den(node: Node2D) -> void:
-	var room := _span(BUNKER.x, BUNKER.y, BUNKER_ROOF, BUNKER.z)
-	node.draw_rect(_span(BUNKER.x - 0.6, 108.2, BUNKER.z, -9.0), Color("241c14"))    # the rock about it
-	node.draw_rect(_span(BUNKER.y, 108.2, 0.0, BUNKER.z), Color("241c14"))
-	node.draw_rect(room, Color("3b4446"))
-	for column in range(int(BUNKER.x), int(BUNKER.y)):    # plates of steel
-		for row in 4:
-			var plate := Rect2(at(column, BUNKER_ROOF - row * 1.6), Vector2(T, 1.6 * T)).intersection(room)
-			node.draw_rect(plate, Color("2a3133"), false, 3.0)
+	QuestMaze.draw_earth(node, _earth, _span(HALL_END, BUNKER.y, BUNKER.z - 0.1, 0.0))
+	QuestMaze.draw_earth(node, _earth, _span(DOOR - 0.55, HALL_END, BUNKER.z - 0.1, BUNKER_ROOF))
+	_ground(node, DOOR - 0.55, BUNKER.y, BUNKER.z, BUNKER.z)    # grass on top of it all
+	var room := _span(DOOR - 0.55, HALL_END, BUNKER_ROOF + 0.1, 0.0)
+	node.draw_rect(room, Color("2b3438"))
+	for column in range(int(DOOR), int(HALL_END)):    # plates of steel
+		for row in 2:
+			var plate := Rect2(at(column, BUNKER_ROOF - row * 1.4), Vector2(T, 1.4 * T)).intersection(room)
+			node.draw_rect(plate, Color("1f2628"), false, 3.0)
 			node.draw_circle(plate.position + Vector2(10, 10), 3.0, Color("8d9a9c"))
-	_pipe(node, [Vector2(90.0, 1.6), Vector2(94.0, 1.6), Vector2(94.6, -1.6), Vector2(99.6, -1.6),
-		Vector2(99.6, -3.5)], Color("8c5a3c"))
-	_pipe(node, [Vector2(96.0, 2.8), Vector2(96.0, 0.4), Vector2(104.0, 0.4), Vector2(104.0, -2.0),
-		Vector2(107.6, -2.0)], Color("4f9a86"))
-	# Vats that bubble, and his chalk board.
-	for column: float in [93.8, 98.4, 101.0]:
-		var vat := _span(column - 0.55, column + 0.55, BUNKER.z + 2.0, BUNKER.z)
-		node.draw_rect(vat, Color("12201c"))
-		node.draw_rect(vat.grow_individual(-8, -34, -8, -8), Color("5fd64a", 0.75))
-		for i in 4:
-			var rise := fposmod(i * 0.27 + column, 1.0)
-			node.draw_circle(vat.position + Vector2(24 + i * 20, vat.size.y - 20 - rise * 100), 6.0,
-				Color("c9ff9a"))
-		node.draw_rect(vat, Color("b9c6c8"), false, 6.0)
-	var board := _span(100.2, 104.6, 0.2, -1.5)
+	_pipe(node, [Vector2(90.0, 1.8), Vector2(95.4, 1.8), Vector2(95.4, 0.0)], Color("8c5a3c"))
+	_pipe(node, [Vector2(93.0, 2.8), Vector2(93.0, 2.3), Vector2(97.0, 2.3)], Color("4f9a86"))
+	var board := _span(95.6, 96.8, 1.5, 0.4)
 	node.draw_rect(board, Color("1f3a2c"))
-	node.draw_rect(board, Color("8a5a2c"), false, 9.0)
-	for i in 4:
-		var y := board.position.y + 30 + i * 32
+	node.draw_rect(board, Color("8a5a2c"), false, 7.0)
+	for i in 3:
+		var y := board.position.y + 24 + i * 28
 		var line := PackedVector2Array()
-		for j in 18:
-			line.append(Vector2(board.position.x + 24 + j * 20, y + sin(i * 5.0 + j * 1.9) * 9.0))
+		for j in 8:
+			line.append(Vector2(board.position.x + 14 + j * 12, y + sin(i * 5.0 + j * 1.9) * 7.0))
 		node.draw_polyline(line, Color(0.9, 0.95, 0.9, 0.75), 3.0, true)
-	for data: Array in [["gear", Vector2(94.6, 1.7), 1.0], ["gear", Vector2(95.45, 1.25), 0.65],
-			["wheel_spoked", Vector2(106.4, 1.2), 1.4], ["tank", Vector2(91.2, -3.0), 1.3]]:
-		_part(node, data[0], data[1], data[2], 0.3)
-	for column: float in [93.0, 98.0, 103.0]:    # lamps
-		var lamp := at(column, BUNKER_ROOF - 0.5)
-		node.draw_line(lamp + Vector2(0, -48), lamp, Color("1c120c"), 5.0)
-		node.draw_texture_rect(_art["glow"], Rect2(lamp - Vector2(150, 110), Vector2(300, 300)), false,
-			Color(1.0, 0.85, 0.5, 0.6))
-		node.draw_circle(lamp, 16.0, Color("ffe9a0"))
+	_part(node, "tank", Vector2(91.4, 0.5), 1.2)
+	var lamp := at(92.6, BUNKER_ROOF - 0.55)    # hung by its rope
+	node.draw_texture_rect(_art["glow"], Rect2(lamp - Vector2(150, 110), Vector2(300, 300)), false,
+		Color(1.0, 0.85, 0.5, 0.6))
+	var lantern: Texture2D = _art["lamp"]
+	var high := 1.05 * T
+	var wide := lantern.get_width() * high / lantern.get_height()
+	node.draw_texture_rect(lantern, Rect2(at(92.6, BUNKER_ROOF + 0.05) - Vector2(wide / 2, 0), Vector2(wide, high)),
+		false)
 
 
-# The steel door, going up into the wall as the buttons are pushed right.
+# The steel door, going up into its frame as the buttons are pushed right.
 func _draw_door(node: Node2D) -> void:
-	var tall := 2.4 * T * (1.0 - _lifted * 0.9)
+	var beam := _span(DOOR - 0.7, DOOR + 0.7, BUNKER_ROOF + 0.1, 2.4)    # it goes up into this
+	var tall := 2.4 * T * (1.0 - _lifted)
+	node.draw_rect(beam, Color("76827f"))
+	node.draw_rect(beam, Color("1c2224"), false, 6.0)
+	if tall < 4.0:
+		return
 	var door := Rect2(at(DOOR - 0.55, 2.4), Vector2(1.1 * T, tall))
-	node.draw_rect(door.grow(12), Color("5d686b"))
 	node.draw_rect(door, Color("8c999c"))
 	node.draw_rect(door, Color("1c2224"), false, 6.0)
 	for y in int(tall / 34.0):
@@ -595,22 +702,35 @@ func _draw_door(node: Node2D) -> void:
 			false)
 
 
-# The mound over the bunker, gone while one is inside.
+# The mound over the bunker, gone while one is inside; its portal stays.
 func _draw_mound(node: Node2D) -> void:
-	_ground(node, DOOR + 0.7, 108.0, 3.6, -5.0)
-	node.draw_rect(_span(DOOR - 0.6, DOOR + 0.7, 3.4, 2.4), Color("76827f"))
-	node.draw_rect(_span(DOOR - 0.6, DOOR + 0.7, 3.4, 2.4), Color("1c2224"), false, 5.0)
+	_ground(node, DOOR + 0.55, BUNKER.y, BUNKER.z, 0.0)
+	_ground(node, DOOR + 0.55, BUNKER.y, 0.0, -1.0)    # and the grass runs on at its foot
+	_side(node, BUNKER.y, BUNKER.z, -0.5, true)
+	# The portal of concrete: over the door, and at its side.
+	var lintel := _span(DOOR - 0.8, DOOR + 0.8, BUNKER.z, 2.4)
+	node.draw_rect(lintel, Color("76827f"))
+	node.draw_rect(lintel, Color("1c2224"), false, 6.0)
+	var jamb := _span(DOOR + 0.55, DOOR + 0.8, 2.4, 0.0)
+	node.draw_rect(jamb, Color("66716e"))
+	node.draw_rect(jamb, Color("1c2224"), false, 5.0)
 	for i in 6:    # black and yellow over the door
-		node.draw_rect(_span(DOOR - 0.6 + i * 0.22, DOOR - 0.49 + i * 0.22, 2.62, 2.4), Color("ffcc12"))
-	for data: Array in [[91.4, 3.6, 2.6], [95.0, 3.6, 1.6], [101.5, 3.6, 2.2], [107.6, 3.6, 3.2]]:
-		var size := Vector2(T * 0.55, data[2] * T)
-		node.draw_texture_rect(_art["vine_down"], Rect2(at(data[0], data[1]) - Vector2(size.x / 2, 8), size), false)
-	for data: Array in [["bush", 93.0, 0.45], ["bush_2", 99.0, 0.5], ["bush", 105.0, 0.5], ["ground_leaves", 96.0, 0.5]]:
+		node.draw_rect(_span(DOOR - 0.6 + i * 0.22, DOOR - 0.49 + i * 0.22, 2.64, 2.4), Color("ffcc12"))
+	node.draw_circle(at(DOOR, 3.1), 16.0, Color("1c2224"))
+	node.draw_circle(at(DOOR, 3.1), 10.0, Color("73c80c") if open else Color("e8261f"))
+	for data: Array in [[91.6, 2.6], [95.0, 1.6], [101.5, 2.2], [107.6, 3.2], [116.0, 2.0], [124.5, 2.8],
+			[133.0, 1.8], [141.0, 3.0]]:
+		var size := Vector2(T * 0.55, data[1] * T)
+		node.draw_texture_rect(_art["vine_down"], Rect2(at(data[0], BUNKER.z) - Vector2(size.x / 2, 8), size), false)
+	for data: Array in [["bush", 93.0, 0.45], ["bush_2", 99.0, 0.5], ["bush", 105.0, 0.5], ["ground_leaves", 96.0, 0.5],
+			["bush_2", 113.0, 0.55], ["bush", 121.0, 0.45], ["ground_leaves", 128.0, 0.5], ["bush_2", 138.0, 0.5]]:
 		var picture: Texture2D = _art[data[0]]
 		var size := picture.get_size() * float(data[2])
-		node.draw_texture_rect(picture, Rect2(at(data[1], 3.55) - Vector2(size.x / 2, size.y), size), false)
-	_part(node, "wheel_spoked", Vector2(97.4, 1.4), 1.6, 0.9, Color(0.75, 0.7, 0.6))
-	_part(node, "gear", Vector2(104.0, 0.6), 1.3, 0.4, Color(0.75, 0.7, 0.6))
+		node.draw_texture_rect(picture, Rect2(at(data[1], BUNKER.z - 0.05) - Vector2(size.x / 2, size.y), size), false)
+	for data: Array in [[97.4, 1.4, 1.6], [110.0, 1.9, 1.2], [131.0, 1.6, 1.7]]:
+		_part(node, "wheel_spoked", Vector2(data[0], data[1]), data[2], 0.9, Color(0.75, 0.7, 0.6))
+	for data: Array in [[104.0, 0.8, 1.3], [118.0, 1.4, 1.5], [137.0, 0.9, 1.1]]:
+		_part(node, "gear", Vector2(data[0], data[1]), data[2], 0.4, Color(0.75, 0.7, 0.6))
 
 
 # His notes on their posts, his buttons, and the chest.
@@ -634,7 +754,9 @@ func _build_things() -> void:
 		_buttons.append(button)
 		_press(i, false)
 	_chest_art = Art.tex("quest/chest")
-	_chest = _treasure(Vector2(CHEST, BUNKER.z + 0.62))
+	var room: int = wings[1].data.rewards[0]
+	var spot := wings[1].spot(room, wings[1].far_side(room), 0.62)
+	_chest = _treasure(Vector2(WINGS[1] + spot.x, spot.y))
 	var chest := Sprite2D.new()
 	chest.texture = _chest_art
 	chest.scale = Vector2(0.62, 0.62)
