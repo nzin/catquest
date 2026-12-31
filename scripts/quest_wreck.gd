@@ -3,15 +3,16 @@ extends QuestPlace
 ## The first island of level 12: a navy ship run aground and broken in two. Its
 ## captain's piece of the map is in the cabin, at the stern, which is locked. The
 ## key is up in a crow's nest: from the fore deck to a yard, over the break by two
-## ropes of the rigging, and up. The cabin is by the stern's deck, and the only way
-## back over the break is the ship's cannon. Crabs walk the beach and the stern.
+## ropes of the rigging, and up. The cabin is by the stern's deck; through it, one
+## drops to the sand where the mine cart waits. The only way back over the break is
+## the ship's cannon. Crabs walk the beach and the stern.
 
 const WIDE := 58
 const PART := 0
 ## The sand and the rocks, from, to and height of the top; between them, water.
-const LANDS := [[3, 9, 0], [11, 13, 0], [15, 24, 0], [24, 28, 1]]
-const PIER := 3.2                  # planks from the left end, where the boat is
-const ROW_FROM := 2.2              # left of this, one can row back
+const LANDS := [[3, 9, 0], [11, 13, 0], [15, 24, 0], [24, 28, 1], [57, 65, 0]]
+const PIER := 3.2                  # planks from the left end
+const CART := 61.0                 # where the cart waits
 const DECK := 2.0
 const DECKS := [Vector2(28.0, 36.0), Vector2(43.0, 57.4)]    # fore, and stern
 const END := 57.4
@@ -46,7 +47,6 @@ var _locked_said := 0.0  # seconds till it is said again
 
 
 func _ready() -> void:
-	_moor(Vector2(ROW_FROM, 0.0))
 	_build_shore()
 	_build_wreck()
 	_build_cabin()
@@ -80,13 +80,16 @@ func coins() -> Array:
 	return COINS
 
 
+func arrival() -> Vector2:
+	return at(5.0, 0.0)
+
+
 # The pier, the sand, the rocks and what grows there.
 func _build_shore() -> void:
 	var sand := IslesScenery.Sand.new(LANDS, LANDS.back()[1] + 1)
 	sand.position.x = origin * T
 	add_child(sand)
 	IslesScenery.pier(self, origin, origin + PIER)
-	_wall(0.0)
 	for palm: Vector2 in [Vector2(4.0, 3.6), Vector2(16.0, 4.2), Vector2(23.0, 3.4)]:
 		IslesScenery.palm(self, at(palm.x, 0.0), palm.y)
 	IslesScenery.flag(self, at(8.0, 0.0))
@@ -110,8 +113,10 @@ func _build_wreck() -> void:
 		boards.position = rect.position
 		boards.z_index = -3
 		add_child(boards)
-	_wall(END)
-	_sea_in_front(28.0, WIDE + 6.0)
+	# The cabin is open at its far end: but not the air above it.
+	add_child(CastleParts.box(Rect2((origin + END) * T - 10, -2400, 20, Art.surface_y(ROOF) + 2400),
+		false))
+	_sea_in_front(28.0, END)
 
 	_mast("quest/mast_left", 31.5, 9.9)
 	_mast("quest/mast_right", 43.4, 12.1)

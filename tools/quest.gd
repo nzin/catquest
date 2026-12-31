@@ -1,17 +1,19 @@
 extends "res://tools/isles.gd"
 ## Plays level 12, the Captain's Treasure, in the game, by its keys, from the
-## first turn of the wheel to the chest aboard: the three pieces of the map on
-## their islands, then the volcano and the run from the dragon. Then what can go
+## cannon on the cat's ship to the chest brought home: the cannon to the wreck, the
+## mine cart to the cenote, the boat through its grottoes, the flying taxi to the
+## village, through the temple to the chief, the airship to the professor's island,
+## his notes, his buttons and his bunker, and the airship back. Then what can go
 ## wrong on each island, and that there is no other way round.
 ##
 ##   godot --headless --fixed-fps 60 --path . -s tools/quest.gd
 ##   godot --fixed-fps 60 --path . -s tools/quest.gd -- shots FOLDER
 
 # The first column of each island (QuestLevel).
-const WRECK := 40.0
-const GROTTO := 130.0
-const VILLAGE := 220.0
-const VOLCANO := 310.0
+const WRECK := 24.0
+const CENOTE := 131.0
+const VILLAGE := 233.0
+const LAB := 360.0
 
 
 func _run() -> void:
@@ -23,12 +25,14 @@ func _run() -> void:
 
 	await _the_start()
 	await _the_quest()
-	await _the_tide()
+	await _the_dangers_of_the_cenote()
 	await _the_bananas()
-	await _the_dangers_of_the_volcano()
+	await _the_dangers_of_the_temple()
+	await _the_dangers_of_the_professor()
 	await _the_lock()
 	await _the_ropes()
 	await _the_ship_cannon()
+	await _your_cannon()
 	await _the_crabs_there()
 	if _shots.is_empty():    # many jumps: too slow with a window to draw
 		await _no_way_round()
@@ -41,7 +45,7 @@ func _rig() -> Variant:
 
 
 func _cannons() -> Array:
-	return [_room.wreck.cannon]
+	return [_room.wreck.cannon, _room.port.cannon]
 
 
 func _crabs() -> Array:
@@ -58,12 +62,15 @@ func _the_start() -> void:
 	await _start(1)    # medium
 	_check("level 12 of twelve", load("res://scripts/level_generator.gd").LEVEL_COUNT == 12
 		and _main._plan.level == 12)
-	var there := 0
+	var coin := func(node: Node) -> bool:
+		return node.get_script() != null and node.get_script().resource_path.ends_with("coin.gd")
+	var there: int = _room.get_children().filter(coin).size()    # the taxi's
 	for place: Node in _room.places:
-		there += place.get_children().filter(func(node: Node) -> bool:
-			return node.get_script() != null and node.get_script().resource_path.ends_with("coin.gd")).size()
+		there += place.get_children().filter(coin).size()
+	for i in _room.cart.track.coins().size():
+		there += int(not _room.cart.counted.has(i))
 	_check("%d coins to take, %d counted" % [there, _main._plan.coins.size()], there == _main._plan.coins.size())
-	_check("aboard the ship", _room.here == _room.ship and _room.cat.is_on_floor()
+	_check("aboard the ship", _room.here == _room.port and _room.cat.is_on_floor()
 		and absf(_height() - 1.2) < 0.1)
 	var time: float = _main._time_left
 	await _wait(0.5)
@@ -77,32 +84,34 @@ func _the_start() -> void:
 		_main._lives == lives - 1 and absf(_local() - 29.0) < 0.5 and absf(_height() - 2.0) < 0.1)
 
 
-# All four islands, one after the other, without a death.
+# The whole journey, one island after the other, without a death.
 func _the_quest() -> void:
 	await _start()
 	_trace()
 	await _picture("01_aboard")
-	await _run_to(13.3)
-	_check("at the wheel", _room.ship.at_helm())
-	await _tap("use")
-	await _wait(0.3)
-	_check("the sea chart opens", _room.chart.visible and _room.cat.held)
-	await _picture("02_the_chart")
-	for i in 3:
-		await _tap("move_right")
-		await _wait(0.1)
-	await _tap("use")
-	await _wait(0.3)
-	_check("no volcano without the whole map", _room.chart.visible and _room.here == _room.ship)
-	await _picture("02_the_chart_volcano")
-	await _tap("move_down")
-	await _wait(0.5)
-	_check("one may stay", not _room.chart.visible and not _room.cat.held)
-	await _sail(0)
-	_check("sailed to the wreck", _room.here == _room.wreck and _room.cat.is_on_floor()
-		and _local() < 3.0)
+	await _run_to(14.0)
+	_check("in the cannon of the ship", _room.port.cannon.loaded != null)
+	await _fire(1, 45.0, "02_shot_to_the_wreck")
+	_check("on the beach of the wreck (at %.1f)" % _local(), _room.here == _room.wreck
+		and _room.cat.is_on_floor() and _local() > 2.0 and _local() < 9.0)
 	await _picture("03_the_beach")
+	await _through_the_wreck()
+	await _ride_the_cart()
+	await _through_the_cenote()
+	await _fly_the_taxi()
+	await _round_the_village()
+	await _through_the_temple()
+	_check("the map is whole", _room.map_whole())
+	await _fly("the airship", _room.airship, VILLAGE + _room.village.DOCK, "29_the_airship")
+	_check("on the professor's island", _room.here == _room.lab and _room.cat.is_on_floor())
+	await _the_professors_island()
+	await _into_the_bunker()
+	_check("home with the chest: done", _room.done and _main._finished)
+	_check("nothing drowned, nothing caught (%d)" % _room.deaths, _room.deaths == 0)
+	await _picture("40_done")
 
+
+func _through_the_wreck() -> void:
 	await _leap(8.7, 11.5)
 	await _leap(12.6, 15.6)
 	_check("over the rocks", absf(_height()) < 0.1 and _local() > 15.0)
@@ -134,36 +143,584 @@ func _the_quest() -> void:
 	await _wait(0.3)
 	_check("the cabin opens, and the piece of the map is in it", _room.wreck.open and _room.wreck.found)
 	await _picture("10_the_piece")
+	await _run_to(WRECK + 61.0)
+	_check("through the cabin and down to the cart", _room.at_cart())
+	await _picture("11_the_cart")
 
-	await _run_to(WRECK + 43.9)
-	_check("in the ship's cannon", _room.wreck.cannon.loaded != null)
-	await _picture("11_in_the_cannon")
-	await _fire(0, 45.0, "11_flying")
-	_check("back over the break (at %.1f, %.1f up)" % [_local(), _height()], _local() < 36.5 and _local() > 26.0)
-	if _height() > 3.0:    # came down on the yard
-		await _tap("move_down")
-		await _wait(1.0)
-	await _run_to(WRECK + 15.4)
-	await _jump_to(WRECK + 12.4)
-	await _run_to(WRECK + 11.5)
-	await _jump_to(WRECK + 8.4)
-	await _run_to(WRECK + 1.6)
-	_check("at the boat", _room.wreck.at_boat() and _room.here.hint() == "QUEST_ROW")
+
+# Space to set off, a jump at each gap, down under what hangs.
+func _ride_the_cart() -> void:
+	await _tap("use")
+	await _wait(0.3)
+	_check("in the cart", _room.riding)
+	await _tap("jump")
+	var held := 0
+	var bumps := -1
+	var pictured := false
+	for i in 1800:
+		if not _room.riding:
+			break
+		var cart: RefCounted = _room.cart.cart
+		var track: RefCounted = _room.cart.track
+		bumps = _room.cart.bumps
+		var down := false
+		for hanging: Vector2 in track.beams + track.ropes:
+			down = down or (cart.x + 110 > hanging.x and cart.x - 60 < hanging.y)
+		if down:
+			Input.action_press("move_down")
+		else:
+			Input.action_release("move_down")
+		held -= 1
+		if held == 0:
+			Input.action_release("jump")
+		for gap: Vector2 in track.gaps:
+			if cart.grounded and held < 0 and cart.x + 45 > gap.x and cart.x < gap.x:
+				Input.action_press("jump")
+				held = 24
+		if cart.x > 26.0 * T and not pictured:
+			pictured = true
+			await _picture("12_under_the_sea")
+		await physics_frame
+	_release()
+	await _wait(1.0)
+	_check("the ride under the sea, without a miss", bumps == 0 and not _room.riding)
+	_check("at the bottom of the cenote", _room.here == _room.cenote and _room.cat.is_on_floor()
+		and absf(_deep() - 1.7) < 0.1)
+
+
+# The height of the cat over the floor of the cenote.
+func _deep() -> float:
+	return _height() - _room.cenote.BASE
+
+
+func _boat() -> float:
+	return _room.cenote.boat.position.x / T - CENOTE
+
+
+# Rows till the boat is there, letting it glide the last of it; ducked if asked.
+func _row_to(column: float, duck := false) -> void:
+	var side := signf(column - _boat())
+	var key := "move_right" if side > 0 else "move_left"
+	if duck:
+		Input.action_press("move_down")
+	Input.action_press(key)
+	for i in 1200:
+		if (column - _boat()) * side <= 0.8 or not _room.cenote.boat.aboard:
+			break
+		await physics_frame
+	Input.action_release(key)
+	await _wait(0.6)
+	Input.action_release("move_down")
+
+
+# Waits till stalactite `index` will not be falling for `seconds`.
+func _stalactite_over(index: int, seconds := 1.4) -> void:
+	for i in 600:
+		var clear := true
+		for frame in int(seconds * 60):
+			clear = clear and _room.cenote.stalactite(index, frame / 60.0) != 2
+		if clear:
+			return
+		await physics_frame
+
+
+# The boat through the grottoes, the gate's lever, the bats, the vines.
+func _through_the_cenote() -> void:
+	var cenote: Node = _room.cenote
+	await _picture("20_the_cenote")
+	await _jump_to(CENOTE + _boat())
+	_check("in the boat", cenote.boat.aboard)
+	for index in 3:
+		await _row_to(cenote.STALACTITES[index] - 1.2)
+		await _stalactite_over(index)
+		if index == 1:
+			await _picture("21_the_stalactites")
+	await _row_to(31.9)
+	_check("past the stalactites", cenote.boat.aboard and _room.deaths == 0)
+	await _jump_to(CENOTE + 33.2)
+	await _jump_to(CENOTE + 36.2)
+	await _jump_to(CENOTE + 39.6)
+	await _stand_at(CENOTE + 39.8)
+	_check("up by the lever (%.1f up)" % _deep(), absf(_deep() - 5.9) < 0.1)
+	await _picture("22_the_lever")
 	await _tap("use")
 	await _wait(1.5)
-	_check("back aboard", _room.here == _room.ship and not _room.done)
+	_check("the gate goes up", cenote.gate_open)
+	await _jump_to(CENOTE + 36.2)
+	await _jump_to(CENOTE + 33.2)
+	await _stand_at(CENOTE + maxf(_boat(), 32.2))    # the boat lies under the ledge
+	await _tap("move_down")
+	await _wait(1.0)
+	_check("dropped back into the boat", cenote.boat.aboard)
+	await _row_to(41.0)
+	await _picture("23_through_the_gate")
+	await _row_to(cenote.MOORINGS[2] + 0.5, true)
+	_check("ducked under the bats", cenote.boat.aboard and _room.deaths == 0)
+	await _jump_to(CENOTE + 62.0)
+	_check("up on the ledge", absf(_deep() - 3.1) < 0.1)
+	await _picture("24_the_last_well")
+	await _catch(0, 1.0, CENOTE + 63.5)
+	await _swing_on(1.0, 1)
+	await _picture("24_on_the_vines")
+	await _swing_on(1.0)
+	_check("on the high ledge (%.1f up)" % _deep(), absf(_deep() - 7.5) < 0.1)
+	await _run_to(CENOTE + 70.4)
+	_check("the piece of the cenote", cenote.found)
+	await _run_to(CENOTE + cenote.TAXI)
+	_check("at the taxi", _room.taxi.within_reach(_room.cat))
+	await _picture("25_the_taxi")
 
-	await _sail(1)
-	await _through_the_grotto()
-	await _sail(2)
-	await _round_the_village()
-	_check("the map is whole", _room.map_whole())
-	await _sail(3)
-	await _up_the_volcano()
+
+# Up and away, steering for each coin in turn.
+func _fly_the_taxi() -> void:
+	var coins: int = _main._coins
+	await _tap("use")
+	await _wait(0.1)
+	_check("aboard the taxi", _room.taxi.state == _room.taxi.Run.FLYING)
+	var taxi: Node = _room.taxi
+	var pictured := false
+	for i in 1200:
+		if taxi.state != taxi.Run.FLYING:
+			break
+		var aim := 0.0
+		for data: Vector2 in _room.TAXI_COINS:
+			if taxi.flown < data.x + 0.015:
+				aim = data.y
+				break
+		for key: Array in [["move_down", taxi.offset < aim - 0.08], ["use", taxi.offset > aim + 0.08]]:
+			if key[1]:
+				Input.action_press(key[0])
+			else:
+				Input.action_release(key[0])
+		if taxi.flown > 0.4 and not pictured:
+			pictured = true
+			await _picture("23_in_the_taxi")
+		await physics_frame
+	_release()
+	await _wait(1.0)
+	var got: int = _main._coins - coins
+	_check("set down at the village", _room.here == _room.village and _room.cat.is_on_floor())
+	_check("%d coins on the way, of %d" % [got, _room.TAXI_COINS.size()], got >= _room.TAXI_COINS.size() - 1)
+
+
+# To the airship at `column`, aboard, and till it lands.
+func _fly(what: String, flight: Node, column: float, picture: String) -> void:
+	await _run_to(column)
+	for i in 120:
+		if flight.within_reach(_room.cat):
+			break
+		await physics_frame
+	_check("at %s" % what, flight.within_reach(_room.cat))
+	await _picture(picture)
+	await _tap("use")
+	await _wait(0.1)
+	_check("aboard %s" % what, flight.state == flight.Run.FLYING)
+	var seconds: float = flight.seconds
+	await _wait(seconds / 2.0)
+	await _picture(picture + "_in_the_air")
+	await _wait(seconds / 2.0 + 1.0)
+
+
+# Walks till the cat stands at `column`, no further.
+func _stand_at(column: float) -> void:
+	for i in 900:
+		var off: float = column * T - _room.cat.position.x
+		var glide: float = _room.cat.velocity.x * 0.06
+		for key: Array in [["move_right", off - glide > 14], ["move_left", off - glide < -14]]:
+			if key[1]:
+				Input.action_press(key[0])
+			else:
+				Input.action_release(key[0])
+		if absf(off) <= 20 and absf(_room.cat.velocity.x) < 40 and _room.cat.is_on_floor():
+			break
+		await physics_frame
+	_release()
+	await _wait(0.25)
+
+
+# The bananas out in the jungle: the roof, the boughs, the swing, the spring, the vines.
+func _round_the_village() -> void:
+	await _picture("26_the_village")
+	await _run_to(VILLAGE + 6.4)
+	await _jump_to(VILLAGE + 9.3)
+	_took(0)
+	await _run_to(VILLAGE + 11.6)
+	await _jump_to(VILLAGE + 14.0)
+	await _jump_to(VILLAGE + 17.0)
+	_took(1)
+	await _run_to(VILLAGE + 17.5)    # the board comes by over the end of the bough
+	await _board_at(true)
+	await _jump_onto_board()
+	await _board_at(false)
+	await _jump_to(VILLAGE + 25.8)
+	_took(7)
+	await _picture("26_the_high_nest")
+	await _tap("move_down")
+	await _wait(0.75)    # no standing about: the crab is below
+	await _run_to(VILLAGE + 30.2)
+	Input.action_press("move_right")
+	for i in 120:
+		await physics_frame
+		if _column() > VILLAGE + 33.6:
+			break
+	_release()
+	await _wait(0.8)
+	_check("thrown up by the spring (%.1f up)" % _height(), absf(_height() - 4.6) < 0.1)
+	_took(4)
+	await _run_to(VILLAGE + 37.4)
+	await _past(0, VILLAGE + 42.0, 1.0)
+	await _jump_to(VILLAGE + 43.4)
+	await _jump_to(VILLAGE + 45.4)
+	_check("on the yard of the vines", absf(_height() - 3.7) < 0.1)
+	await _catch(0, 1.0, VILLAGE + 46.5)
+	await _swing_on(1.0, 1)
+	await _swing_on(1.0)
+	await _run_to(VILLAGE + 55.0)
+	_took(6)
+	await _tap("move_down")
+	await _wait(1.5)
+
+
+# Waits till the bat of the crypt stays high for a moment.
+func _crypt_bat_up() -> void:
+	var village: Node = _room.village
+	for i in 600:
+		var high := true
+		for frame in 45:
+			high = high and village.crypt_bat.spot_at(frame / 60.0).y < village.at(0.0, -2.2).y
+		if high:
+			return
+		await physics_frame
+
+
+# The loft and its lever, the ledge over the hole, the crypt, the gate, the chief.
+func _through_the_temple() -> void:
+	var village: Node = _room.village
+	await _stand_at(VILLAGE + 61.5)
+	await _picture("27_the_temple")
+	await _run_to(VILLAGE + 68.5)
+	await _jump_to(VILLAGE + 72.0)
+	_check("in the temple, over the spikes", _room.deaths == 0 and absf(_height()) < 0.1 and _column() > VILLAGE + 71.3)
+	await _stand_at(VILLAGE + 74.2)
+	await _jump_to(VILLAGE + 76.5)
+	await _stand_at(VILLAGE + 75.8)
+	await _jump_to(VILLAGE + 73.5)
+	await _stand_at(VILLAGE + 72.8)
+	await _jump_to(VILLAGE + 70.5)
+	_check("up in the loft", absf(_height() - 4.65) < 0.1)
+	await _stand_at(VILLAGE + 68.4)
+	_took(2)
+	await _stand_at(VILLAGE + 66.0)
+	await _picture("27_the_loft")
+	await _tap("use")
+	await _wait(1.0)
+	_check("the lever lifts the stone gate", village.gate_open)
+	await _tap("move_down")
+	await _wait(1.2)
+	await _run_to(VILLAGE + 68.5)
+	await _jump_to(VILLAGE + 72.0)
+	await _stand_at(VILLAGE + 78.6)
+	await _jump_to(VILLAGE + 80.8)
+	_took(5)
+	await _picture("28_over_the_hole")
+	await _tap("move_down")
+	await _wait(1.0)
+	_check("down in the crypt (%.1f)" % _height(), absf(_height() + 3.2) < 0.1)
+	await _picture("28_the_crypt")
+	await _stand_at(VILLAGE + 79.0)
+	await _crypt_bat_up()
+	await _stand_at(VILLAGE + 74.6)
+	_took(3)
+	_check("all eight", village.count() == 8)
+	await _stand_at(VILLAGE + 75.8)
+	await _crypt_bat_up()
+	await _stand_at(VILLAGE + 85.0)
+	await _jump_to(VILLAGE + 87.4)
+	await _jump_to(VILLAGE + 89.4)
+	_check("out of the crypt", absf(_height()) < 0.1 and _column() > VILLAGE + 88.8)
+	await _run_to(VILLAGE + village.CHIEF)
+	_check("the chief pays", village.found)
+	await _picture("28_the_chief")
+
+
+# Waits till a leak blows no steam for `seconds`.
+func _jet_over(index: int, seconds := 1.0) -> void:
+	for i in 600:
+		var clear := true
+		for frame in int(seconds * 60):
+			clear = clear and _room.lab.jet_at(index, frame / 60.0) != 2
+		if clear:
+			return
+		await physics_frame
+
+
+# Waits till saw `index` is at `column` or past it, going `way`.
+func _saw_at(index: int, column: float, way: float) -> void:
+	var saw: Node2D = _room.lab.saws[index]
+	var last := saw.position.x
+	for i in 600:
+		await physics_frame
+		var going := signf(saw.position.x - last)
+		last = saw.position.x
+		if going == way and (saw.position.x / T - LAB - column) * way >= 0:
+			return
+
+
+# Onto a lift as it waits at one end, and off when it gets to the other.
+func _take_lift(index: int, from: float, to: float) -> void:
+	var lab: Node = _room.lab
+	var lift: Node2D = lab.lifts[index]
+	var data: Array = lab.LIFTS[index]
+	await _stand_at(LAB + from)
+	for i in 600:
+		var t := fposmod(lift.time, lab.LIFT_ROUND)
+		if t > 5.65 or t < 0.05:
+			break
+		await physics_frame
+	await _stand_at(LAB + data[0] + 1.0)
+	for i in 600:
+		if absf(lift.position.y - lab.at(0.0, data[2]).y) < 2:
+			break
+		await physics_frame
+	await _stand_at(LAB + to)
+
+
+# His three notes: in the cave, in the hut up the tree, on the tower.
+func _the_professors_island() -> void:
+	var lab: Node = _room.lab
+	await _picture("30_the_island")
+	await _run_to(LAB + 10.7)
+	await _jet_over(0)
+	await _run_to(LAB + 13.0)
+	await _run_to(LAB + 14.8)
+	await _jet_over(1)
+	await _run_to(LAB + 17.4)
+	_check("up past the leaks", _room.deaths == 0 and absf(_height() - 2.5) < 0.1)
+	await _run_to(LAB + 27.0)
+	Input.action_press("move_right")
+	for i in 120:
+		await physics_frame
+		if _column() > LAB + 28.3:
+			break
+	_release()
+	await _wait(1.2)
+	_check("down the hole into the cave", absf(_height()) < 0.1)
+	await _stand_at(LAB + 25.4)
+	_check("the first note", lab.known[0])
+	await _picture("31_the_cave")
+	await _stand_at(LAB + 30.2)
+	await _saw_at(0, 32.4, 1.0)
+	Input.action_press("move_right")
+	for i in 120:
+		await physics_frame
+		if _column() >= LAB + 30.9:
+			break
+	await _jump_to(LAB + 34.0)
+	_check("over the saw", _room.deaths == 0)
+	await _stand_at(LAB + 33.7)
+	await _jump_to(LAB + 35.2)
+	_check("on the first ledge", absf(_height() - 1.35) < 0.1)
+	await _stand_at(LAB + 35.8)
+	await _jump_to(LAB + 37.6)
+	_check("on the second", absf(_height() - 2.65) < 0.1)
+	await _jump_to(LAB + 39.8)
+	_check("out of the cave", absf(_height() - 4.0) < 0.1)
+	await _catch(0, 1.0, LAB + 43.4)
+	await _swing_on(1.0, 1)
+	await _picture("32_over_the_ravine")
+	await _swing_on(1.0)
+	_check("over the ravine (%.1f up)" % _height(), absf(_height() - 5.5) < 0.1)
+	await _run_to(LAB + 53.5)
+	Input.action_press("move_right")
+	for i in 120:
+		await physics_frame
+		if _column() > LAB + 57.6:
+			break
+	_release()
+	await _wait(1.0)
+	_check("thrown up to the hut (%.1f up)" % _height(), absf(_height() - 10.0) < 0.1)
+	await _stand_at(LAB + 60.0)
+	_check("the second note", lab.known[1])
+	await _picture("33_the_hut")
+	await _tap("move_down")
+	await _wait(1.2)
+	await _run_to(LAB + 72.0)
+	await _take_lift(0, 73.4, 79.4)
+	_check("the third note, up the tower", lab.known[2] and absf(_height() - 6.0) < 0.1)
+	await _picture("34_the_tower")
+	await _tap("move_down")
+	await _wait(1.0)
+
+
+func _push(button: int) -> void:
+	await _stand_at(LAB + _room.lab.BUTTONS[button])
+	await _tap("use")
+	await _wait(0.7)
+
+
+# The buttons in the order of the notes, the den below, the chest, the way home.
+func _into_the_bunker() -> void:
+	var lab: Node = _room.lab
+	await _push(lab.code[0])
+	await _push(lab.code[1])
+	await _picture("35_the_buttons")
+	await _push(lab.code[2])
+	_check("the buttons open the bunker (%s)" % str(lab.code), lab.open)
+	await _wait(1.0)
+	await _stand_at(LAB + 92.9)
+	await _stand_at(LAB + 94.8)
+	_check("down in the den (%.1f)" % _height(), absf(_height() + 3.5) < 0.1)
+	await _picture("36_the_den")
+	await _stand_at(LAB + 95.6)
+	await _saw_at(1, 97.5, -1.0)
+	await _jump_to(LAB + 98.9)
+	await _jet_over(2)
+	await _run_to(LAB + lab.CHEST)
+	_check("the chest", lab.carrying and _room.deaths == 0)
+	await _wait(1.0)
+	_check("the airship has come for one", _room.home.state == _room.home.Run.WAITING)
+	await _picture("37_the_chest")
+	await _take_lift(1, 104.8, 108.8)
+	_check("up out of the den", absf(_height()) < 0.1)
+	await _run_to(LAB + 110.2)
+	_check("at the airship home", _room.home.within_reach(_room.cat))
+	await _picture("38_the_airship_home")
+	await _tap("use")
+	await _wait(0.1)
+	_check("aboard, with the chest", _room.home.state == _room.home.Run.FLYING)
+	await _wait(_room.home.seconds * 0.3)
+	await _picture("39_flying_home")
+	await _wait(_room.home.seconds * 0.7 + 3.0)
+
+
+# The cat set down on an island, all there as at rest.
+func _set_down(place: Node2D, column: float, height: float) -> void:
+	_release()
+	_main._menu.set("_freeze_left", 0.0)
+	paused = false
+	_room.here = place
+	place.arrive()
+	_room.cat.respawn(place.at(column, height), false)
+
+
+# The cat in the boat, put there.
+func _in_boat(column: float) -> void:
+	var cenote: Node = _room.cenote
+	cenote.boat.leave(_room.cat)
+	cenote.boat.moor(cenote.at(column, 0.0).x)
+	_set_down(cenote, column, 1.6)
+	await _wait(0.4)
+	_check("sat in the boat at %.1f" % column, cenote.boat.aboard)
+
+
+# The water, the stalactites, the gate, the bats.
+func _the_dangers_of_the_cenote() -> void:
+	await _start()
+	_set_down(_room.cenote, 14.0, 1.6)    # no boat under
+	await _wait(1.5)
+	_check("out of the boat, the water takes one", _room.deaths == 1)
+	await _start()
+	await _in_boat(16.0)
+	await _wait(5.0)
+	_check("a stalactite, waited under, falls on one", _room.deaths == 1)
 	await _wait(2.0)
-	_check("with the chest: done", _room.done and _main._finished)
-	_check("nothing drowned, nothing caught (%d)" % _room.deaths, _room.deaths == 0)
-	await _picture("40_done")
+	_check("after it the boat waits at the last landing (at %.1f)" % _boat(), absf(_boat() - 5.9) < 0.2
+		and _room.cat.is_on_floor())
+	await _start()
+	await _in_boat(40.0)
+	Input.action_press("move_right")
+	await _wait(3.0)
+	_release()
+	_check("the gate stops the boat (at %.1f)" % _boat(), _boat() < 42.7 and _room.deaths == 0)
+	for duck: bool in [false, true]:
+		await _start()
+		_set_down(_room.cenote, 2.0, 1.7)
+		_room.cenote._open_gate()
+		await _wait(1.5)
+		await _in_boat(44.6)
+		await _row_to(56.0, duck)
+		if duck:
+			_check("ducked, one passes under them", _room.deaths == 0 and _boat() > 54.0)
+		else:
+			_check("sat up, the bats get one", _room.deaths == 1)
+
+
+# Seven bananas buy nothing, and what is picked up is kept.
+func _the_bananas() -> void:
+	await _start()
+	var village: Node = _room.village
+	for i in 7:
+		village.taken[i] = true
+	_set_down(village, 93.5, 0.0)
+	await _wait(0.3)
+	await _run_to(VILLAGE + village.CHIEF)
+	_check("seven bananas buy nothing", not village.found)
+	_set_down(village, 21.0, -1.5)    # into the water
+	await _wait(2.5)
+	_check("drowned, the bananas are kept", _room.deaths == 1 and village.count() == 7)
+
+
+# The spikes, the bat of the crypt, the gate that only the lever lifts.
+func _the_dangers_of_the_temple() -> void:
+	await _start()
+	_set_down(_room.village, 70.2, 0.0)
+	await _wait(3.5)
+	_check("the spikes prick", _room.deaths == 1)
+	await _start()
+	_set_down(_room.village, 77.4, -3.2)
+	await _wait(2.6)
+	_check("the bat of the crypt bites", _room.deaths == 1)
+	await _start()
+	_set_down(_room.village, 88.9, 0.0)
+	Input.action_press("move_right")
+	await _wait(1.5)
+	Input.action_press("jump")
+	await _wait(1.0)
+	_release()
+	_check("the stone gate is shut without its lever (at %.1f)" % (_column() - VILLAGE),
+		_column() < VILLAGE + 90.0)
+
+
+# Steam, saw, ravine; the lock; and the chest, once had, is kept.
+func _the_dangers_of_the_professor() -> void:
+	await _start()
+	_set_down(_room.lab, 12.0, 1.0)
+	await _wait(3.5)
+	_check("steam scalds", _room.deaths == 1)
+	await _start()
+	_set_down(_room.lab, 32.5, 0.0)
+	await _wait(2.5)
+	_check("the saw cuts", _room.deaths == 1)
+	await _start()
+	_set_down(_room.lab, 47.0, 4.0)
+	await _wait(2.0)
+	_check("the ravine kills", _room.deaths == 1)
+
+	await _start()
+	var lab: Node = _room.lab
+	_set_down(lab, 80.0, 0.0)
+	await _wait(0.3)
+	await _push(lab.code[0])
+	_check("without the notes the buttons do nothing", lab.pushed == 0 and not lab.open)
+	Input.action_press("move_right")
+	await _wait(1.5)
+	Input.action_press("jump")
+	await _wait(1.0)
+	_release()
+	_check("the door holds (at %.1f)" % (_column() - LAB), _column() < LAB + 90.0)
+	for i in 3:
+		lab.known[i] = true
+	await _push(lab.code[0])
+	await _push(lab.code[2])
+	_check("a wrong button, and it all comes up again", lab.pushed == 0 and not lab.open)
+
+	_set_down(lab, 102.0, -3.5)
+	await _wait(0.2)
+	await _stand_at(LAB + lab.CHEST)
+	_set_down(lab, 101.0, -3.5)
+	await _wait(3.5)
+	_check("scalded on the way out, the chest is kept", _room.deaths >= 1 and lab.carrying
+		and _room.home.state == _room.home.Run.WAITING)
 
 
 # Without the key the cabin stays shut; what was picked up is kept after a death.
@@ -220,6 +777,22 @@ func _the_ship_cannon() -> void:
 	print("       cannon: %s" % "; ".join(landings))
 	_check("the cannon gets back with every aim (%d of %d)" % [reached, aims.size()], reached == aims.size())
 	_check("no shot drowns", _room.deaths == 0)
+
+
+# Weak, middle and strong: your own cannon always lands on the wreck's island.
+func _your_cannon() -> void:
+	var landings: PackedStringArray = []
+	var reached := 0
+	var aims := [35.5, 40.0, 45.0, 50.0, 54.5]
+	for aim: float in aims:
+		await _start()
+		await _run_to(14.0)
+		await _fire(1, aim, "")
+		landings.append("%d deg: %.1f" % [aim, _local()])
+		reached += int(_room.deaths == 0 and _room.here == _room.wreck and _room.cat.is_on_floor())
+	print("       your cannon: %s" % "; ".join(landings))
+	_check("your cannon reaches the wreck with every aim (%d of %d)" % [reached, aims.size()],
+		reached == aims.size())
 
 
 # Running into a crab loses; a careful cat jumps over it, both ways.
@@ -281,6 +854,12 @@ func _no_way_round() -> void:
 		stuck += int(side < 0 and _height() > 2.1)
 	_check("off the roof to the west and down", stuck == 0)
 
+	var past := func() -> bool: return _local() > 57.6
+	hits = 0
+	for spot: Array in [[54.0, 5.0], [56.8, 5.0], [46.0, 9.6], [43.9, 8.1]]:
+		hits += await _try(spot[0], spot[1], 1, past)
+	_check("no way to the cart but through the cabin (%d ways round)" % hits, hits == 0)
+
 	var nest := func() -> bool: return _room.cat.is_on_floor() and _height() > 8.0
 	hits = 0
 	for spot: Array in [[31.0, 3.7], [32.8, 3.7], [30.0, 2.0], [44.0, 2.0], [46.0, 2.0]]:
@@ -333,125 +912,8 @@ func _leap(takeoff: float, land: float) -> void:
 	await _jump_to(WRECK + land)
 
 
-# From the deck of the ship: the wheel, the island on the chart, and there.
-func _sail(index: int) -> void:
-	await _run_to(13.3)
-	await _tap("use")
-	await _wait(0.2)
-	for i in 4:
-		if _room.chart.selected == index:
-			break
-		await _tap("move_right")
-		await _wait(0.1)
-	await _picture("02_chart_to_%d" % index)
-	await _tap("use")
-	await _wait(1.5)
-	_check("sailed to island %d" % index, _room.here == _room.places[index + 1]
-		and _room.cat.is_on_floor())
-
-
-# Waits for the tide to be freshly out.
-func _low_tide() -> void:
-	var grotto: Node = _room.grotto
-	for i in 1200:
-		if fposmod(grotto.tide, grotto.ROUND) < 0.5:
-			return
-		await physics_frame
-
-
-# Waits till a run along the floor, to `column` of the grotto, meets no bat.
-func _no_bat(column: float) -> void:
-	var from: float = _room.cat.position.x
-	var way := signf((GROTTO + column) * T - from)
-	var long := absf((GROTTO + column) * T - from)
-	for i in 600:
-		var clear := true
-		var t := 0.0
-		while clear and t < long / 380.0 + 0.25:
-			var gone := 1300.0 * t * t if t < 0.146 else 27.7 + 380.0 * (t - 0.146)
-			var body := Rect2(from + way * minf(gone, long) - 34, _room.cat.position.y - 80, 68, 80)
-			for bat: Node2D in _room.grotto.bats:
-				var spot: Vector2 = bat.spot_at(t)
-				clear = clear and not Rect2(spot + bat.BODY.position, bat.BODY.size).intersects(body)
-			t += 1.0 / 60.0
-		if clear:
-			break
-		await physics_frame
-	await _run_to(GROTTO + column)
-
-
-# Waits till a full jump from here, going east, meets no bat.
-func _jump_past_bats(column: float) -> void:
-	for i in 600:
-		var clear := true
-		for frame in 48:
-			var t := frame / 60.0
-			var feet: Vector2 = _room.cat.position + Vector2(380.0 * maxf(t - 0.07, 0.0),
-				minf(-950.0 * t + 1200.0 * t * t, 0.0))
-			var body := Rect2(feet + Vector2(-34, -80), Vector2(68, 80))
-			for bat: Node2D in _room.grotto.bats:
-				var spot: Vector2 = bat.spot_at(t)
-				clear = clear and not Rect2(spot + bat.BODY.position, bat.BODY.size).intersects(body)
-		if clear:
-			break
-		await physics_frame
-	await _jump_to(GROTTO + column)
-
-
-# Rock to rock at low tide, the log up to the ledge, the piece, the crack.
-func _through_the_grotto() -> void:
-	await _picture("20_the_grotto")
-	await _low_tide()
-	await _run_to(GROTTO + 7.4)
-	await _no_bat(11.2)
-	await _jump_to(GROTTO + 13.5)
-	_check("on the first rock", absf(_height() - 1.7) < 0.1)
-	await _low_tide()
-	await _run_to(GROTTO + 17.4)
-	await _no_bat(22.2)
-	await _jump_to(GROTTO + 24.5)
-	_check("on the second rock", absf(_height() - 1.7) < 0.1)
-	await _low_tide()
-	await _run_to(GROTTO + 27.5)
-	await _no_bat(30.7)
-	await _no_bat(34.2)
-	await _jump_to(GROTTO + 36.5)
-	_check("on the third rock", absf(_height() - 1.7) < 0.1)
-	await _low_tide()
-	await _run_to(GROTTO + 39.0)
-	await _jump_to(GROTTO + 41.3)
-	_check("on the log", absf(_height() - 0.4) < 0.15)
-	await _run_to(GROTTO + 42.2)
-	for i in 900:
-		if _room.grotto.water_at() >= _room.grotto.FLOOD:
-			break
-		await physics_frame
-	await _wait(0.2)
-	_check("the tide lifts the log (%.2f)" % _height(), absf(_height() - 1.4) < 0.15)
-	await _picture("21_on_the_tide")
-	await _jump_to(GROTTO + 44.8)
-	_check("up on the ledge", absf(_height() - 3.1) < 0.1)
-	await _jump_past_bats(49.4)
-	await _run_to(GROTTO + 50.3)
-	_check("the piece of the grotto", _room.grotto.found)
-	await _picture("22_the_ledge")
-	await _run_to(GROTTO + 53.8)
-	_check("at the crack", _room.grotto.at_crack())
-	await _tap("use")
-	await _wait(1.5)
-	_check("out of the grotto, aboard", _room.here == _room.ship)
-
-
 func _took(index: int) -> void:
 	_check("banana %d (%d in the bag)" % [index + 1, _room.village.count()], _room.village.taken[index])
-
-
-# Walking over the crab's sand till the banana is had.
-func _fetch_by_the_crab() -> void:
-	for i in 8:
-		if _room.village.taken[3]:
-			return
-		await _run_to(VILLAGE + (23.0 if _column() > VILLAGE + 27.0 else 30.0))    # short of the spring
 
 
 # Waits till the swinging board is at that end of its way.
@@ -488,169 +950,6 @@ func _jump_onto_board() -> void:
 	_check("on the swinging board (%.1f up)" % _height(), _height() > 3.9)
 
 
-# Every banana, the chief, and the boat.
-func _round_the_village() -> void:
-	await _picture("23_the_village")
-	await _run_to(VILLAGE + 6.4)
-	_check("the chief wants bananas first", not _room.village.found)
-	await _jump_to(VILLAGE + 9.3)
-	_took(0)
-	await _run_to(VILLAGE + 11.6)
-	await _jump_to(VILLAGE + 14.0)
-	await _jump_to(VILLAGE + 17.0)
-	_took(1)
-	await _run_to(VILLAGE + 17.5)    # the board comes by over the end of the bough
-	await _board_at(true)
-	await _jump_onto_board()
-	await _picture("24_on_the_swing")
-	await _board_at(false)
-	await _jump_to(VILLAGE + 25.8)
-	_took(7)
-	await _picture("25_the_high_nest")
-	await _tap("move_down")
-	await _wait(0.75)    # no standing about: the crab is below
-	await _run_to(VILLAGE + 22.4)
-	await _jump_to(VILLAGE + 19.0)
-	await _run_to(VILLAGE + 19.6)
-	await _jump_to(VILLAGE + 23.0)
-	_took(2)
-	await _fetch_by_the_crab()
-	_took(3)
-	await _run_to(VILLAGE + 30.2)
-	Input.action_press("move_right")
-	for i in 120:
-		await physics_frame
-		if _column() > VILLAGE + 33.6:
-			break
-	_release()
-	await _wait(0.8)
-	_check("thrown up by the spring (%.1f up)" % _height(), absf(_height() - 4.6) < 0.1)
-	_took(4)
-	await _picture("26_the_perch")
-	await _run_to(VILLAGE + 37.4)
-	await _run_to(VILLAGE + 37.6)
-	_took(5)
-	await _past(0, VILLAGE + 42.0, 1.0)
-	await _jump_to(VILLAGE + 43.4)
-	await _jump_to(VILLAGE + 45.4)
-	_check("on the yard of the vines", absf(_height() - 3.7) < 0.1)
-	await _catch(0, 1.0, VILLAGE + 46.5)
-	await _swing_on(1.0, 1)
-	await _swing_on(1.0)
-	await _run_to(VILLAGE + 55.0)
-	_took(6)
-	_check("all eight", _room.village.count() == 8)
-	await _picture("27_eight_bananas")
-	await _tap("move_down")
-	await _wait(1.5)
-	await _past(0, VILLAGE + 36.4, -1.0)
-	await _jump_to(VILLAGE + 33.0)
-	await _run_to(VILLAGE + 22.4)
-	await _jump_to(VILLAGE + 19.0)
-	await _run_to(VILLAGE + 6.4)
-	_check("the chief pays", _room.village.found)
-	await _picture("28_the_chief")
-	await _run_to(VILLAGE + 1.6)
-	await _tap("use")
-	await _wait(1.5)
-	_check("out of the village, aboard", _room.here == _room.ship)
-
-
-# Waits till a geyser stays down for `seconds`.
-func _geyser_down(index: int, seconds := 0.75) -> void:
-	for i in 600:
-		var clear := true
-		for frame in int(seconds * 60):
-			clear = clear and _room.volcano.geyser_at(index, frame / 60.0) != 2
-		if clear:
-			return
-		await physics_frame
-
-
-# Up to the chest, and back to the boat with the dragon behind.
-func _up_the_volcano() -> void:
-	await _picture("30_the_volcano")
-	for index in 3:
-		await _run_to(VOLCANO + 5.55 + 6.0 * index)
-		await _geyser_down(index)
-		await _jump_to(VOLCANO + 9.0 + 6.0 * index)
-	await _picture("31_over_the_geysers")
-	await _run_to(VOLCANO + 37.5)
-	_check("up the steps", absf(_height() - 4.5) < 0.1)
-	await _geyser_down(3)
-	await _jump_to(VOLCANO + 41.0)
-	for i in 600:
-		var dry := true
-		for frame in 70:
-			dry = dry and not _room.volcano.falling(frame / 60.0)
-		if dry:
-			break
-		await physics_frame
-	await _picture("32_the_fall")
-	await _run_to(VOLCANO + 44.6)
-	await _run_to(VOLCANO + 52.6)
-	_check("on the rim", absf(_height() - 6.5) < 0.1 and not _room.volcano.carrying)
-	await _picture("33_the_dragon_asleep")
-	await _run_to(VOLCANO + 54.8)
-	_check("the chest, and the dragon wakes", _room.volcano.carrying)
-	await _picture("34_it_wakes")
-	await _run_to(VOLCANO + 40.45)
-	await _picture("35_the_chase")
-	await _geyser_down(3)
-	await _jump_to(VOLCANO + 37.0)
-	for index in [2, 1, 0]:
-		await _run_to(VOLCANO + 8.45 + 6.0 * index)
-		await _geyser_down(index)
-		await _jump_to(VOLCANO + 5.0 + 6.0 * index)
-	await _picture("36_nearly_there")
-	await _run_to(VOLCANO + 1.2)
-	await _wait(1.5)
-	_check("aboard with the chest", _room.here == _room.ship and _room.volcano.carrying)
-
-
-# The cat set down on an island, all there as at rest.
-func _set_down(place: Node2D, column: float, height: float) -> void:
-	_release()
-	_main._menu.set("_freeze_left", 0.0)
-	paused = false
-	_room.here = place
-	place.arrive()
-	_room.cat.respawn(place.at(column, height), false)
-
-
-# The floor drowns, the rocks do not; a bat kills; the ledge takes the tide.
-func _the_tide() -> void:
-	await _start()
-	_set_down(_room.grotto, 7.0, 0.0)
-	await _wait(6.5)
-	_check("on the floor, the tide drowns", _room.deaths == 1)
-	await _start()
-	_set_down(_room.grotto, 13.5, 1.7)
-	await _wait(12.0)
-	_check("on a rock, it does not", _room.deaths == 0)
-	await _low_tide()
-	_set_down(_room.grotto, 7.0, 0.0)
-	Input.action_press("move_right")
-	for i in 40:
-		await physics_frame
-	_release()
-	for i in 180:    # under it, till it comes down
-		await physics_frame
-		if _room.deaths > 0:
-			break
-	_check("a bat kills (at %.1f)" % (_column() - GROTTO), _room.deaths == 1)
-	await _start()
-	var ledge := func() -> bool: return _room.cat.is_on_floor() and _height() > 3.0
-	var hits := 0
-	_room.grotto.bats.clear()
-	for spot: Array in [[37.6, 1.7], [39.5, 0.0], [42.4, 0.4], [43.0, 0.0], [46.0, 0.0]]:
-		for side: int in [-1, 1]:
-			_set_down(_room.grotto, spot[0], spot[1])
-			await _wait(0.1)
-			hits += await _jump_and_see(side, ledge)
-	_check("the ledge is out of reach with the tide out (%d ways up)" % hits, hits == 0)
-
-
 func _jump_and_see(side: float, there: Callable) -> int:
 	Input.action_press("move_right" if side > 0 else "move_left")
 	Input.action_press("jump")
@@ -666,62 +965,6 @@ func _jump_and_see(side: float, there: Callable) -> int:
 	return hit
 
 
-# Seven bananas buy nothing, and what is picked up is kept.
-func _the_bananas() -> void:
-	await _start()
-	var village: Node = _room.village
-	for i in 7:
-		village.taken[i] = true
-	_set_down(village, 4.0, 0.0)
-	await _wait(0.3)
-	await _run_to(VILLAGE + 6.4)
-	_check("seven bananas buy nothing", not village.found)
-	_set_down(village, 21.0, -1.5)    # into the water
-	await _wait(2.5)
-	_check("drowned, the bananas are kept", _room.deaths == 1 and village.count() == 7)
-
-
-# Geysers, the fall, the lava, the dragon: and after it, all is as before.
-func _the_dangers_of_the_volcano() -> void:
-	await _start()
-	var volcano: Node = _room.volcano
-	_set_down(volcano, 5.6, 0.0)
-	for i in 600:
-		if volcano.geyser_at(0) == 2:
-			break
-		await physics_frame
-	Input.action_press("move_right")
-	Input.action_press("jump")
-	for i in 60:
-		await physics_frame
-		if _room.deaths > 0:
-			break
-	_release()
-	_check("a geyser burns", _room.deaths == 1)
-	await _start()
-	_set_down(_room.volcano, 43.0, 4.5)
-	await _wait(3.5)
-	_check("the falling lava burns", _room.deaths == 1)
-	await _start()
-	_set_down(_room.volcano, 39.0, 3.0)
-	await _wait(1.5)
-	_check("the pool of lava kills", _room.deaths == 1)
-	await _start()
-	volcano = _room.volcano
-	_set_down(volcano, 52.0, 6.5)
-	await _wait(0.3)
-	await _run_to(VOLCANO + 54.8)
-	_check("the chest taken", volcano.carrying)
-	for i in 600:
-		await physics_frame
-		if _room.deaths > 0:
-			break
-	_check("standing there, the dragon gets one", _room.deaths == 1)
-	await _wait(2.5)
-	_check("the chest is back, the dragon asleep, and one is before them (at %.1f)" % (_column() - VOLCANO),
-		not volcano.carrying and _column() < VOLCANO + 53.5 and absf(_height() - 6.5) < 0.1)
-
-
 func _trace() -> void:
 	var room := _room
 	var seen := 0
@@ -729,5 +972,14 @@ func _trace() -> void:
 		if room.deaths > seen:
 			seen = room.deaths
 			var spot: Vector2 = room.cat.position
-			print("       DEATH %d on %s at %.2f, %.2f v %s" % [seen, room.here.get_script().get_global_name(), spot.x / T - room.here.origin, (624 - spot.y) / T, room.cat.velocity])
+			print("       DEATH %d on %s at %.2f, %.2f v %s" % [seen, room.here.get_script().get_global_name(),
+				spot.x / T - room.here.origin, (624 - spot.y) / T, room.cat.velocity])
 		await physics_frame
+
+
+# A key pressed between two physics frames is lost: one is waited for.
+func _picture(name: String) -> void:
+	if _shots.is_empty():
+		return
+	await super(name)
+	await physics_frame

@@ -24,9 +24,10 @@ static func text(toward: float) -> String:
 	return "\\".repeat(SLOPE_CELLS) + flat + "/".repeat(SLOPE_CELLS) + "--"
 
 
-func _init(toward: float) -> void:
+## `rails` and `tiles`, for another line: see level 12.
+func _init(toward: float, rails := "", tiles := LENGTH) -> void:
 	way = toward
-	super(text(toward), SPEED, 0.0, LENGTH * T)
+	super(text(toward) if rails.is_empty() else rails, SPEED, 0.0, tiles * T)
 	seat = 30.0
 	scale.x = toward    # the track, the coins and the cart, mirrored
 

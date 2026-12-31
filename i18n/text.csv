@@ -137,33 +137,34 @@ ISLES_LIANA,Space: jump off   Down: let go,Espace : sauter   Bas : lâcher,空�
 ISLES_CART,Up: take the cart,Haut : prendre le wagonnet,上：坐矿车,Arriba: subir a la vagoneta
 ISLES_GO,"Space: go, then hop!  Down: duck","Espace : partez, puis sautez !  Bas : se baisser",空格：出发，之后跳跃！下：低头,"Espacio: ¡en marcha y a saltar!  Abajo: agacharse"
 HELP_QUEST,Up: use,Haut : utiliser,上：使用,Arriba: usar
-QUEST_START,Take the wheel: find the captain's map!,Prenez la barre : trouvez la carte !,掌舵去寻找船长的地图！,¡Toma el timón y busca el mapa!
-QUEST_HELM,Up: take the wheel,Haut : prendre la barre,上：掌舵,Arriba: tomar el timón
-QUEST_CHART_TITLE,The sea chart,La carte marine,航海图,La carta náutica
-QUEST_CHART_HINT,Left / Right: choose     Up: sail     Down: stay,Gauche / Droite : choisir     Haut : naviguer     Bas : rester,左右：选择     上：起航     下：留下,Izquierda / Derecha: elegir     Arriba: zarpar     Abajo: quedarse
-QUEST_WRECK,The wreck,L'épave,沉船,El naufragio
-QUEST_GROTTO,The bat grotto,La grotte aux chauves-souris,蝙蝠洞,La gruta de los murciélagos
-QUEST_VILLAGE,The monkey village,Le village des singes,猴子村,La aldea de los monos
-QUEST_VOLCANO,The volcano,Le volcan,火山,El volcán
-QUEST_FOUND,Map piece found,Morceau trouvé,地图碎片已找到,Trozo encontrado
+QUEST_START,Climb into the cannon: off to the wreck!,Entrez dans le canon : cap sur l'épave !,钻进大炮，飞向沉船！,¡Al cañón: rumbo al naufragio!
 QUEST_ARRIVE_WRECK,A wreck! The map is in its cabin.,Une épave ! La carte est dans sa cabine.,一艘沉船！地图在船长室里。,¡Un naufragio! El mapa está en el camarote.
 QUEST_LOCKED,Locked! Where is the key?,Fermée à clé ! Où est la clé ?,锁着！钥匙在哪里？,¡Cerrado! ¿Dónde está la llave?
 QUEST_KEY,The key of the cabin!,La clé de la cabine !,船长室的钥匙！,¡La llave del camarote!
 QUEST_OPEN,The cabin is open!,La cabine est ouverte !,船长室打开了！,¡El camarote está abierto!
-QUEST_PIECE,A piece of the map! Back aboard!,Un morceau de carte ! Au navire !,一块地图！快回船上！,¡Un trozo del mapa! ¡A bordo!
-QUEST_ROW,Up: row back to your ship,Haut : rentrer au navire à la rame,上：划船回大船,Arriba: volver remando al barco
-QUEST_NEEDS_MAP,Needs the whole map,Il faut la carte entière,需要完整的地图,Hace falta el mapa entero
-QUEST_ARRIVE_GROTTO,Beware the tide and the bats!,Gare à la marée et aux chauves-souris !,小心潮水和蝙蝠！,¡Cuidado con la marea y los murciélagos!
+QUEST_PIECE,A piece of the map!,Un morceau de carte !,一块地图！,¡Un trozo del mapa!
+QUEST_ARRIVE_GROTTO,A cenote! Take the boat through its grottoes.,Un cénote ! Traversez ses grottes en barque.,天然井！划着小船穿过洞穴。,¡Un cenote! Cruza sus grutas en barca.
 QUEST_ARRIVE_VILLAGE,The village of the monkeys.,Le village des singes.,猴子的村庄。,La aldea de los monos.
-QUEST_ARRIVE_VOLCANO,The treasure is up there...,Le trésor est là-haut…,宝藏就在上面……,El tesoro está allá arriba...
-QUEST_MAP_WHOLE,The map is whole: to the volcano!,La carte est entière : au volcan !,地图完整了：去火山！,¡El mapa está completo: al volcán!
-QUEST_TIDE,The tide! Get up high!,La marée ! Montez vite !,涨潮了！快到高处！,¡La marea! ¡Súbete!
 QUEST_BAT,A bat got you!,Une chauve-souris vous a eu !,被蝙蝠抓到了！,¡Te atrapó un murciélago!
-QUEST_CRACK,Up: out to your boat,Haut : sortir vers la barque,上：出去上船,Arriba: salir a tu barca
 QUEST_CHIEF,The chief wants 8 bananas!,Le chef veut 8 bananes !,首领想要8根香蕉！,¡El jefe quiere 8 plátanos!
 QUEST_BANANAS,Eight bananas! To the chief!,Huit bananes ! Chez le chef !,八根香蕉！去找首领！,¡Ocho plátanos! ¡Al jefe!
-QUEST_GEYSER,The geyser got you!,Le geyser vous a brûlé !,被熔岩喷泉烫到了！,¡Te quemó el géiser!
-QUEST_LAVAFALL,The falling lava!,La lave qui tombe !,熔岩瀑布！,¡La cascada de lava!
-QUEST_CHEST,The chest! The dragon wakes: RUN!,Le coffre ! Le dragon se réveille !,宝箱！龙醒了：快跑！,¡El cofre! ¡El dragón despierta: CORRE!
-QUEST_RUN,Run to your boat!,Courez à la barque !,跑回船上！,¡Corre a tu barca!
-QUEST_DRAGON,The dragon got you!,Le dragon vous a eu !,被龙抓到了！,¡Te atrapó el dragón!
+QUEST_CHEST,The treasure! Out to the airship!,Le trésor ! Au dirigeable !,宝藏！快去飞艇！,¡El tesoro! ¡Al dirigible!
+QUEST_TAXI,Up: take the flying taxi,Haut : prendre le taxi volant,上：乘坐飞行出租车,Arriba: tomar el taxi volador
+QUEST_STEER,Up / Down: steer,Haut / Bas : piloter,上下键：控制方向,Arriba / Abajo: pilotar
+QUEST_LENT,"The chief lends you an airship, at the pier!","Le chef vous prête un dirigeable, au ponton !",首领借给你一艘飞艇，就在码头！,"¡El jefe te presta un dirigible, en el muelle!"
+QUEST_AIRSHIP,Up: board the airship,Haut : monter dans le dirigeable,上：登上飞艇,Arriba: subir al dirigible
+QUEST_HOME,Home with the treasure!,Au port avec le trésor !,带着宝藏回家！,¡A casa con el tesoro!
+QUEST_BOAT,Left / Right: row   Down: duck   Space: jump out,Gauche / Droite : ramer   Bas : se baisser   Espace : sauter,左右：划船   下：低头   空格：跳出,Izquierda / Derecha: remar   Abajo: agacharse   Espacio: saltar
+QUEST_GATE,"The gate is shut: find its lever, up there.",La grille est fermée : son levier est là-haut.,闸门关着：拉杆在上面。,La reja está cerrada: la palanca está arriba.
+QUEST_GATE_UP,The way is open!,Le passage est ouvert !,路开了！,¡El paso está abierto!
+QUEST_DUCK,Down: duck under the bats,Bas : passer sous les chauves-souris,下：低头躲过蝙蝠,Abajo: agáchate bajo los murciélagos
+QUEST_STALACTITE,A falling stalactite!,Une stalactite !,钟乳石掉下来了！,¡Una estalactita!
+QUEST_SPIKES,Spikes!,Des pointes !,尖刺！,¡Pinchos!
+QUEST_ARRIVE_LAB,The professor's island. His notes open his bunker.,L'île du professeur. Ses notes ouvrent son bunker.,教授的岛。他的笔记能打开地堡。,La isla del profesor. Sus notas abren su búnker.
+QUEST_NOTE,A note of the professor! One colour of his lock.,Une note du professeur ! Une couleur de sa serrure.,教授的笔记！密码锁的一个颜色。,¡Una nota del profesor! Un color de su cerradura.
+QUEST_NEEDS_NOTES,Which order? Find his three notes first.,Dans quel ordre ? Trouvez d'abord ses trois notes.,什么顺序？先找到他的三张笔记。,¿En qué orden? Busca primero sus tres notas.
+QUEST_PUSH,Up: push the button,Haut : appuyer sur le bouton,上：按下按钮,Arriba: pulsar el botón
+QUEST_WRONG,Wrong order! Start again.,Mauvais ordre ! Recommencez.,顺序错了！重新来。,¡Orden equivocado! Empieza de nuevo.
+QUEST_DOOR,The bunker opens!,Le bunker s'ouvre !,地堡打开了！,¡El búnker se abre!
+QUEST_STEAM,Scalding steam!,De la vapeur brûlante !,好烫的蒸汽！,¡Vapor ardiendo!
+QUEST_SAW,The saw!,La scie !,电锯！,¡La sierra!

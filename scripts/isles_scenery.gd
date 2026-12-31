@@ -125,6 +125,83 @@ static func palm(parent: Node2D, foot: Vector2, tall: float) -> void:
 
 
 ## A pole with the skull and bones.
+## A thick jungle behind everything, between two places of the world: far woods,
+## trunks with their leaves, vines, and undergrowth at the foot.
+static func jungle(parent: Node2D, from_x: float, to_x: float, seed_value: int) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	var far := Node2D.new()
+	far.z_index = -12
+	var woods := Art.tex("jungle/far_2")
+	far.draw.connect(func() -> void:
+		# The picture is cut off flat at its top and its sides: it fades out there.
+		var high := 5.5 * T
+		var wide := woods.get_width() * high / woods.get_height()
+		var top := Art.GROUND_Y + 30 - high
+		var soft := minf(2.0 * T, (to_x - from_x) / 3.0)
+		var stops: Array[float] = [from_x + soft, to_x - soft, to_x]
+		var cut := from_x + wide
+		while cut < to_x:
+			stops.append(cut)
+			cut += wide
+		stops.sort()
+		var left := from_x
+		for right: float in stops:
+			if right - left < 0.5:
+				continue
+			var tile := from_x + floorf((left + right - 2.0 * from_x) / 2.0 / wide) * wide
+			var u := Vector2(left - tile, right - tile) / wide
+			var shade: Array[Color] = []
+			for x: float in [left, right]:
+				shade.append(Color(0.5, 0.75, 0.62, clampf(minf(x - from_x, to_x - x) / soft, 0.0, 1.0)))
+			var rows := [0.0, 0.5, 1.0]
+			for row in 2:
+				var from_alpha := 0.0 if row == 0 else 1.0
+				far.draw_polygon(PackedVector2Array([Vector2(left, top + rows[row] * high),
+					Vector2(right, top + rows[row] * high), Vector2(right, top + rows[row + 1] * high),
+					Vector2(left, top + rows[row + 1] * high)]),
+					PackedColorArray([Color(shade[0], shade[0].a * from_alpha), Color(shade[1], shade[1].a * from_alpha),
+						shade[1], shade[0]]),
+					PackedVector2Array([Vector2(u.x, rows[row]), Vector2(u.y, rows[row]),
+						Vector2(u.y, rows[row + 1]), Vector2(u.x, rows[row + 1])]), woods)
+			left = right)
+	parent.add_child(far)
+	var x := from_x + 0.6 * T
+	while x < to_x - 0.4 * T:
+		var tall := random.randf_range(3.6, 6.4) * T
+		var trunk := Art.standing("jungle/trunk_%d" % random.randi_range(1, 2), Vector2.ZERO, 1.0, -11)
+		var size := tall / trunk.texture.get_height()
+		trunk.scale = Vector2(size * 0.75, size)
+		trunk.position = Vector2(x, Art.GROUND_Y - tall / 2.0 + 10)
+		trunk.modulate = Color(0.72, 0.76, 0.68)
+		trunk.flip_h = random.randf() < 0.5
+		parent.add_child(trunk)
+		var crown: String = ["jungle/crown_dark", "jungle/crown_bright", "jungle/leaves_dark",
+			"jungle/palm_1", "jungle/palm_2"][random.randi_range(0, 4)]
+		var leaves := Sprite2D.new()
+		leaves.texture = Art.tex(crown)
+		leaves.position = Vector2(x + random.randf_range(-20, 20), Art.GROUND_Y - tall + 20)
+		leaves.scale = Vector2.ONE * random.randf_range(0.55, 0.9)
+		leaves.z_index = -10
+		leaves.modulate = Color(0.85, 0.9, 0.82)
+		parent.add_child(leaves)
+		if random.randf() < 0.4:
+			var vine := Art.standing("jungle/vine_straight", Vector2.ZERO, 0.5, -9)
+			vine.position = Vector2(x + random.randf_range(-60, 60),
+				leaves.position.y + vine.texture.get_height() * 0.25)
+			parent.add_child(vine)
+		x += random.randf_range(1.5, 2.6) * T
+	x = from_x + 0.3 * T
+	while x < to_x - 0.3 * T:
+		var plant: Array = [["jungle/bush", 0.42], ["jungle/bush_2", 0.4], ["jungle/plant", 0.6],
+			["jungle/ground_leaves", 0.45], ["jungle/flower_1", 0.3], ["jungle/flower_3", 0.28]][random.randi_range(0, 5)]
+		var bush := Art.standing(plant[0], Vector2(x, Art.GROUND_Y + 8),
+			plant[1] * random.randf_range(0.85, 1.25), -5)
+		bush.flip_h = random.randf() < 0.5
+		parent.add_child(bush)
+		x += random.randf_range(0.7, 1.7) * T
+
+
 static func flag(parent: Node2D, foot: Vector2) -> void:
 	var pole := Node2D.new()
 	pole.position = foot

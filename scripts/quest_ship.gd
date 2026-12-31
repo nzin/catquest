@@ -1,17 +1,18 @@
 class_name QuestShip
 extends QuestPlace
-## The cat's own ship, the home of level 12: from its wheel it sails to the
-## islands.
+## The port of level 12: the cat's own ship, where the level starts and ends. The
+## cannon on its deck throws the cat over the water, to the wreck.
 
 const WIDE := 20          # columns: the whole picture of the ship
 const DECK := 1.2         # height of its deck
 const RAIL := 0.717       # of the picture, from its top: where one walks
 const FROM := 5.6         # the deck, in columns
 const TO := 14.8
-const HELM := 13.6
 const ARRIVAL := 9.0
+const CANNON := 14.0
 const COINS := [Vector2(7.0, 1.7), Vector2(8.0, 1.7), Vector2(11.0, 1.7)]
 
+var cannon: CastleParts.Cannon
 var _wheel: Sprite2D
 
 
@@ -27,20 +28,24 @@ func _ready() -> void:
 	add_child(ship)
 	_floor(FROM, TO, DECK, true)
 	_wall(FROM)
-	_wall(TO)
 	_sea_in_front(-6.0, WIDE + 6.0)
 	# The wheel, on its post.
 	var post := Node2D.new()
 	post.z_index = -2
-	var foot := at(HELM, DECK)
+	var foot := at(7.4, DECK)
 	post.draw.connect(func() -> void:
 		post.draw_rect(Rect2(foot + Vector2(-9, -58), Vector2(18, 58)), Color("241407"))
 		post.draw_rect(Rect2(foot + Vector2(-5, -56), Vector2(10, 56)), Color("8a5a2b")))
 	add_child(post)
 	_wheel = _sprite("pirate/wheel", foot + Vector2(0, -70), 0.5, -2)
-	# A barrel of rum and a spare anchor, left about.
-	var rum := Art.standing("pirate/rum", at(6.4, DECK), 0.4, -2)
-	add_child(rum)
+	add_child(Art.standing("pirate/rum", at(6.2, DECK), 0.4, -2))
+	cannon = CastleParts.Cannon.new()
+	cannon.folder = "jungle"
+	cannon.position = at(CANNON, DECK)
+	cannon.speed = 1650.0
+	cannon.low = 35.0
+	cannon.high = 55.0
+	add_child(cannon)
 	_build_coins()
 
 
@@ -52,12 +57,16 @@ func arrival() -> Vector2:
 	return at(ARRIVAL, DECK)
 
 
-func at_helm() -> bool:
-	return cat.is_on_floor() and absf(cat.position.x - at(HELM, DECK).x) < 70
+func step(delta: float) -> void:
+	super(delta)
+	var loaded := cannon.loaded
+	if loaded != null or cat.is_on_floor():
+		cannon.step(cat, delta)
 
 
-func hint() -> String:
-	return "QUEST_HELM" if at_helm() else ""
+func reset() -> void:
+	super()
+	cannon.reset()
 
 
 ## The wheel turns a little, as the sea moves it.

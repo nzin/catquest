@@ -31,16 +31,16 @@ shrink 1100 "$parts/right-mast.png" mast_right
 shrink 380 "$parts/right-mast-lower-sail.png" sail_big
 shrink 240 "$parts/left-mast-top-sail.png" sail_small
 shrink 320 "$parts/front-sail.png" sail_front
-# And whole, small, for the sea chart.
-shrink 240 "$ships/not-pirate-ship.png" chart_wreck
 
-# The other islands: the bat grotto, the monkey village and the volcano.
-dragon="$(echo "$assets"/Animateddragon*)/keyframes/__dragon_01_red"
+# The rides: the pedalled flying taxi (a sheet of 5 by 3 frames) and the airship.
+taxi="$(echo "$assets"/Flyingcontraption2*)/spritesheets"
+airship="$(echo "$assets"/Animatedairship*)/pngs/icons"
+shrink 1440 "$taxi/__flying_contraption_flying.png" taxi
+shrink 800 "$airship/airship_no_roof_no_cannon.png" airship
+
+# The other islands: the monkey village and its temple, and the professor's.
 monkey="$(echo "$assets"/Animated2Dmonkeysprite*)/keyframes"
-lava="$(echo "$assets"/Lavalevel*)"
-rock="$(echo "$assets"/Lavathemed*)/SEPARATED_TILES/black_cooled_lava"
 chest="$(echo "$assets"/Springthemed*)/platformer_props"
-ball="$(echo "$assets"/fireballgame*)/PNGS/keyframes/yellow"
 
 # frames <prefix of the files> <first> <how many> <step> <size> <name in art>
 frames() {
@@ -50,32 +50,50 @@ frames() {
   done
 }
 
-# numbered <prefix of the files, numbered from 01> <how many> <size> <name in art>
-numbered() {
-  local i
-  for ((i = 0; i < $2; i++)); do
-    shrink "$3" "$1$(printf %02d $((i + 1))).png" "$4_$(printf %03d $i)"
-  done
-}
-
-# The dragon: asleep, waking, and flying after the cat breathing fire.
-frames "${dragon}_die_standing_" 4 1 1 640 dragon_sleep
-frames "${dragon}_take_off_" 0 12 1 640 dragon_wake
-frames "${dragon}_fire_flying_" 0 12 2 640 dragon_fly
 # The chief of the monkeys, sitting.
 frames "$monkey/__monkey_crouched_idle_" 0 20 1 240 chief
 shrink 160 "$chest/chest_closed.png" chest
-shrink 160 "$chest/chest_open.png" chest_open
-numbered "$lava/animated_elements/lava_geyser/lava_geyser_head_" 5 240 geyser_head
-numbered "$lava/animated_elements/lava_geyser/lava_geyser_repeating_" 7 200 geyser_body
-numbered "$lava/animated_elements/lavafall/lava_fall_" 10 240 lava_fall
-numbered "$lava/animated_elements/bubble/bubble_" 9 100 bubble
-shrink 1100 "$lava/enviroment_pngs/midground/volcano_01.png" volcano
-for n in 04 07 11; do
-  shrink 420 "$lava/enviroment_pngs/midground/midground_rock_$n.png" "lava_rock_$n"
-done
+
+# The Maya temple behind the village.
+temple="$(echo "$assets"/2dtemple*)/PNGS"
+shrink 1024 "$temple/background/tiling_background.png" temple_wall
+shrink 1024 "$temple/floor/floor_no_crack.png" temple_floor
+shrink 360 "$temple/doors_and_windows/door_not_animated/door_open_no_stairs.png" temple_door
+shrink 360 "$temple/doors_and_windows/door_not_animated/door_open_stairs_up.png" temple_door_up
+shrink 360 "$temple/doors_and_windows/animatable_door_pieces/door.png" temple_gate
+shrink 260 "$temple/doors_and_windows/windows/window.png" temple_window
+shrink 520 "$temple/doors_and_windows/windows/window_beam.png" temple_beam
 for n in 01 02 03; do
-  shrink 128 "$rock/top_edge_$n.png" "rock_top_$n"
-  shrink 128 "$rock/fill_$n.png" "rock_fill_$n"
+  shrink 600 "$temple/foreground/blocks_along_top_$n.png" "temple_lintel_$n"
 done
-numbered "$ball/lavaball_line_x1_" 4 160 fireball
+shrink 460 "$temple/foreground/blocks_along_bottom_statue.png" temple_idol
+shrink 640 "$temple/foreground/complete_pillar.png" temple_pillar
+shrink 460 "$temple/foreground/broken_pillar.png" temple_broken
+for n in 01 02; do
+  shrink 140 "$temple/foreground/spider_web_$n.png" "temple_web_$n"
+done
+shrink 170 "$temple/items/ceiling_spike.png" temple_spike
+for colour in brown green yellow; do
+  shrink 140 "$temple/items/pots/pot_01_$colour.png" "pot_$colour"
+done
+shrink 140 "$temple/items/pots/pot_02_grey.png" pot_grey
+for n in 1 2 3 4 5; do
+  shrink 260 "$temple/items/torch/torch_lit_0$n.png" "torch_$n"
+done
+
+# The professor's island: machines that no longer work, his buttons and notes.
+mine="$(echo "$assets"/Megamine*)/PNGS/props"
+buttons="$(echo "$assets"/animated2dpushbutton*)/PNGS/button_type_1"
+shrink 220 "$mine/winch_machine/winch_machine_wheel.png" wheel_spoked
+shrink 320 "$mine/winch_machine/winch_machine_base.png" winch
+shrink 420 "$mine/bucket_wheel/bucket_wheel.png" bucket_wheel
+shrink 120 "$mine/pulleys/pulley_01.png" pulley_gold
+shrink 120 "$mine/pulleys/pulley_02.png" pulley_rust
+shrink 110 "$mine/rack_and_pinyon_lift/pi"*on.png gear
+shrink 280 "$mine/rack_and_pinyon_lift/container.png" tank
+shrink 160 "$mine/winch_machine/hook.png" crane_hook
+shrink 180 "$chest/sign_post_light_with_paper.png" note
+for colour in red blue green yellow; do
+  shrink 120 "$buttons/button_type_01_${colour}_01.png" "button_${colour}_up"
+  shrink 120 "$buttons/button_type_01_${colour}_02.png" "button_${colour}_down"
+done

@@ -1,11 +1,10 @@
 class_name QuestPlace
 extends Node2D
-## A place of level 12: the ship, or an island it sails to. All of them are in one
-## world, side by side, and the sea chart takes the cat from one to another: see
-## QuestLevel. The node stays at the origin: what it holds is placed in the world.
+## A place of level 12: the port, or an island. All of them are in one world, side
+## by side, with rides from one to the next: see QuestLevel. The node stays at the
+## origin: what it holds is placed in the world.
 
 signal told(key: String)     # something to say on screen
-signal aboard                # the cat leaves for its ship
 signal piece_found           # its piece of the map
 
 const T := Art.TILE
@@ -16,7 +15,6 @@ var wide: int        # in columns
 var crabs: Array[IslesCrab] = []
 var rigging := IslesRigging.new()    # what one swings from, there
 var found := false       # its piece of the map
-var boat := Vector2(-1000, 0)    # left of this column, at this height, one can leave
 var _on_coin: Callable
 var _time := 0.0
 
@@ -37,26 +35,24 @@ func arrival() -> Vector2:
 	return at(1.0, 0.0)
 
 
-## The view stays between these, in pixels.
-func bounds() -> Vector2:
-	return Vector2(origin, origin + wide) * T
+## How far ahead of the cat, in pixels, the view looks.
+func view_lead() -> float:
+	return 0.0
+
+
+## How far down the view may go.
+func lowest_view() -> float:
+	return 360.0
 
 
 ## A frame of the cat being here and on its own.
 func step(delta: float) -> void:
 	for crab in crabs:
 		crab.step(delta, cat, catchable())
-	if at_boat() and cat.state == Cat.Mood.PLAYING and Input.is_action_just_pressed("use"):
-		aboard.emit()
 
 
 func catchable() -> bool:
 	return not cat.held and cat.state == Cat.Mood.PLAYING
-
-
-func at_boat() -> bool:
-	return cat.is_on_floor() and absf(cat.position.y - Art.surface_y(boat.y)) < 6 \
-		and cat.position.x < at(boat.x, 0.0).x
 
 
 ## Has the cat gone where there is no coming back from: the sea, as a rule?
@@ -99,9 +95,7 @@ func reset() -> void:
 
 ## What to say at the top of the screen, as a key, or nothing.
 func hint() -> String:
-	if rigging.hanging != null:
-		return "ISLES_LIANA"
-	return "QUEST_ROW" if at_boat() else ""
+	return "ISLES_LIANA" if rigging.hanging != null else ""
 
 
 ## Its coins: columns of this place and heights.
@@ -121,30 +115,6 @@ func _add_crab(from: float, to: float, height: float, colour: String) -> void:
 	var crab := IslesCrab.new((origin + from) * T, (origin + to) * T, Art.surface_y(height), colour)
 	add_child(crab)
 	crabs.append(crab)
-
-
-## The place to leave from: left of `spot.x`, at height `spot.y`, with the
-## rowing boat drawn up there.
-func _moor(spot: Vector2) -> void:
-	boat = spot
-	var hull := Node2D.new()
-	hull.position = at(maxf(spot.x - 1.2, 0.95), spot.y)
-	hull.z_index = -2
-	hull.draw.connect(func() -> void:
-		var dark := Color("3b220f")
-		var wood := Color("9a5f2c")
-		var outline := PackedVector2Array([Vector2(-84, -46), Vector2(84, -46), Vector2(58, -4),
-			Vector2(38, 2), Vector2(-46, 2), Vector2(-66, -8)])
-		hull.draw_line(Vector2(-18, -52), Vector2(62, -84), dark, 9.0)    # the oar
-		hull.draw_line(Vector2(-18, -52), Vector2(62, -84), Color("c98f4e"), 5.0)
-		hull.draw_colored_polygon(outline, wood)
-		hull.draw_line(Vector2(-76, -29), Vector2(76, -29), dark, 3.0)
-		hull.draw_line(Vector2(-68, -14), Vector2(66, -14), dark, 3.0)
-		outline.append(outline[0])
-		hull.draw_polyline(outline, dark, 5.0, true)
-		hull.draw_rect(Rect2(-90, -54, 180, 11), Color("c98f4e"))
-		hull.draw_rect(Rect2(-90, -54, 180, 11), dark, false, 3.0))
-	add_child(hull)
 
 
 ## Boards to stand on, from one column to another. Solid ones cannot be gone
@@ -227,7 +197,7 @@ func _map_piece(spot: Vector2, part: int) -> Node2D:
 	var treasure := _treasure(spot)
 	var piece := Node2D.new()
 	piece.draw.connect(func() -> void:
-		QuestChart.draw_piece(piece, part, Rect2(-34, -40, 68, 80), true))
+		QuestMap.draw_piece(piece, part, Rect2(-34, -40, 68, 80), true))
 	treasure.add_child(piece)
 	return treasure
 
