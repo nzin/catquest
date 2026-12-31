@@ -2,7 +2,8 @@ class_name IslesLevel
 extends StoryLevel
 ## Level 11, the Pirate Isles: builds them and runs it. Four islands, and to each
 ## thing of the pirates' one way only, to be found out:
-## - the cutlass, on a ledge behind the start: two jumps;
+## - the cutlass, in a crow's nest seen from the start: from the treetops only,
+##   by the springboard of the first hut and then west, board by board;
 ## - the ship's wheel, on the second island, behind a cliff: the lianas from the
 ##   jetty to the hut, then its cannon;
 ## - the hook, on the third island: only the cart goes there, under the sea;
@@ -14,6 +15,8 @@ extends StoryLevel
 ## jumps off, Down lets go. Monkeys hang in the trees and throw coconuts and, at
 ## the port, exploding bananas: being hit loses. All of it is one world. The
 ## treetops full of coins are reached by the springboard of the first hut only.
+## Two crabs walk the sand, away from the monkeys (see IslesCrab): jump over them,
+## or on them to see them see stars.
 ## The islands are the same in every game. `make isles` starts there.
 
 const T := Art.TILE
@@ -37,13 +40,13 @@ const LANDS := [
 ]
 ## The lianas: column and height they are tied at, length, and when in the swing.
 const LIANAS := [
-	[43.0, 6.6, 4.0, 0.0], [40.8, 7.8, 4.0, 0.0],       # from the jetty up to the first hut
+	[43.0, 6.6, 4.3, 0.0], [40.8, 7.8, 4.0, 0.0],       # from the jetty up to the first hut
 	[83.0, 8.8, 3.8, 0.0], [79.8, 9.6, 3.8, PI],       # from the ledge up to the second
 	[27.2, 10.66, 3.8, 0.0],                           # in the treetops, for fun
 ]
 ## The boughs they hang from: column and height of one end, then of the other.
 const BOUGHS := [[39.4, 8.56, 44.2, 5.95], [78.4, 9.95, 84.4, 8.45],
-	[11.0, 10.2, 34.2, 10.8]]     # the long one of the treetops
+	[3.0, 9.99, 34.2, 10.8]]      # the long one of the treetops
 ## The huts: their deck, from, to and height. The first is out of reach of the
 ## hill and its ledge.
 const HUTS := [Vector3(35.8, 40.0, 4.4), Vector3(73.4, 77.6, 6.0)]
@@ -59,7 +62,8 @@ const BRANCH := 4.5      # how far above the ground they hang: no jumping to the
 ## long bough (from, to, height), a swinging platform and two springboards. The
 ## one way up is the springboard on the first hut's deck, so they are all too high
 ## to be jumped to from the ground; from there the way goes west and down.
-const HUNG := [Vector3(12.4, 14.4, 4.0), Vector3(20.8, 23.0, 6.0), Vector3(29.8, 32.8, 7.2)]
+const HUNG := [Vector3(12.4, 14.4, 4.0), Vector3(20.8, 23.0, 6.0), Vector3(29.8, 32.8, 7.2),
+	Vector3(8.8, 10.4, 4.0), Vector3(4.4, 6.4, 4.4)]    # on to the crow's nest, the last
 const SWINGING := {"kind": "swing", "anchor": {"x": 17.6, "y": 10.36}, "length": 5.3,
 	"arc": 0.4, "period": 3.6, "phase": 0.0, "w": 2.0}
 const BOUNCE := Vector2(22.3, 6.0)
@@ -67,13 +71,16 @@ const HUT_SPRING := Vector2(36.4, 4.4)
 const TREE_COINS := [Vector2(36.4, 6.4), Vector2(36.4, 7.6), Vector2(36.4, 8.8),
 	Vector2(32.0, 7.8), Vector2(31.2, 7.8), Vector2(30.4, 7.8), Vector2(24.2, 7.2),
 	Vector2(22.3, 8.2), Vector2(22.3, 9.4), Vector2(22.3, 10.6), Vector2(19.3, 6.3),
-	Vector2(17.6, 5.9), Vector2(15.9, 6.3), Vector2(13.9, 4.6), Vector2(12.9, 4.6)]
+	Vector2(17.6, 5.9), Vector2(15.9, 6.3), Vector2(13.9, 4.6), Vector2(12.9, 4.6),
+	Vector2(10.0, 4.6), Vector2(9.2, 4.6)]
 const HANG := 48.0                  # from the cat's paws up to what it hangs by
 const LEAP := Vector2(320, -760)    # off a liana, before the speed of its swing
 const SPAWN := 2.5
-## Higher floors of planks: from, to, height. The first two climb to the cutlass.
-const LEDGES := [Vector3(3.6, 5.2, 1.7), Vector3(0.4, 2.6, 3.4), Vector3(84.5, 86.5, 3.5),
-	Vector3(107.0, 109.0, 3.5)]
+## Higher floors of planks: from, to, height.
+const LEDGES := [Vector3(84.5, 86.5, 3.5), Vector3(107.0, 109.0, 3.5)]
+## The crabs: the stretch each walks, from and to, the height of its ground, and
+## its colour.
+const CRABS := [[7.0, 12.5, 0, "red"], [89.6, 91.4, 0, "blue"]]
 const PORT := Vector2i(116, 121)    # the planks out to the ship
 const SHIP_AT := 120.6             # its left end
 const SAIL_SECONDS := 2.5          # from casting off to the end
@@ -90,14 +97,14 @@ const MOUTH := 15.5          # the station of the cart, on the first island
 const EXIT := MOUTH + IslesRide.LENGTH    # and on the second
 ## What is to be found: its picture, which also names it, and where.
 const TREASURES := [
-	["cutlass", Vector2(1.4, 4.2)],       # first island, behind the start
+	["cutlass", Vector2(5.1, 5.2)],       # first island, up in the crow's nest
 	["wheel", Vector2(60.0, 1.0)],        # second, past the coconuts
 	["spyglass", Vector2(74.6, 6.75)],    # third, in the hut
 	["hook", Vector2(70.2, 1.0)],         # third, by the cart's way
 	["anchor", Vector2(108.0, 4.4)],      # by the port
 ]
 ## The coins of the islands; there are more in the treetops and in the tunnel.
-const LAND_COINS := [Vector2(4.0, 2.3), Vector2(4.8, 2.3), Vector2(8.0, 0.5),
+const LAND_COINS := [Vector2(8.0, 0.5),
 	Vector2(9.0, 0.5), Vector2(10.0, 0.5), Vector2(23.0, 1.5), Vector2(26.0, 2.5),
 	Vector2(29.0, 3.5), Vector2(30.0, 3.5), Vector2(40.0, 0.5), Vector2(41.5, 0.5),
 	Vector2(43.0, 0.5), Vector2(38.4, 4.9), Vector2(46.5, 6.5), Vector2(47.5, 6.5),
@@ -122,6 +129,7 @@ var lianas: Array[IslesLiana] = []
 var swinging: CastleParts.Mover    # in the treetops
 var hanging: IslesLiana         # the one the cat hangs from
 var monkeys: Array[IslesMonkey] = []
+var crabs: Array[IslesCrab] = []
 var cannons: Array[CastleParts.Cannon] = []
 var deaths := 0
 var done := false
@@ -197,6 +205,7 @@ func _ready() -> void:
 	_build_cannons()
 	_build_port()
 	_build_monkeys()
+	_build_crabs()
 	_build_things()
 	_park(1.0)
 	_build_hud()
@@ -237,6 +246,7 @@ func _physics_process(delta: float) -> void:
 	elif not riding:    # the cart sees to the ride
 		_step_land(delta)
 	_step_monkeys(delta)
+	_step_crabs(delta)
 	_show_texts()
 
 
@@ -372,7 +382,15 @@ func _step_monkeys(delta: float) -> void:
 		monkey.step(delta, cat, catchable)
 
 
-## The last firm floor away from the monkeys is where to come back to. Low over
+# Stomped on even just after coming back: only what hurts waits then.
+func _step_crabs(delta: float) -> void:
+	var catchable := not riding and sailing == 0.0 and not cat.held and hanging == null \
+		and cat.state == Cat.Mood.PLAYING
+	for crab in crabs:
+		crab.step(delta, cat, catchable)
+
+
+## The last firm floor away from the monkeys and the crabs is where to come back to. Low over
 ## the water only the jetty is firm: not an edge of the land, where the cat may
 ## hang half over, nor the log.
 func checkpoint(at: Vector2, current: Vector2) -> Vector2:
@@ -383,6 +401,8 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 	if height_at(column) == LevelPlan.GAP and at.y > Art.GROUND_Y - 40 and not on_jetty:
 		return current
 	if monkeys.any(func(monkey: IslesMonkey) -> bool: return monkey.guards(at)):
+		return current
+	if crabs.any(func(crab: IslesCrab) -> bool: return crab.guards(at)):
 		return current
 	return at
 
@@ -395,7 +415,7 @@ func fell(at: Vector2) -> bool:
 	return true
 
 
-## What a monkey threw.
+## What a monkey threw, or the claws of a crab.
 func hurts(body: Rect2) -> bool:
 	if riding or sailing > 0.0 or _safe > 0 or cat.state != Cat.Mood.PLAYING:
 		return false
@@ -404,6 +424,12 @@ func hurts(body: Rect2) -> bool:
 			monkey.gloat()
 			deaths += 1
 			told.emit("ISLES_" + monkey.what.to_upper())
+			return true
+	for crab in crabs:
+		if crab.hits(body):
+			crab.gloat()
+			deaths += 1
+			told.emit("ISLES_CRAB")
 			return true
 	return false
 
@@ -423,6 +449,8 @@ func reset() -> void:
 		cannon.reset()
 	for monkey in monkeys:
 		monkey.reset()
+	for crab in crabs:
+		crab.reset()
 
 
 ## The cart is here, within reach: the column of its station, or 0.
@@ -812,6 +840,13 @@ func _build_monkeys() -> void:
 		monkey.z_index = -1
 		add_child(monkey)
 		monkeys.append(monkey)
+
+
+func _build_crabs() -> void:
+	for data: Array in CRABS:
+		var crab := IslesCrab.new(data[0] * T, data[1] * T, Art.surface_y(data[2]), data[3])
+		add_child(crab)
+		crabs.append(crab)
 
 
 ## The floor at an x over the land or the planks of the port.
