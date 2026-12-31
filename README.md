@@ -89,12 +89,13 @@ of itself.
    number changes the order of the pieces of both rides; the map itself is always
    the same. `make check-escape` plays it.
 11. The Pirate Isles: four islands and a port. Find five pirate things, then
-   take the ship. Each thing has one way there: a ledge behind the start, lianas
-   up to a hut and its cannon, a mine cart under the sea, lianas up to a second
-   hut, and a drifting log across the open sea. Monkeys up in the trees throw
-   coconuts, and exploding bananas at the port: watch for the shadow. The sea is
-   deadly. The springboard of the first hut leads up to treetops full of coins.
-   The islands are the same in every game. `make isles` starts there, and
+   take the ship. Each thing has one way there: the treetops to a crow's nest
+   seen from the start, lianas up to a hut and its cannon, a mine cart under the
+   sea, lianas up to a second hut, and a drifting log across the open sea.
+   Monkeys up in the trees throw coconuts, and exploding bananas at the port:
+   watch for the shadow. Crabs walk the sand: jump over them, or on them to stun
+   them for a moment. The sea is deadly. The springboard of the first hut leads
+   up to the treetops, full of coins. The islands are the same in every game. `make isles` starts there, and
    `make check-isles` plays it.
 
 ### The rooms of levels 6 to 8

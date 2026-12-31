@@ -6,7 +6,7 @@ extends Node2D
 
 const SWING := 0.42        # radians, to each side
 const PACE := 2.1          # of the swinging: a full one in three seconds
-const GRIP := 42.0         # how near its end catches
+const GRIP := 60.0         # how near its end catches
 const END_PART := 0.85      # where its end starts, of its length
 const END_HIGH := 120.0    # of the picture of its end
 const ROPE_SIZE := 0.34    # of the vine's picture

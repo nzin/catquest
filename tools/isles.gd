@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays level 11, the Pirate Isles, in the game, by its keys: the one way to each
 ## thing and on to the ship, the cannon at weak and strong aims, the monkeys, the
-## log on the open sea, the treetops; that no spot leaves the cat stuck, and that
+## crabs, the log on the open sea, the treetops; that no spot leaves the cat stuck, and that
 ## there is no other way round.
 ##
 ##   godot --headless --fixed-fps 60 --path . -s tools/isles.gd
@@ -32,6 +32,7 @@ func _run() -> void:
 	await _the_way()
 	await _the_lianas()
 	await _the_monkeys()
+	await _the_crabs()
 	await _the_cannon()
 	await _the_cart()
 	await _the_log()
@@ -89,19 +90,25 @@ func _the_game() -> void:
 		and _room.cat.is_on_floor() and _height() > -0.1)
 
 
-# The cutlass behind the start; the jetty, the lianas, the hut's cannon and the
+# The cutlass in the crow's nest (the way up there is tried leg by leg in
+# _the_treetops: here only its end); the jetty, the lianas, the hut's cannon and the
 # wheel; back down the cliff, the cart and the hook; the spyglass up in the trees;
 # the log, the anchor, the ship.
 func _the_way() -> void:
 	await _start()
 	await _picture("01_start")
-	await _run_to(4.4)
-	await _jump_up()
-	_check("on the step behind the start", absf(_height() - 1.7) < 0.1)
-	await _jump_to(1.4)
-	await _run_to(1.5)
-	_check("the cutlass, on the ledge above", "cutlass" in _room.found)
+	_put(13.0, 4.0)
+	await _wait(0.5)
+	await _jump_to(9.6)
+	_check("on the board west of the treetops", _floor_name() == "board 8")
+	await _picture("02_towards_the_nest")
+	await _run_to(9.2)
+	await _jump_to(5.6)
+	await _run_to(5.1)
+	_check("the cutlass, in the crow's nest", "cutlass" in _room.found and _floor_name() == "board 4")
 	await _picture("02_the_cutlass")
+	await _tap("move_down")
+	await _wait(1.0)
 
 	await _run_to(39.9)
 	Input.action_press("move_right")    # just walking: no hop to catch a liana
@@ -110,6 +117,7 @@ func _the_way() -> void:
 	_check("the second island is a cliff from the jetty (at %.1f, %.1f up)" % [_column(), _height()],
 		_column() < 45.0 and absf(_height()) < 0.1)
 	await _picture("03_the_cliff")
+	await _run_to(39.5)    # to take off from the west: from the cliff it overshoots
 	await _to_the_hut()
 	await _picture("04_the_hut")
 	await _run_to(_room.cannons[0].position.x / T)
@@ -150,6 +158,9 @@ func _the_way() -> void:
 	await _picture("09_the_second_hut")
 	await _run_to(79.0)    # off the deck
 	await _wait(0.8)
+	if _room.hanging != null:    # caught on the way down
+		await _tap("move_down")
+		await _wait(1.0)
 
 	await _cross_the_sea()
 	await _run_to(108.0)
@@ -281,6 +292,64 @@ func _the_monkeys() -> void:
 			not is_instance_valid(_room.monkeys[spot[0]].ammo) and _room.deaths == 0)
 
 
+# On their sand the crabs walk: running into one loses, a careful cat jumps over
+# it both ways, and one that comes down on it leaves it seeing stars.
+func _the_crabs() -> void:
+	# Either side of each: column, and height of the floor.
+	var sides := [[Vector2(5.0, 0), Vector2(14.5, 0)], [Vector2(88.0, 1), Vector2(92.7, 0)]]
+	for index in 2:
+		var west: Vector2 = sides[index][0]
+		var east: Vector2 = sides[index][1]
+		await _start()
+		var crab: Node2D = _room.crabs[index]
+		_put(west.x, west.y)    # where to come back to
+		await _wait(0.5)
+		var way := 1.0
+		if index == 1:    # from the hill one comes down on it: walk in from the shore
+			_put(east.x, east.y)
+			way = -1.0
+		Input.action_press("move_right" if way > 0 else "move_left")
+		for i in 420:
+			await physics_frame
+			if _room.deaths > 0:
+				break
+		_release()
+		_check("crab %d: walking into it, one is pinched" % index, _room.deaths == 1)
+		await _picture("17_pinched_%d" % index)
+		await _wait(6.0)
+		_check("crab %d: and back out of its way (%.1f), left alone" % [index, _column()],
+			_room.cat.is_on_floor() and not crab.guards(_room.cat.position)
+			and _column() < west.x + 0.8 and _room.deaths == 1)
+
+		for side: float in [1.0, -1.0]:
+			var from := west if side > 0 else east
+			var to := east if side > 0 else west
+			await _start()
+			_put(from.x, from.y)
+			await _wait(0.3)
+			await _run_to(to.x)
+			_check("crab %d: a careful cat jumps over it going %s (at %.1f)"
+				% [index, "east" if side > 0 else "west", _column()],
+				_room.deaths == 0 and absf(to.x - _column()) < 0.8)
+
+		await _start()
+		crab = _room.crabs[index]
+		_put(crab.position.x / T, 1.6)
+		await _wait(0.4)
+		_check("crab %d: come down on, it sees stars" % index, crab.stunned() and _room.deaths == 0)
+		await _picture("18_stunned_%d" % index)
+		await _wait(4.0)
+		_check("crab %d: and does not come to under the cat's paws" % index,
+			crab.stunned() and _room.deaths == 0)
+		var away: Vector2 = [Vector2(2.5, 0), Vector2(85.0, 2)][index]    # out of its notice
+		_put(away.x, away.y)
+		await _wait(2.5)
+		var was: float = crab.position.x
+		await _wait(0.3)
+		_check("crab %d: it is not killed, and walks again" % index,
+			not crab.stunned() and absf(crab.position.x - was) > 5.0)
+
+
 # Weak, middle and strong: the hut's cannon always clears the cliff.
 func _the_cannon() -> void:
 	await _start()
@@ -372,6 +441,7 @@ func _with_nothing() -> void:
 func _no_other_way() -> void:
 	await _start()
 	_room.monkeys.clear()    # nothing thrown to cut a try short
+	_room.crabs.clear()
 	var on_second := func() -> bool:
 		return _room.cat.is_on_floor() and _column() >= 45.0 and _column() < 61.0
 	var in_first_hut := func() -> bool:
@@ -385,9 +455,6 @@ func _no_other_way() -> void:
 	for i in 54:
 		var column := 0.3 + i * 0.7
 		floors.append([column, maxi(0, _room.height_at(floori(column)))])
-	for ledge: Vector3 in _room.LEDGES.slice(0, 2):
-		for column: float in [ledge.x + 0.1, (ledge.x + ledge.y) / 2, ledge.y - 0.1]:
-			floors.append([column, ledge.z])
 	var hits := 0
 	for floor_at: Array in floors:
 		for side: int in [-1, 1]:
@@ -400,10 +467,11 @@ func _no_other_way() -> void:
 	_check("the hut and the treetops are out of reach from the first island (%d ways in)" % hits,
 		hits == 0)
 	hits = 0
-	for column: float in [0.6, 1.4, 2.4]:
+	var nest: Vector2 = _room.TREASURES[0][1]
+	for column: float in [3.6, 4.4, 5.1, 6.0, 7.0]:
 		for side: int in [-1, 1]:
 			hits += await _attempt(column, 0.0, 0.0, side, -1,
-				func() -> bool: return _room.cat.position.distance_to(_room._at(1.4, 4.2)
+				func() -> bool: return _room.cat.position.distance_to(_room._at(nest.x, nest.y)
 					+ Vector2(0, 40)) <= 75)
 	_check("the cutlass is not had from the ground (%d ways in)" % hits, hits == 0)
 	hits = 0
@@ -464,8 +532,8 @@ func _no_other_way() -> void:
 	_check("nor the sea without the log (%d ways in)" % hits, hits == 0)
 
 
-# The treetops: from the hut's springboard up, then west and down, board by board;
-# and every coin up there can be had.
+# The treetops: from the hut's springboard up, then west, board by board, to the
+# crow's nest; and every coin up there can be had.
 func _the_treetops() -> void:
 	await _start()
 	var coins: Array = _room.get_children().filter(func(node: Node) -> bool:
@@ -482,7 +550,9 @@ func _the_treetops() -> void:
 	_check("the hut's springboard leads up", seen.has("board 29"))
 	for floor_at: Array in [["the high board", [30.0, 30.6, 31.4], 7.2, "liana"],
 			["the springboard's board", [21.1, 21.9, 22.8], 6.0, "swing"],
-			["the swinging platform", [], 0.0, "board 12"]]:
+			["the swinging platform", [], 0.0, "board 12"],
+			["the low board", [12.8, 13.4, 14.2], 4.0, "board 8"],
+			["the last board", [9.2, 9.6, 10.0], 4.0, "board 4"]]:
 		seen = {}
 		for wait in 8:
 			for way: int in [-1, 0, 1]:
@@ -499,8 +569,8 @@ func _the_treetops() -> void:
 						await _wait(0.2)
 						seen[await _go(way, keep)] = true
 		_check("%s leads on" % floor_at[0], seen.has(floor_at[3]))
-	for way: int in [-1, 0, 1]:    # the last board: straight down, the coins over it
-		for spot: float in [12.8, 13.4, 14.2]:
+	for way: int in [-1, 0, 1]:    # the low boards, the coins over them
+		for spot: float in [9.2, 10.0, 12.8, 13.4, 14.2]:
 			_put(spot, 4.0, true)
 			await _wait(0.05)
 			await _go(way, 500)
@@ -901,8 +971,8 @@ func _on_raft() -> bool:
 		and absf(_height() - _room.RAFT_TOP) < 0.1
 
 
-# Walks to `column`, jumping up the steps of the land on the way. Stops short in
-# a cannon.
+# Walks to `column`, jumping up the steps of the land on the way, and over a crab.
+# Stops short in a cannon.
 func _run_to(column: float) -> void:
 	var key := "move_right" if column * T > _room.cat.position.x else "move_left"
 	var side := signf(column * T - _room.cat.position.x)
@@ -915,9 +985,13 @@ func _run_to(column: float) -> void:
 		held -= 1
 		if held == 0:
 			Input.action_release("jump")
-		if held < -10 and _room.cat.is_on_floor() and _room.cat.is_on_wall():
+		var crab_ahead: bool = _room.crabs.any(func(crab: Node2D) -> bool:
+			var ahead: float = (crab.position.x - _room.cat.position.x) * side
+			return not crab.stunned() and ahead > 0 and ahead < 170 \
+				and absf(crab.position.y - _room.cat.position.y) < 100)
+		if held < -10 and _room.cat.is_on_floor() and (_room.cat.is_on_wall() or crab_ahead):
 			Input.action_press("jump")
-			held = 15
+			held = 20 if crab_ahead else 15
 	_release()
 	await _wait(0.4)
 
