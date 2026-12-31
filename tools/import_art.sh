@@ -95,4 +95,7 @@ tools/import_jungle_art.sh
 # The ships and the things of the pirates, level 11.
 tools/import_pirate_art.sh
 
+# The wreck and the cat's own ship, level 12.
+tools/import_quest_art.sh
+
 echo "Art imported."

@@ -30,7 +30,7 @@ Godot is expected in `/Applications/Godot.app`; otherwise pass `GODOT=/path/to/i
 
 ## Levels
 
-Finishing a level leads to the next; level 11 then goes on with new games
+Finishing a level leads to the next; level 12 then goes on with new games
 of itself.
 
 1. Short and gentle, with a few floating floors.
@@ -97,6 +97,23 @@ of itself.
    them for a moment. The sea is deadly. The springboard of the first hut leads
    up to the treetops, full of coins. The islands are the same in every game. `make isles` starts there, and
    `make check-isles` plays it.
+12. The Captain's Treasure: your own ship, and a map torn in three. Take the
+   wheel to open the sea chart and sail to an island; the rowing boat there
+   brings you back. The three pieces can be taken in any order:
+   - the wreck: a navy ship broken in two, its captain's cabin locked. The key is
+     up in the crow's nest, over the break by two ropes of the rigging, and the
+     ship's cannon shoots you back;
+   - the bat grotto: a dark cave the tide floods. Cross from rock to rock while it
+     is low, and ride a log up to the ledge where the piece lies;
+   - the monkey village: bring the chief eight bananas from roofs, boughs, vines
+     and a swinging board.
+
+   With the map whole the volcano shows on the chart. Get past the geysers and a
+   fall of lava up to the chest, where a dragon sleeps: take it, and run back to
+   the boat with the dragon's fire behind you. The level is done once you are
+   aboard with the chest. What you have picked up stays yours when you lose a
+   life, but the chest goes back to the dragon. `make quest` starts there, and
+   `make check-quest` plays it.
 
 ### The rooms of levels 6 to 8
 
@@ -205,6 +222,9 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 | Size and animations of the cat and the dog | `load_look` in `scripts/cat.gd` |
 | Texts and translations | `i18n/text.csv` |
 | Instructions screen, and the pictures of the keys | `scripts/game_menu.gd`, `scripts/key_icon.gd` |
+| Level 12: the hub and the chart, the ship, what islands share | `scripts/quest_level.gd`, `quest_chart.gd`, `quest_ship.gd`, `quest_place.gd` |
+| Level 12: the islands | `scripts/quest_wreck.gd`, `quest_grotto.gd`, `quest_bat.gd`, `quest_village.gd`, `quest_volcano.gd` |
+| Levels 11 and 12: the sea and sand, the lianas and ropes, the crabs | `scripts/isles_scenery.gd`, `isles_rigging.gd`, `isles_crab.gd` |
 | Level 9: its trees, its layout, the level itself | `scripts/jungle_pieces.gd`, `jungle_generator.gd`, `jungle_level.gd`, `jungle_parts.gd` |
 | Level 9: the maze of the mine, its look and its small map | `scripts/mine_maze.gd`, `mine_cave.gd`, `mine_map.gd` |
 | Level 9: the mine cart | `scripts/cart_track.gd`, `cart.gd`, `cart_ride.gd` |
@@ -213,7 +233,8 @@ safe spot and blinks for 1 more second. A spider bite or a trap does the same.
 `assets/` holds the original packs. They are not in the repository (copy them there
 to use `make art`) and Godot ignores the folder (`.gdignore`).
 The game only uses the copies in `art/`, made by `tools/import_art.sh` (and
-`tools/import_cave_art.sh` for the caverns, `tools/import_jungle_art.sh` and
+`tools/import_cave_art.sh` for the caverns, `tools/import_quest_art.sh` for
+level 12, `tools/import_jungle_art.sh` and
 `tools/import_mine_art.sh` for level 9, `tools/import_castle_art.sh` for its
 springs and other moving parts, and `tools/import_dog_art.sh` for the dog).
 

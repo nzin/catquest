@@ -66,14 +66,6 @@ func step(delta: float, cat: Cat, catchable: bool) -> void:
 		if _stunned > delta or not box().grow(8).intersects(body):
 			_stunned -= delta
 		return
-	if catchable and not cat.is_on_floor() and cat.velocity.y > 0 \
-			and cat.position.y <= position.y - STOMP and box().intersects(body):
-		_stunned = STUN
-		_sprite.play("stunned")
-		cat.launch(Vector2(cat.velocity.x, -BOUNCE), false)
-		Sound.play("bounce")
-		return
-
 	var angry := catchable and _level_with(cat.position) \
 		and cat.position.x > _from - NOTICE and cat.position.x < _to + NOTICE
 	# It loses sight of a cat in the air: so it runs on under one that jumps over.
@@ -86,6 +78,13 @@ func step(delta: float, cat: Cat, catchable: bool) -> void:
 		elif position.x <= _from:
 			_way = 1.0
 	_sprite.play(("angry_" if angry else "") + ("right" if _way > 0 else "left"))
+	# After its own step: where it now is, is where it can be come down on.
+	if catchable and not cat.is_on_floor() and cat.velocity.y > 0 \
+			and cat.position.y <= position.y - STOMP and box().intersects(body):
+		_stunned = STUN
+		_sprite.play("stunned")
+		cat.launch(Vector2(cat.velocity.x, -BOUNCE), false)
+		Sound.play("bounce")
 
 
 # On its stretch of ground, or in a low jump over it.

@@ -21,7 +21,7 @@ IMPORT_STAMP := .godot/imported.stamp
 RESOURCES := $(shell find art audio i18n scenes scripts -type f ! -name '*.import' ! -name '*.translation' ! -name '*.uid' 2>/dev/null)
 
 .DEFAULT_GOAL := help
-.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-jungle cart check-cart check-escape isles check-isles clean check-godot
+.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-jungle cart check-cart check-escape isles check-isles quest check-quest clean check-godot
 
 help:
 	@echo "make run      start the game  (START_LEVEL=2, SEED=1234 to replay a map)"
@@ -38,6 +38,8 @@ help:
 	@echo "make check-cart   check the mine cart ride and play it"
 	@echo "make isles    start the game at level 11, the Pirate Isles"
 	@echo "make check-isles  play level 11 by its keys"
+	@echo "make quest    start the game at level 12, the Captain's Treasure"
+	@echo "make check-quest  play level 12 by its keys"
 	@echo "make art      copy the artwork again from assets/"
 	@echo "make clean    remove build output and the import cache"
 
@@ -119,6 +121,13 @@ isles: check-godot import
 
 check-isles: check-godot import
 	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/isles.gd
+
+# Level 12, the Captain's Treasure.
+quest: check-godot import
+	START_LEVEL=12 "$(GODOT)" --path .
+
+check-quest: check-godot import
+	"$(GODOT)" --headless --fixed-fps 60 --path . -s tools/quest.gd
 
 audio:
 	$(PYTHON) tools/make_audio.py
