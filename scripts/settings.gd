@@ -68,6 +68,10 @@ static func difficulty_key() -> String:
 	return DIFFICULTIES[difficulty][1]
 
 
+static func is_easy() -> bool:
+	return DIFFICULTIES[difficulty][0] == "easy"
+
+
 static func is_medium() -> bool:
 	return DIFFICULTIES[difficulty][0] == "medium"
 
