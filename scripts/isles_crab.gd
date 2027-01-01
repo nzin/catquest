@@ -1,14 +1,14 @@
 class_name IslesCrab
 extends Node2D
 ## A crab of the Pirate Isles. It walks its stretch of sand to and fro, and when
-## the cat comes near it puts its claws up and goes for it, never leaving the
+## the cat comes near it snaps its claws and goes for it, never leaving the
 ## stretch. Touching it loses. A cat that comes down on it bounces off, and the
 ## crab sees stars for a while: nothing kills it. The node is at its feet.
 
 const T := Art.TILE
 const SIZE := 0.65
 const WALK := 80.0              # pixels a second
-const CHARGE := 140.0           # with its claws up
+const CHARGE := 140.0           # going for the cat
 const NOTICE := 2.5 * T         # how near the cat is noticed
 const STUN := 2.0               # seconds it sees stars
 const BOUNCE := 800.0           # how hard the cat is thrown up off its back

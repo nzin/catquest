@@ -86,8 +86,9 @@ monkey_frames() {
 monkey_frames onbranch_idle 20 idle
 monkey_frames onbranch_throw 10 throw
 monkey_frames onbranch_swinging 10 swing
-# The crabs that walk the sand: walking, claws up when the cat is near, seeing
-# stars when stomped on, and snapping for joy. The walks are one each way.
+# The crabs that walk the sand: walking, snapping when the cat is near, seeing
+# stars when stomped on, and snapping for joy. The walks are one each way. The
+# claws stay out at the sides: raised, a cat would seem to land on them.
 crabs="$(echo "$assets"/Piratecrab*)/keyframes/pirate_crabs"
 mkdir -p art/pirate/crab
 # crab_frames <colour> <pose in the pack> <how many> <name in art>
@@ -100,8 +101,8 @@ crab_frames() {
 for colour in red blue; do
   crab_frames $colour walk_left 10 left
   crab_frames $colour walk_right 10 right
-  crab_frames $colour walk_left_snapping_claws_up 10 angry_left
-  crab_frames $colour walk_right_snapping_claws_up 10 angry_right
+  crab_frames $colour walk_left_snapping 10 angry_left
+  crab_frames $colour walk_right_snapping 10 angry_right
   crab_frames $colour hurt 16 stunned
   crab_frames $colour idle_snap 10 snap
 done
