@@ -267,8 +267,8 @@ static func _stretches(jungle: Dictionary, random: RandomNumberGenerator, end: i
 				for dx: Array in [[3.0, 1.5], [4.0, 1.9], [5.0, 1.5]]:
 					jungle.coins.append(Vector2(x + dx[0], dx[1]))
 				ops.append(["hop", x + 2.4, x + 5.8])
-			"vine":
-				_briar(jungle, x + 3.5, 5.5)
+			"vine":    # the first: too wide to jump, but little more, to learn on
+				_briar(jungle, x + 4.75, 3.0)
 				ops.append(["catch", jungle.vines.size(), x + 3.0])
 				_vine(jungle, x + 6.25, random.randf() * TAU)
 				ops.append(["swing", -1])

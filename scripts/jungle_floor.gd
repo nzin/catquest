@@ -246,42 +246,42 @@ func _draw_stones(node: Node2D, stones: Array) -> void:
 			Vector2(stone[1] * T + 12, T + 28)), false)
 
 
-## The temple's gate: a slab of stone in its doorway, that slides up for a while.
+## The temple's gate: a slab of stone standing across the way, that sinks into the
+## ground for a while. No doorway round it: it would look like a way in.
 class Gate extends Node2D:
-	const TALL := 2.5 * Art.TILE    # of the doorway: more than a jump
+	const TALL := 2.5 * Art.TILE    # more than a jump
 	const SECONDS := 6.0
-	# The frame's picture: the middle of its doorway and the foot of its posts, and
-	# how high the doorway is, in its pixels.
-	const FOOT := Vector2(341, 847)
-	const DOORWAY := 537.0
-	const WIDE := 128.0             # of the slab
-	var left := 0.0       # seconds it stays up, still
-	var stays := false    # up for good
-	var lifted := 0.0     # 0 shut, 1 up
+	const WIDE := 84.0
+	const SUNK := 0.94              # of it, when down: its top stays in sight
+	var left := 0.0       # seconds it stays down, still
+	var stays := false    # down for good
+	var lowered := 0.0    # 0 shut, 1 down
 	var _slab: Texture2D
+	var _body: StaticBody2D
 	var _shape: CollisionShape2D
 	var _label: Label
 
 	func _ready() -> void:
 		z_index = -3
 		_slab = Art.tex("temple/door")
-		var frame := Sprite2D.new()
-		frame.texture = Art.tex("temple/door_frame")
-		frame.centered = false
-		var size := TALL / DOORWAY
-		frame.scale = Vector2(size, size)
-		frame.position = -FOOT * size
-		add_child(frame)
-		var body := CastleParts.box(Rect2(-40, -TALL, 80, TALL), false)
-		_shape = body.get_child(0)
-		add_child(body)
+		# The slot it sinks into.
+		var sill := Sprite2D.new()
+		sill.texture = Art.tex("temple/blocks")
+		sill.scale = Vector2(1.5 * Art.TILE / sill.texture.get_width(),
+			26.0 / sill.texture.get_height())
+		sill.position = Vector2(0, -6)
+		add_child(sill)
+		_body = CastleParts.box(Rect2(-WIDE / 2, -TALL, WIDE, TALL), false)
+		_shape = _body.get_child(0)
+		add_child(_body)
 		_label = Label.new()
 		_label.add_theme_font_size_override("font_size", 40)
 		_label.add_theme_color_override("font_outline_color", CastleParts.DARK)
 		_label.add_theme_constant_override("outline_size", 10)
-		_label.position = Vector2(-16, -TALL - 120)
+		_label.position = Vector2(-12, -TALL - 64)
 		_label.z_index = 8
 		add_child(_label)
+		_place()
 
 	func open() -> void:
 		if left <= 0 and not stays:
@@ -290,30 +290,36 @@ class Gate extends Node2D:
 
 	func shut() -> void:
 		left = 0.0
-		lifted = 0.0
+		lowered = 0.0
 		_place()
 
 	func step(cat: Cat, delta: float) -> void:
 		left -= delta
 		var want := 1.0 if left > 0 or stays else 0.0
-		# Never down on the cat: it waits.
+		# Never up under the cat: it waits.
 		if want == 0.0 and absf(cat.position.x - position.x) < 80 \
 				and cat.position.y > position.y - TALL:
-			want = lifted
-		if want < lifted and lifted >= 1.0:
+			want = lowered
+		if want < lowered and lowered >= 1.0:
 			Sound.play("gate", -4)
-		lifted = move_toward(lifted, want, delta * 3.0)
+		lowered = move_toward(lowered, want, delta * 3.0)
 		_label.text = str(ceili(left)) if left > 0 and not stays else ""
 		_place()
 
+	# What is solid is what stands above the ground.
 	func _place() -> void:
-		_shape.set_deferred("disabled", lifted > 0.6)
+		_body.position.y = -TALL / 2 + lowered * TALL
+		_shape.set_deferred("disabled", lowered > 0.8)
 		queue_redraw()
 
-	# The dark of the doorway, and what of the slab has not gone up into the lintel.
+	# What has not gone into the ground: the top of the slab.
 	func _draw() -> void:
-		draw_rect(Rect2(-WIDE / 2, -TALL, WIDE, TALL), Color(0.16, 0.11, 0.05, 0.9))
-		var shown := 1.0 - 0.86 * lifted    # its rings stay in sight
+		var shown := 1.0 - SUNK * lowered
 		var size := _slab.get_size()
-		draw_texture_rect_region(_slab, Rect2(-WIDE / 2, -TALL, WIDE, TALL * shown),
-			Rect2(0, size.y * (1.0 - shown), size.x, size.y * shown))
+		var slab := Rect2(-WIDE / 2, -TALL * shown, WIDE, TALL * shown)
+		draw_texture_rect_region(_slab, slab, Rect2(0, 0, size.x, size.y * shown))
+		# Outlined and capped, to stand out from the wall behind.
+		draw_rect(slab, CastleParts.DARK, false, 7.0)
+		var cap := Rect2(-WIDE / 2 - 12, slab.position.y - 10, WIDE + 24, 22)
+		draw_rect(cap, Color("d8b668"))
+		draw_rect(cap, CastleParts.DARK, false, 6.0)

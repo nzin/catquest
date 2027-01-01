@@ -194,7 +194,7 @@ func _try_op(op: Array) -> bool:
 			return await _land(cat.position.x, true)
 		"gate_open":    # the button has raised it
 			_release()
-			return await _wait(func() -> bool: return level._floor.gate.lifted > 0.9, 90)
+			return await _wait(func() -> bool: return level._floor.gate.lowered > 0.9, 90)
 		"gate_shut":    # no jumping over the temple's gate
 			if level._floor.gate.stays:    # been through already
 				return true

@@ -110,7 +110,6 @@ shrink 1024 "$temple/background/tiling_background.png" temple/wall
 shrink 480 "$temple/foreground/blocks_along_bottom_01.png" temple/blocks
 shrink 480 "$temple/foreground/broken_pillar.png" temple/broken_pillar
 shrink 640 "$temple/foreground/complete_pillar.png" temple/complete_pillar
-keep "$temple/doors_and_windows/animatable_door_pieces/door_frame.png" temple/door_frame
 keep "$temple/doors_and_windows/animatable_door_pieces/door.png" temple/door
 for c in brown green blue; do
   shrink 200 "$temple/items/pots/pot_01_$c.png" "temple/pot_$c"
