@@ -144,7 +144,8 @@ func spiders() -> Array[Spider]:
 # Nothing on the cart ride can.
 func hurts(body: Rect2) -> bool:
 	return area != "ride" and (_mine.hurts(body)
-		or _thorns.any(func(t: JungleParts.Thorns) -> bool: return t.hurts(body)))
+		or _thorns.any(func(t: JungleParts.Thorns) -> bool: return t.hurts(body))
+		or _floor.hurts(body))
 
 
 func fell(at: Vector2) -> bool:    # into the water: there is none in the mine
@@ -152,7 +153,8 @@ func fell(at: Vector2) -> bool:    # into the water: there is none in the mine
 
 
 ## Where to come back to: the floor at the start of the piece of the trees, the
-## side of the mine's room the cat came in by, or the last safe spot of the floor.
+## side of the mine's room the cat came in by, or the last safe spot of the floor,
+## out of the monkeys' reach.
 func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 	var column := at.x / T
 	if cat.riding:    # in the tube
@@ -160,7 +162,7 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 	if area == "mine":
 		return _mine.position + _mine.back    # the side of the room it came in by
 
-	if area == "ride":
+	if area == "ride" or _floor.guards(at):
 		return current
 
 	var h := (Art.GROUND_Y - at.y) / T

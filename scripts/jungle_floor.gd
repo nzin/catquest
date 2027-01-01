@@ -2,8 +2,8 @@ class_name JungleFloor
 extends Node2D
 ## The floor under the trees of level 9, as JungleGenerator laid it out: vines to
 ## swing on over thorns, monkeys that throw coconuts, and a ruined temple with a
-## gate that a button raises for a while. Nothing here can kill, as the cat lands
-## here when it falls from the trees: a hit knocks it back and spills coins.
+## gate that a button raises for a while. A coconut kills. Thorns do not, as the
+## cat lands here when it falls from the trees: they knock it back and spill coins.
 
 signal spilled(count: int)
 signal told(key: String)
@@ -118,12 +118,23 @@ func _hit() -> void:
 				else patch[0] + patch[1] + 0.7
 			_knock(back * T, "FLOOR_THORNS")
 			return
+
+
+## Whether a coconut has got the cat: Main then takes its life.
+func hurts(body: Rect2) -> bool:
+	if _safe > 0 or _tumbling >= 0 or cat.state != Cat.Mood.PLAYING:
+		return false
 	for monkey in monkeys:
 		if monkey.hits(body):
-			var way := monkey.ammo.way()
-			monkey.ammo.smash()
-			_knock(cat.position.x + way * 1.5 * T, "ISLES_COCONUT")
-			return
+			monkey.gloat()
+			told.emit("ISLES_COCONUT")
+			return true
+	return false
+
+
+## Too near a monkey to be a place to come back to.
+func guards(at: Vector2) -> bool:
+	return monkeys.any(func(monkey: IslesMonkey) -> bool: return monkey.guards(at))
 
 
 func _knock(to_x: float, key: String) -> void:

@@ -59,7 +59,7 @@ trees.
   warms up the player and is the only deadly part of the floor.
 - **Vines:** a narrow patch of thorns to jump, one just too wide to jump, to
   learn the vine on, and a wide one on two vines that swing against each other.
-- **Monkey alley:** three monkeys hang from boughs and throw coconuts.
+- **Monkey alley:** two monkeys hang from boughs and throw coconuts, which kill.
 - **Temple ruin:** past a broken wall, a button up on a ledge lowers a stone slab
   into the ground for 6 seconds. The ledge is 5.5 tiles from the gate, so the gate is seen to
   open. Once through, it stays down and so does the button. A golden fish hangs
@@ -67,8 +67,9 @@ trees.
 - **By the hollow tree:** the giant tree with its springboard and the two doors,
   close together. A short look at the doors says what to do.
 
-**Nothing under the trees kills,** as the cat lands there when it falls from a
-grove: thorns and coconuts knock it back and spill 3 coins.
+**Under the trees only the coconuts kill,** on both difficulties. The cat lands
+there when it falls from a grove, so thorns only knock it back and spill 3 coins.
+After a death the cat comes back out of the monkeys' reach.
 
 **No floor of the ruin is higher than 1.5 tiles,** as the first grove's stakes
 are overhead. Stakes only hurt a cat that lands on them.

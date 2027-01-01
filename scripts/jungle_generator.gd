@@ -24,7 +24,7 @@ const DOOR_1 := 12.0
 const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
 # The floor under the trees, west to east: vines over thorns, then monkeys, then
 # the temple, which ends just short of the giant tree.
-const UNITS := ["briar", "vine", "vines", "monkey", "monkey", "monkey"]
+const UNITS := ["briar", "vine", "vines", "monkey", "monkey"]
 const WIDE := {"briar": 8, "vine": 13, "vines": 17, "monkey": 14}    # tiles each
 const TEMPLE_BACK := 33    # from where it starts to `gate`
 const TEMPLE_WIDE := 27
@@ -239,7 +239,7 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 	for i in 4:
 		jungle.coins.append(Vector2(WEST + 28.5 + i * 1.5, 1.8))
 
-	# Under the trees: nothing that can kill, as the cat lands here when it falls.
+	# Under the trees, where the cat lands when it falls: only coconuts kill.
 	var temple := gate - TEMPLE_BACK
 	jungle.route.floor = _stretches(jungle, random, temple)
 	jungle.route.floor.append(_temple(plan, jungle, temple))
