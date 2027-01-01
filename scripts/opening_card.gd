@@ -1,9 +1,9 @@
 class_name OpeningCard
 extends CanvasLayer
 ## The studio card that opens the intro, in the manner of the old films: the head
-## of the pet, in a golden wreath, roars once where a studio would have its lion,
-## and around it are places of the adventure. Its first picture, the wreath still
-## empty, is the splash screen.
+## of the pet (lion_head.gd), in a golden wreath, roars once where a studio would
+## have its lion, and around it are places of the adventure. Its first picture, the
+## wreath still empty, is the splash screen.
 
 signal done
 
@@ -17,28 +17,30 @@ const GILDING := preload("res://scripts/gold.gdshader")
 
 const PET_AT := 0.3
 const SIGN_AT := 0.5
-const ROAR_AT := 1.0
-const ROAR_END := 1.95
-const FADE_AT := 2.9
+const FADE_AT := 4.9
 const FADE_SECONDS := 0.4
-const HEAD_SIZE := 0.9    # of the window: the ears stay inside when it roars
+const HEAD_SIZE := 0.74    # of the window: room for the head to move about
+const HEAD_AT := Vector2(0, 2)
 
 ## Set before adding it: no pet, no subtitle and nothing moving.
 var still := false
 
 var _card := Node2D.new()      # everything, to fade it out at once
 var _emblem := Node2D.new()    # the window and its wreath, to make it hop
-var _pet := Sprite2D.new()
+var _pet: LionHead
+var _dark: Sprite2D            # over the pet until it comes out
 var _sign := Node2D.new()
 var _floating: Array = []      # [node, where it rests, its phase]
 var _time := 0.0
-var _roaring := false
+var _roared := false
 var _gilding := ShaderMaterial.new()
 
 
 func _ready() -> void:
 	layer = 5
 	_gilding.shader = GILDING
+	# Moved every frame from here: nothing to interpolate between physics ticks.
+	_card.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_card)
 	_build_sky()
 	_build_places()
@@ -55,21 +57,14 @@ func _process(delta: float) -> void:
 	for item: Array in _floating:
 		item[0].position = item[1] + Vector2(0, 7.0 * sin(_time * 2.2 + item[2]))
 
-	# The head grows in the window, and the sign comes with it.
-	var roaring := _time >= ROAR_AT and _time < ROAR_END
-	if roaring != _roaring:
-		_roaring = roaring
-		_show_pose()
-		if roaring:
-			Sound.play("growl" if Settings.is_dog() else "roar")
+	# The wreath stays still: only the head moves.
+	if _time >= LionHead.ROAR_AT and not _roared:
+		_roared = true
+		Sound.play("growl" if Settings.is_dog() else "roar")
+	# Out of the dark: fading the parts themselves would show them through each other.
 	_pet.visible = _time >= PET_AT
-	var closer := 1.05 if roaring else 1.0
-	_pet.scale = Vector2.ONE * HEAD_SIZE * RADIUS * 2 / _pet.texture.get_width() \
-		* _pop((_time - PET_AT) / 0.35) * closer
-	# It shakes with its own voice.
-	var shake := Vector2(0.8 * sin(_time * 71.0), 0.6 * sin(_time * 53.0))
-	_pet.position = Vector2(0, 9) + (shake if roaring else Vector2.ZERO)
-	_emblem.scale = Vector2.ONE * move_toward(_emblem.scale.x, 1.07 if roaring else 1.0, delta * 0.8)
+	_dark.modulate.a = 1.0 - clampf((_time - PET_AT) / 0.5, 0.0, 1.0)
+	_pet.pose(_time, HEAD_AT, _head_size())
 	_sign.visible = _time >= SIGN_AT
 	_sign.scale = Vector2.ONE * _pop((_time - SIGN_AT) / 0.35)
 
@@ -118,7 +113,7 @@ func _build_sky() -> void:
 
 
 # A round light, from `heart` in the middle to `rim` at `radius`.
-func _add_glow(parent: Node, at: Vector2, radius: float, heart: Color, rim: Color) -> void:
+func _add_glow(parent: Node, at: Vector2, radius: float, heart: Color, rim: Color) -> Sprite2D:
 	var colors := Gradient.new()
 	colors.set_color(0, heart)
 	colors.set_color(1, rim)
@@ -134,6 +129,7 @@ func _add_glow(parent: Node, at: Vector2, radius: float, heart: Color, rim: Colo
 	sprite.position = at
 	sprite.scale = Vector2.ONE * radius / 256.0
 	parent.add_child(sprite)
+	return sprite
 
 
 # The adventure around the window: the jungle and the treasure on one floating
@@ -216,9 +212,11 @@ func _build_window() -> void:
 	_emblem.add_child(window)
 	_add_glow(window, Vector2.ZERO, RADIUS * 1.15, Color("b4552f"), Color("2b0b16"))
 
+	_pet = LionHead.new("alsatian" if Settings.is_dog() else Settings.cat_folder())
 	_pet.visible = false
-	_show_pose()
 	window.add_child(_pet)
+	_dark = _add_glow(window, Vector2.ZERO, RADIUS * 1.15, Color("b4552f"), Color("2b0b16"))
+	_dark.visible = not still
 
 
 # "Cat Quest", and under it a plank that says what the game is about.
@@ -238,10 +236,9 @@ func _build_words() -> void:
 	subtitle.position = Vector2(-PICTURE.x / 2, -subtitle.size.y / 2.0)
 
 
-# A picture of the head and neck, made by tools/make_portraits.py.
-func _show_pose() -> void:
-	var pet := "alsatian" if Settings.is_dog() else Settings.cat_folder()
-	_pet.texture = Art.tex("portrait/%s_%s" % [pet, "roar" if _roaring else "shut"])
+# The square of the parts, in the window.
+static func _head_size() -> float:
+	return HEAD_SIZE * RADIUS * 2 / 720.0
 
 
 func _add_picture(parent: Node, path: String, at: Vector2, size: float) -> Sprite2D:
