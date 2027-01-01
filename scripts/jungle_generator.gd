@@ -263,7 +263,7 @@ static func _stretches(jungle: Dictionary, random: RandomNumberGenerator, end: i
 		var ops: Array = [["travel", x + 1.0]]
 		match UNITS[i]:
 			"briar":    # thorns narrow enough to jump: they show what thorns do
-				_briar(jungle, x + 3.0, 2.0)
+				_briar(jungle, x + 3.5, 1.0)
 				for dx: Array in [[3.0, 1.5], [4.0, 1.9], [5.0, 1.5]]:
 					jungle.coins.append(Vector2(x + dx[0], dx[1]))
 				ops.append(["hop", x + 2.4, x + 5.8])
