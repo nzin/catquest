@@ -2,7 +2,7 @@ class_name OpeningCard
 extends CanvasLayer
 ## The studio card that opens the intro, in the manner of the old films: the head
 ## of the pet (lion_head.gd), in a golden wreath, roars once where a studio would
-## have its lion, and around it are places of the adventure. Its first picture, the
+## have its lion, leaning out over it, and around are places of the adventure. Its first picture, the
 ## wreath still empty, is the splash screen.
 
 signal done
@@ -10,6 +10,8 @@ signal done
 const PICTURE := Vector2(1280, 720)
 const MIDDLE := Vector2(640, 270)    # of the round window
 const RADIUS := 160.0
+const INSIDE := RADIUS - 13.0    # within the ring
+const LEDGE := 110.0    # under this, the window holds the head in: over it, it may lean out
 const SKY := Color("7feaff")         # the splash screen's too (project.godot)
 const OUTLINE := Color("2a1638")
 const GOLD := Color("ffd35a")
@@ -17,7 +19,7 @@ const GILDING := preload("res://scripts/gold.gdshader")
 
 const PET_AT := 0.3
 const SIGN_AT := 0.5
-const FADE_AT := 4.9
+const FADE_AT := 6.0
 const FADE_SECONDS := 0.4
 const HEAD_SIZE := 0.74    # of the window: room for the head to move about
 const HEAD_AT := Vector2(0, 2)
@@ -202,8 +204,10 @@ func _build_emblem() -> void:
 		_add_picture(_emblem, "props/gold_coin_01",
 			Vector2.from_angle(deg_to_rad(degrees)) * (RADIUS + 24), 0.17)
 
+	_build_pet()    # last: its head passes in front of the wreath
 
-# What is seen through the window: a warm dark, and the head of the pet.
+
+# What is seen through the window: a warm dark, and the neck of the pet.
 func _build_window() -> void:
 	var window := Node2D.new()
 	window.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -211,12 +215,43 @@ func _build_window() -> void:
 		window.draw_circle(Vector2.ZERO, RADIUS - 6, Color("2b0b16")))
 	_emblem.add_child(window)
 	_add_glow(window, Vector2.ZERO, RADIUS * 1.15, Color("b4552f"), Color("2b0b16"))
-
 	_pet = LionHead.new("alsatian" if Settings.is_dog() else Settings.cat_folder())
+	window.add_child(_pet.body)
+
+
+# The head of the pet, cut at the foot of the window and free above, and the dark
+# it comes out of.
+func _build_pet() -> void:
+	var stage := _add_mask(_stage())
+	stage.add_child(_pet)
 	_pet.visible = false
-	window.add_child(_pet)
-	_dark = _add_glow(window, Vector2.ZERO, RADIUS * 1.15, Color("b4552f"), Color("2b0b16"))
+
+	var ring := PackedVector2Array()
+	for i in 64:
+		ring.append(Vector2.from_angle(TAU * i / 64) * INSIDE)
+	_dark = _add_glow(_add_mask(ring), Vector2.ZERO, RADIUS * 1.15, Color("b4552f"),
+		Color("2b0b16"))
 	_dark.visible = not still
+
+
+# A node that shows of its children only what is inside a shape.
+func _add_mask(shape: PackedVector2Array) -> Node2D:
+	var mask := Node2D.new()
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	mask.draw.connect(func() -> void: mask.draw_colored_polygon(shape, Color.WHITE))
+	_emblem.add_child(mask)
+	return mask
+
+
+# All the room above the ledge, and the foot of the window under it.
+static func _stage() -> PackedVector2Array:
+	var points := PackedVector2Array([Vector2(-400, -400), Vector2(400, -400),
+		Vector2(400, LEDGE)])
+	var from := asin(LEDGE / INSIDE)
+	for i in 25:
+		points.append(Vector2.from_angle(lerpf(from, PI - from, i / 24.0)) * INSIDE)
+	points.append(Vector2(-400, LEDGE))
+	return points
 
 
 # "Cat Quest", and under it a plank that says what the game is about.

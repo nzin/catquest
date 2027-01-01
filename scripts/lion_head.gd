@@ -1,37 +1,45 @@
 class_name LionHead
 extends Node2D
-## The head of the pet on the studio card, moved the way the film lion moves: it
-## looks one way, swings round to the other, comes back to the audience, ducks,
-## throws its head up to roar, and looks about again. The parts come from
-## tools/make_portraits.py.
+## The head of the pet on the studio card, moved as the film lion moves, in three
+## parts: it looks about quietly; then it ducks, and swings its head all round the
+## window as it roars; then it settles down again. The parts come from
+## tools/make_portraits.py. The neck is apart from the head, in `body`: the card
+## keeps it inside its window, and lets the head lean out.
 ##
 ## A cat's head turns: each feature sits somewhere round it, and is drawn where
 ## that place is seen from. The dog, drawn in profile only, nods and sways.
 
-const ROAR_AT := 2.3    # when the mouth starts to open
+const ROAR_AT := 2.4    # when the mouth starts to open
 
-# What the head does, as [seconds, value], joined by smooth curves.
+# What the head does, as [seconds, value], joined by smooth curves. It is quiet
+# up to 2 s, goes all round the window up to 4.6 s, and is quiet again.
 # Looking right (1) or left (-1).
-const YAW := [[0.0, -1.0], [0.8, -1.0], [1.5, 1.0], [1.85, 0.95], [2.2, 0.0],
-	[2.55, -0.55], [3.05, 0.6], [3.5, 0.0], [4.05, -0.9], [4.4, -0.85], [4.9, 0.0]]
-# Chin up (1) or down (-1): it dips as it swings round.
-const PITCH := [[0.0, 0.0], [0.8, -0.1], [1.15, -0.7], [1.5, 0.3], [1.85, 0.2],
-	[2.2, -0.9], [2.55, 1.0], [3.05, 0.7], [3.5, -0.4], [4.05, 0.2], [4.9, 0.0]]
+const YAW := [[0.0, -0.25], [0.9, -0.3], [1.6, 0.25], [2.0, 0.0],
+	[2.35, -0.5], [2.65, -1.0], [3.0, 0.0], [3.35, 1.0], [3.7, 0.8], [4.1, -0.7],
+	[4.6, 0.0], [5.4, 0.2], [6.4, 0.15]]
+# Chin up (1) or down (-1).
+const PITCH := [[0.0, 0.0], [0.9, 0.1], [1.6, -0.05], [2.0, 0.0],
+	[2.35, -0.9], [2.65, 0.8], [3.0, 1.0], [3.35, 0.7], [3.7, -0.6], [4.1, -0.5],
+	[4.6, 0.0], [5.4, 0.05], [6.4, 0.0]]
 # Leaning, in radians, clockwise.
-const ROLL := [[0.0, 0.03], [0.8, -0.1], [1.5, 0.2], [1.85, 0.17], [2.2, -0.04],
-	[2.55, -0.14], [3.05, 0.16], [3.5, 0.03], [4.05, -0.18], [4.4, -0.16], [4.9, 0.0]]
+const ROLL := [[0.0, 0.02], [0.9, -0.04], [1.6, 0.05], [2.0, 0.0],
+	[2.35, -0.08], [2.65, -0.24], [3.0, 0.0], [3.35, 0.24], [3.7, 0.15], [4.1, -0.15],
+	[4.6, 0.0], [5.4, 0.09], [6.4, 0.07]]
 # Where it goes in the window, in pixels: sideways, then down.
-const SIDE := [[0.0, 10.0], [0.8, -22.0], [1.5, 24.0], [1.85, 22.0], [2.2, 0.0],
-	[2.55, -12.0], [3.05, 10.0], [3.5, 0.0], [4.05, -22.0], [4.4, -20.0], [4.9, 0.0]]
-const DROP := [[0.0, 8.0], [0.8, 2.0], [1.15, 16.0], [1.5, -4.0], [1.85, -2.0],
-	[2.2, 20.0], [2.55, -6.0], [3.05, -3.0], [3.5, 10.0], [4.05, 0.0], [4.9, 0.0]]
+const SIDE := [[0.0, 0.0], [0.9, -4.0], [1.6, 4.0], [2.0, 0.0],
+	[2.35, -20.0], [2.65, -80.0], [3.0, 0.0], [3.35, 80.0], [3.7, 58.0], [4.1, -54.0],
+	[4.6, 0.0], [5.4, 3.0], [6.4, 2.0]]
+const DROP := [[0.0, 8.0], [0.9, 3.0], [1.6, 6.0], [2.0, 4.0],
+	[2.35, 28.0], [2.65, -34.0], [3.0, -66.0], [3.35, -34.0], [3.7, 14.0], [4.1, 16.0],
+	[4.6, 4.0], [5.4, 3.0], [6.4, 4.0]]
 # How near it comes.
-const NEAR := [[0.0, 0.94], [0.8, 0.97], [1.5, 1.0], [2.2, 0.9], [2.55, 1.09],
-	[3.05, 1.07], [3.5, 0.95], [4.05, 1.0], [4.9, 1.0]]
+const NEAR := [[0.0, 0.93], [0.9, 0.95], [2.0, 0.94], [2.35, 0.9], [2.65, 1.14],
+	[3.0, 1.2], [3.35, 1.14], [3.7, 1.04], [4.1, 0.98], [4.6, 0.96], [6.4, 0.97]]
 # How open the mouth is.
-const MOUTH := [[ROAR_AT, 0.0], [2.55, 1.0], [2.8, 0.85], [3.05, 0.97], [3.45, 0.0]]
-# When it blinks, and how long for: the second is slow, as cats do to friends.
-const BLINKS := [[1.68, 0.24], [3.66, 0.55]]
+const MOUTH := [[ROAR_AT, 0.0], [ROAR_AT + 0.25, 1.0], [ROAR_AT + 0.5, 0.85],
+	[ROAR_AT + 0.75, 0.97], [ROAR_AT + 1.15, 0.0]]
+# When it blinks, and how long for: the last is slow, as cats do to friends.
+const BLINKS := [[1.2, 0.24], [4.95, 0.6]]
 
 const UNIT := 0.48          # pixels of a cat's pictures to a unit of its pack
 const TURN := 30.0          # degrees a cat's head turns each way
@@ -39,6 +47,8 @@ const COLUMNS := 60         # round the head, to wrap the markings
 const NECK_WIDTH := 1.25    # a little of a mane
 const FLOOR := 185.0        # under the window: the foot of the neck stays there
 const JAW_OPENS := 0.42     # the dog's, in radians
+
+var body := Node2D.new()    # the neck and what it wears, moved along with this
 
 var _folder: String
 var _rig: Dictionary
@@ -64,6 +74,7 @@ func _init(pet: String) -> void:
 		_build_dog()
 	else:
 		_build_cat()
+	visibility_changed.connect(func() -> void: body.visible = visible)
 	pose(0.0)
 
 
@@ -72,6 +83,8 @@ func _init(pet: String) -> void:
 func pose(time: float, at := Vector2.ZERO, size := 1.0) -> void:
 	position = at
 	scale = Vector2.ONE * size
+	body.position = position
+	body.scale = scale
 	var mouth := _mouth_at(time)
 	var blink := _blink_at(time)
 	# It shakes a little with its own voice.
@@ -87,7 +100,7 @@ func pose(time: float, at := Vector2.ZERO, size := 1.0) -> void:
 
 func _build_cat() -> void:
 	_neck = _sprite("neck")
-	add_child(_neck)
+	body.add_child(_neck)
 	_skull = Node2D.new()
 	add_child(_skull)
 	if _rig.fluff != null:
@@ -265,7 +278,10 @@ func _build_dog() -> void:
 			_maw.color = Color("4a0f14")
 			add_child(_maw)
 		var sprite := _sprite(layer[0])
-		add_child(sprite)
+		if layer[1] == "neck":
+			body.add_child(sprite)
+		else:
+			add_child(sprite)
 		_layers.append([sprite, layer[1]])
 
 
