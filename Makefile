@@ -21,7 +21,7 @@ IMPORT_STAMP := .godot/imported.stamp
 RESOURCES := $(shell find art audio i18n scenes scripts -type f ! -name '*.import' ! -name '*.translation' ! -name '*.uid' 2>/dev/null)
 
 .DEFAULT_GOAL := help
-.PHONY: help import run editor web serve audio art rooms check-rooms check-maze check-jungle cart check-cart check-escape isles check-isles quest check-quest clean check-godot
+.PHONY: help import run editor web serve audio art splash rooms check-rooms check-maze check-jungle cart check-cart check-escape isles check-isles quest check-quest clean check-godot
 
 help:
 	@echo "make run      start the game  (START_LEVEL=2, SEED=1234 to replay a map)"
@@ -41,6 +41,7 @@ help:
 	@echo "make quest    start the game at level 12, the Captain's Treasure"
 	@echo "make check-quest  play level 12 by its keys"
 	@echo "make art      copy the artwork again from assets/"
+	@echo "make splash   draw the splash screen again (art/splash.png)"
 	@echo "make clean    remove build output and the import cache"
 
 check-godot:
@@ -134,6 +135,10 @@ audio:
 
 art:
 	tools/import_art.sh
+
+# The first picture of the intro (scripts/intro.gd), shown while the game loads.
+splash: check-godot import
+	"$(GODOT)" --path . --windowed -s tools/make_splash.gd
 
 clean:
 	rm -rf .godot build
