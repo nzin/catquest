@@ -1,18 +1,20 @@
 class_name QuestLab
 extends QuestPlace
-## The last island of level 12: where a professor with strange ideas once lived,
-## and left the jungle to grow over his machines. His treasure is deep in a bunker
-## under a long mound. Its steel door has three buttons, to be pushed in an order
+## The third island of level 12: where a professor with strange ideas once lived,
+## and left the jungle to grow over his machines. The last piece of the map is deep
+## in his bunker, under a long mound. Its steel door has three buttons, to be pushed in an order
 ## only his three notes give: one in a cave under the hill, one in a hut up a
 ## tree, one on top of a tower. Behind the door is the first wing of the bunker, a
 ## maze (see QuestMaze); a travel pipe (see QuestPipes) in one of its dead ends
 ## shoots the cat up to a lookout hut in the canopy, a second pipe across to
-## another, and a third down into the second wing, where the chest is. Leaking
-## pipes blow steam, and a saw or two still turn.
+## another, and a third down into the second wing, where the piece is. A fourth,
+## by it, shoots the cat back to where it came from: there an airship is moored,
+## for whoever has the whole map. Leaking pipes blow steam, and a saw or two still
+## turn.
 
-signal treasure_taken
-
+const PART := 2
 const WIDE := 144
+const MOORING := 7.0         # where one boards the airship
 ## The land: from, to, height of its top. Between some, the ravine.
 const LANDS := [[0, 10, 0.0], [10, 14, 1.0], [14, 18, 2.5], [18, 24, 4.0], [40, 44, 4.0], [50, 66, 5.5],
 	[66, 70, 4.0], [70, 73, 2.0], [73, 90, 0.0]]
@@ -66,13 +68,11 @@ var code: Array[int] = []        # the colours to push, in order
 var known: Array[bool] = [false, false, false]
 var pushed := 0                  # how many of them, so far
 var open := false
-var carrying := false            # the chest is taken
 var clock := 0.0                 # of the jets
 var saws: Array[CastleParts.Saw] = []
 var lifts: Array[CastleParts.Mover] = []
 var spring: CastleParts.Spring
-var _chest: Node2D
-var _chest_art: Texture2D
+var _piece: Node2D
 var _earth: Array[Texture2D] = []
 var wings: Array[QuestMaze] = []
 var pipes: QuestPipes
@@ -110,7 +110,7 @@ func _ready() -> void:
 
 
 ## The mazes of the two wings for a map: the pipe out is in the furthest dead end
-## of the first, the chest in that of the second.
+## of the first, the piece of the map and the pipe back in that of the second.
 static func wing_plans(map_seed: int) -> Array:
 	return [QuestMaze.design(map_seed * 31 + 2, WING.x, WING.y, [0], 1, ["steam", "saw", "steam"], WING_COINS),
 		QuestMaze.design(map_seed * 31 + 3, WING.x, WING.y, [0], 1, ["saw", "steam", "saw"], WING_COINS)]
@@ -182,17 +182,14 @@ func step(delta: float) -> void:
 	rigging.work(cat, delta)
 	_read_notes()
 	_push_buttons()
-	if not carrying and _reaches(_chest):
-		carrying = true
-		_chest.visible = false
-		told.emit("QUEST_CHEST")
-		Sound.play("chest")
-		treasure_taken.emit()
+	if not found and _reaches(_piece):
+		_take_piece(_piece)
+		told.emit("QUEST_MAP_WHOLE")
 
 
 func _physics_process(delta: float) -> void:
 	rigging.step(delta)
-	_bob(_chest)
+	_bob(_piece)
 	if open and _lifted < 1.0:
 		_lifted = move_toward(_lifted, 1.0, delta * 0.8)
 		_door_art.queue_redraw()
@@ -328,10 +325,7 @@ func reset() -> void:
 
 # What has been found: the three places in the order, with their colours.
 func draw_bag(bag: Control, x: float) -> void:
-	if carrying:
-		_icon(bag, _chest_art, Vector2(x + 34, 27), 50.0)
-		return
-	if cat == null or open:
+	if cat == null or open or found:
 		return
 	for i in NOTES.size():
 		var middle := Vector2(x + 24 + i * 52, 27)
@@ -647,6 +641,12 @@ func _build_pipes() -> void:
 	var spout := wings[1].point(0, 3.0, 2.6)
 	pipes.add("vault", mouth, [at(east.y - 1.2, east.z - 1.6), at(east.y + 2.5, east.z - 1.6),
 		at(east.y + 2.5, east.z + 3.5), Vector2(spout.x, at(0.0, east.z + 3.5).y)], spout, way)
+	# Back from the second wing, under it all, to the airship: once the piece is had.
+	var vault := wings[1].data.rewards[0] as int
+	var start := wings[1].point(vault, wings[1].far_side(vault))
+	var below := under + T    # under the first pipe
+	pipes.add("home", start, [Vector2(start.x, below), Vector2(at(0.8, 0.0).x, below), at(0.8, 4.2),
+		at(4.4, 4.2)], at(4.4, 3.0), 1.0, func() -> bool: return found)
 
 
 # Behind the door, the hall with its machines; the rest of the mound is earth.
@@ -733,7 +733,7 @@ func _draw_mound(node: Node2D) -> void:
 		_part(node, "gear", Vector2(data[0], data[1]), data[2], 0.4, Color(0.75, 0.7, 0.6))
 
 
-# His notes on their posts, his buttons, and the chest.
+# His notes on their posts, his buttons, and the piece of the map.
 func _build_things() -> void:
 	for i in NOTES.size():
 		var post := Art.standing("quest/note", at(NOTES[i].x, NOTES[i].y) + Vector2(0, 6), 0.6, -2)
@@ -753,11 +753,7 @@ func _build_things() -> void:
 		add_child(button)
 		_buttons.append(button)
 		_press(i, false)
-	_chest_art = Art.tex("quest/chest")
+	# In the middle of its room: one passes it on the way to the pipe back.
 	var room: int = wings[1].data.rewards[0]
-	var spot := wings[1].spot(room, wings[1].far_side(room), 0.62)
-	_chest = _treasure(Vector2(WINGS[1] + spot.x, spot.y))
-	var chest := Sprite2D.new()
-	chest.texture = _chest_art
-	chest.scale = Vector2(0.62, 0.62)
-	_chest.add_child(chest)
+	var spot := wings[1].spot(room, 3.0, 0.62)
+	_piece = _map_piece(Vector2(WINGS[1] + spot.x, spot.y), PART)

@@ -109,21 +109,23 @@ of itself.
      gate; east, past it, duck under the bats and climb to the piece of the map.
      A rope lift goes back up to the other rim, where a flying taxi takes you
      out: steer it up and down for coins;
-   - to the monkey village, deep in the jungle, where the chief wants eight
-     bananas and lends you their airship. Some are on roofs, boughs and vines,
+   - to the professor's island: jungle cliffs covered in machines that no longer
+     work. An airship is moored there, for whoever has the whole map. The
+     professor's three notes (in a cave under the hill, in a hut up a tree, on a
+     tower) give the order of the coloured buttons that open his bunker. It is a
+     maze in two wings, and travel pipes join them by way of two lookout huts
+     high in the canopy. The last piece of the map is in the second wing, and a
+     pipe beside it shoots you back to the airship;
+   - to the monkey village, deep in the jungle, where the chief has the treasure
+     chest and wants eight bananas for it. Some are on roofs, boughs and vines,
      and three are in the maze under the Maya temple on the way. Its stone gate
      opens to the sun: a beam falls from the sky into the maze, and the mirrors
      down there (Up gives one a quarter turn; only one side shines) must bring
      it up again onto the crystal over the gate. Slits let the light through
      walls and floors, and on medium some mirrors only lead it astray. Watch for
-     spikes, bats, saws and steam;
-   - to the professor's island: jungle cliffs covered in machines that no longer
-     work. His three notes (in a cave under the hill, in a hut up a tree, on a
-     tower) give the order of the coloured buttons that open his bunker. It is a
-     maze in two wings, and travel pipes join them by way of two lookout huts
-     high in the canopy. The treasure is in the second wing.
+     spikes, bats, saws and steam.
 
-   The level is done as you take the chest. What you have picked up stays yours
+   The level is done as the chest is yours. What you have picked up stays yours
    when you lose a life. The mazes and the order of the buttons change with the
    map; the islands do not. `make quest` starts there, and `make check-quest`
    plays it.

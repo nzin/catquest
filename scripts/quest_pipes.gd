@@ -17,7 +17,7 @@ const SEEN := 0               # its pipe is 3 under: over the rooms walls, under
 const SHOT := 200.0           # sideways, out of a spout
 
 var reached := ""             # the last pipe taken
-var _pipes: Array[Dictionary] = []    # {id, slide, mouth, out, way}
+var _pipes: Array[Dictionary] = []    # {id, slide, mouth, out, way, needs}
 var _current: Dictionary = {}
 var _body: Cat
 var _layer := 0
@@ -25,7 +25,8 @@ var _layer := 0
 
 ## A pipe from a mouth standing on the floor at `foot`, round the corners `by`
 ## (spots of the world), to a spout at `spout`; the cat comes out going `way`.
-func add(id: String, foot: Vector2, by: Array, spout: Vector2, way: float) -> void:
+## With `needs`, the pipe takes no one till it says true.
+func add(id: String, foot: Vector2, by: Array, spout: Vector2, way: float, needs := Callable()) -> void:
 	var corners: Array = [foot + Vector2(0, 10)]    # its own mouth is then just under ours
 	corners.append_array(by)
 	corners.append(spout)
@@ -46,7 +47,7 @@ func add(id: String, foot: Vector2, by: Array, spout: Vector2, way: float) -> vo
 	_mouth_art(foot + Vector2(0, -26), 1.0)
 	_mouth_art(spout + Vector2(0, -36), -1.0)
 	_pipes.append({"id": id, "slide": slide, "mouth": foot + Vector2(0, -MOUTH_HIGH),
-		"out": spout + Vector2(0, BELOW), "way": way})
+		"out": spout + Vector2(0, BELOW), "way": way, "needs": needs})
 
 
 func _mouth_art(place: Vector2, flip: float) -> void:
@@ -70,7 +71,8 @@ func on_mouth(spot: Vector2) -> bool:
 ## Is a mouth close by?
 func near(spot: Vector2) -> bool:
 	return _pipes.any(func(pipe: Dictionary) -> bool:
-		return absf(spot.x - pipe.mouth.x) < 3.0 * T and absf(spot.y - pipe.mouth.y - MOUTH_HIGH) < 30.0)
+		return _open(pipe) and absf(spot.x - pipe.mouth.x) < 3.0 * T \
+			and absf(spot.y - pipe.mouth.y - MOUTH_HIGH) < 30.0)
 
 
 ## Where one stands to be taken by a pipe.
@@ -95,9 +97,13 @@ func step(cat: Cat, delta: float) -> void:
 	if not cat.is_on_floor() or cat.held or cat.riding or cat.state != Cat.Mood.PLAYING:
 		return
 	for pipe in _pipes:
-		if absf(cat.position.x - pipe.mouth.x) < NEAR and absf(cat.position.y - pipe.mouth.y) < 8:
+		if _open(pipe) and absf(cat.position.x - pipe.mouth.x) < NEAR and absf(cat.position.y - pipe.mouth.y) < 8:
 			_take(pipe, cat)
 			return
+
+
+func _open(pipe: Dictionary) -> bool:
+	return not pipe.needs.is_valid() or pipe.needs.call()
 
 
 ## After a death, or when the clock runs out on the way.

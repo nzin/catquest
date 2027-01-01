@@ -19,6 +19,7 @@ const STEER_SPEED := 5.0    # tiles a second
 const RAMP := 0.15       # of the flight, to get up speed, and as much to lose it
 const COME_SECONDS := 1.2
 const LEAVE_SECONDS := 2.0
+const OVER := 8          # in flight, before all the islands hold, the cat before it
 
 var kind: String
 var from: Vector2    # where the cat's paws are when it gets in
@@ -46,7 +47,7 @@ func _init(what: String, start: Vector2, end: Vector2, high: float, duration: fl
 func _ready() -> void:
 	_art = Art.tex("quest/" + kind)
 	_picture = Node2D.new()
-	_picture.z_index = -2 if kind == "airship" else -1
+	_picture.z_index = _rest_z()
 	_picture.draw.connect(_draw_picture)
 	add_child(_picture)
 	visible = false
@@ -79,6 +80,13 @@ func call_up() -> void:
 	_place(from + Vector2(0, -600))
 
 
+## Is there from the start, waiting.
+func moor() -> void:
+	state = Run.WAITING
+	visible = true
+	_place(from)
+
+
 ## Is it there, ready, and the cat by it?
 func within_reach(who: Cat) -> bool:
 	return state == Run.WAITING and who.is_on_floor() and absf(who.position.x - from.x) < 62 \
@@ -89,6 +97,8 @@ func board(who: Cat) -> void:
 	cat = who
 	cat.ride()
 	cat.face(to.x > from.x)
+	_picture.z_index = OVER
+	cat.z_index = OVER + 1
 	state = Run.FLYING
 	_state_time = 0.0
 	flown = 0.0
@@ -101,8 +111,7 @@ func board(who: Cat) -> void:
 func reset() -> void:
 	if state != Run.FLYING:
 		return
-	cat.unride()
-	cat = null
+	_set_down()
 	state = Run.WAITING
 	_place(from)
 
@@ -129,8 +138,7 @@ func _physics_process(delta: float) -> void:
 			if flown >= 1.0:
 				state = Run.LEAVING
 				_state_time = 0.0
-				cat.unride()
-				cat = null
+				_set_down()
 				arrived.emit()
 		Run.LEAVING:
 			var way := signf(to.x - from.x)
@@ -139,6 +147,18 @@ func _physics_process(delta: float) -> void:
 				state = Run.HIDDEN
 				visible = false
 	_picture.queue_redraw()
+
+
+# The cat out of it, and both back behind what is in front of them.
+func _set_down() -> void:
+	_picture.z_index = _rest_z()
+	cat.z_index = 0
+	cat.unride()
+	cat = null
+
+
+func _rest_z() -> int:
+	return -2 if kind == "airship" else -1
 
 
 # The cat goes where the way is, as steered.

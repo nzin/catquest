@@ -1,22 +1,20 @@
 class_name QuestVillage
 extends QuestPlace
-## The third island of level 12: the monkeys' village, deep in the jungle, and an
-## old Maya temple behind it. The chief, past the temple, has a piece of the map
+## The last island of level 12: the monkeys' village, deep in the jungle, and an
+## old Maya temple behind it. The chief, past the temple, has the treasure chest
 ## and will give it for eight bananas: five about the village (on a roof, up the
 ## boughs, up where a springboard throws, beyond two vines, past a swinging
 ## board) and three in dead ends of the maze under the temple (see QuestMaze).
 ## A wall cuts the hall of the temple in two, and a stone gate shuts it: one goes
 ## down west of the wall and comes up east of it. The gate opens to the light of
 ## the sun, brought down on its crystal by the mirrors of the maze (see
-## QuestMirrors). Bananas taken stay taken. With the piece, the chief lends an
-## airship.
+## QuestMirrors). Bananas taken stay taken.
 
 const WIDE := 104
-const PART := 2
 const LANDS := [[3, 20, 0], [22, 34, 0], [36, 64, 0], [93, 104, 0]]    # between them, water, and the temple
 const PIER := 3.2
 const CHIEF := 96.4
-const DOCK := 101.5           # where the chief's airship waits
+const CHEST := Vector2(98.3, 0.62)    # behind him
 ## Bananas about the village: column and height.
 const BANANAS := [Vector2(9.2, 2.45), Vector2(17.0, 4.2), Vector2(33.8, 5.25), Vector2(55.0, 8.75),
 	Vector2(26.0, 6.65)]
@@ -57,9 +55,11 @@ var monkey: IslesMonkey
 var spring: CastleParts.Spring
 var board: CastleParts.Mover    # the swinging one
 var taken: Array[bool] = []
+var carrying := false     # the chest is the cat's
 var _bananas: Array[Node2D] = []
 var _banana_art: Texture2D
-var _piece: Node2D
+var _chest: Node2D
+var _chest_art: Texture2D
 var _chief_said := 0.0    # seconds till it speaks again
 var maze: QuestMaze
 var mirrors: QuestMirrors
@@ -113,8 +113,12 @@ func _ready() -> void:
 		banana.add_child(picture)
 		_bananas.append(banana)
 		taken.append(false)
-	_piece = _map_piece(Vector2(CHIEF, 2.4), PART)
-	_piece.visible = false
+	_chest_art = Art.tex("quest/chest")
+	_chest = _treasure(CHEST, -1)
+	var chest := Sprite2D.new()
+	chest.texture = _chest_art
+	chest.scale = Vector2(0.62, 0.62)
+	_chest.add_child(chest)
 	_build_coins()
 
 
@@ -190,15 +194,17 @@ func step(delta: float) -> void:
 	maze.step(delta)
 
 
-# The chief: eight bananas for his piece of the map.
+# The chief: eight bananas for the chest.
 func _deal(delta: float) -> void:
 	_chief_said -= delta
-	if found or not cat.is_on_floor() or absf(cat.position.y - Art.GROUND_Y) > 10 \
+	if carrying or not cat.is_on_floor() or absf(cat.position.y - Art.GROUND_Y) > 10 \
 			or absf(cat.position.x - at(CHIEF, 0.0).x) > 70:
 		return
 	if count() == BANANA_COUNT:
-		_take_piece(_piece)
-		told.emit("QUEST_LENT")
+		carrying = true
+		_chest.visible = false
+		Sound.play("chest")
+		told.emit("QUEST_CHEST")
 	elif _chief_said <= 0:
 		_chief_said = 4.0
 		told.emit("QUEST_CHIEF")
@@ -273,6 +279,9 @@ func hint() -> String:
 
 
 func draw_bag(bag: Control, x: float) -> void:
+	if carrying:
+		_icon(bag, _chest_art, Vector2(x + 34, 27), 50.0)
+		return
 	_icon(bag, _banana_art, Vector2(x + 24, 27), 40.0)
 	bag.draw_string(ThemeDB.fallback_font, Vector2(x + 54, 40), "%d / %d" % [count(), BANANA_COUNT],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color.WHITE)

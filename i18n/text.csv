@@ -146,14 +146,16 @@ QUEST_KEY,The key of the cabin!,La clé de la cabine !,船长室的钥匙！,¡L
 QUEST_OPEN,The cabin is open!,La cabine est ouverte !,船长室打开了！,¡El camarote está abierto!
 QUEST_PIECE,A piece of the map!,Un morceau de carte !,一块地图！,¡Un trozo del mapa!
 QUEST_ARRIVE_GROTTO,A cenote! Climb down: a boat waits on the water.,Un cénote ! Descendez : une barque attend sur l'eau.,天然井！爬下去：水面上有一艘小船。,¡Un cenote! Baja: una barca espera en el agua.
-QUEST_ARRIVE_VILLAGE,The village of the monkeys.,Le village des singes.,猴子的村庄。,La aldea de los monos.
+QUEST_ARRIVE_VILLAGE,The monkeys' village: the treasure is here!,Le village des singes : le trésor est ici !,猴子的村庄：宝藏就在这里！,¡La aldea de los monos: el tesoro está aquí!
 QUEST_BAT,A bat got you!,Une chauve-souris vous a eu !,被蝙蝠抓到了！,¡Te atrapó un murciélago!
-QUEST_CHIEF,The chief wants 8 bananas!,Le chef veut 8 bananes !,首领想要8根香蕉！,¡El jefe quiere 8 plátanos!
+QUEST_CHIEF,The chief wants 8 bananas for his chest!,Le chef veut 8 bananes pour son coffre !,首领要8根香蕉才肯给宝箱！,¡El jefe quiere 8 plátanos por su cofre!
 QUEST_BANANAS,Eight bananas! To the chief!,Huit bananes ! Chez le chef !,八根香蕉！去找首领！,¡Ocho plátanos! ¡Al jefe!
 QUEST_CHEST,The treasure is yours!,Le trésor est à vous !,宝藏是你的了！,¡El tesoro es tuyo!
 QUEST_TAXI,Up: take the flying taxi,Haut : prendre le taxi volant,上：乘坐飞行出租车,Arriba: tomar el taxi volador
 QUEST_STEER,Up / Down: steer,Haut / Bas : piloter,上下键：控制方向,Arriba / Abajo: pilotar
-QUEST_LENT,"The chief lends you an airship, at the pier!","Le chef vous prête un dirigeable, au ponton !",首领借给你一艘飞艇，就在码头！,"¡El jefe te presta un dirigible, en el muelle!"
+QUEST_NEEDS_MAP,The airship needs the whole map!,Le dirigeable veut la carte entière !,飞艇需要完整的地图！,¡El dirigible necesita el mapa entero!
+QUEST_MAP_SHOWN,The whole map! Off to the treasure!,La carte est entière ! En route vers le trésor !,地图完整了！出发寻宝！,¡El mapa entero! ¡Rumbo al tesoro!
+QUEST_MAP_WHOLE,"The map is whole! By the pipe, to the airship!","La carte est entière ! Par le tuyau, au dirigeable !",地图凑齐了！从管道去飞艇！,"¡Mapa completo! ¡Por el tubo, al dirigible!"
 QUEST_AIRSHIP,Up: board the airship,Haut : monter dans le dirigeable,上：登上飞艇,Arriba: subir al dirigible
 QUEST_BOAT,Left / Right: row   Down: duck   Space: jump out,Gauche / Droite : ramer   Bas : se baisser   Espace : sauter,左右：划船   下：低头   空格：跳出,Izquierda / Derecha: remar   Abajo: agacharse   Espacio: saltar
 QUEST_GATE,The gate is shut: its lever is in the other grotto.,La grille est fermée : son levier est dans l'autre grotte.,闸门关着：拉杆在另一个洞穴里。,La reja está cerrada: la palanca está en la otra gruta.

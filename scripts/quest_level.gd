@@ -3,11 +3,12 @@ extends StoryLevel
 ## Level 12, the Captain's Treasure: a map torn in three and a treasure, over one
 ## long stretch of sea. The cat starts on the beach of a wreck; through the cabin
 ## at its stern, the sand goes on to a cenote; from its other rim a pedalled
-## flying taxi takes it over to the monkeys' village; the chief lends an airship
-## to the professor's island, where the chest is. The level is won as it is taken. The
-## islands are the same in every game but for the mazes under them (see
-## QuestWreck, QuestCenote, QuestVillage, QuestLab, QuestMaze and QuestFlight).
-## `make quest` starts there.
+## flying taxi takes it over to the professor's island, whose bunker holds the
+## last piece. An airship moored there takes whoever has the whole map to the
+## monkeys' village, where the chief has the treasure chest. The level is won as
+## it is taken. The islands are the same in every game but for the mazes under
+## them (see QuestWreck, QuestCenote, QuestLab, QuestVillage, QuestMaze and
+## QuestFlight). `make quest` starts there.
 
 const T := Art.TILE
 const VIEW_Y := 360.0
@@ -17,24 +18,24 @@ const DONE_AFTER := 1.5       # seconds with the chest before the level is done
 ## cenote takes up where the wreck's ends, under its stern.
 const WRECK_AT := 24
 const CENOTE_AT := WRECK_AT + 57
-const VILLAGE_AT := 183
-const LAB_AT := 310
-const END := LAB_AT + QuestLab.WIDE + 8
+const LAB_AT := 183
+const VILLAGE_AT := LAB_AT + QuestLab.WIDE + 23
+const END := VILLAGE_AT + QuestVillage.WIDE + 8
 ## The flights: from and to (column and height), how high over them, the seconds.
-const TAXI := [CENOTE_AT + QuestCenote.TAXI, 0.0, VILLAGE_AT + 1.4, 0.0, 4.0, 9.0]
-const AIRSHIP := [VILLAGE_AT + QuestVillage.DOCK, 0.0, LAB_AT + 1.8, 0.0, 8.0, 12.0]
+const TAXI := [CENOTE_AT + QuestCenote.TAXI, 0.0, LAB_AT + 1.4, 0.0, 4.0, 9.0]
+const AIRSHIP := [LAB_AT + QuestLab.MOORING, 0.0, VILLAGE_AT + 1.4, 0.0, 9.0, 16.0]
 ## The coins along the taxi's way: how far of it, and how many tiles off it.
 const TAXI_COINS := [Vector2(0.28, 0.6), Vector2(0.37, -0.3), Vector2(0.45, -1.2),
 	Vector2(0.53, -0.1), Vector2(0.61, 1.1), Vector2(0.69, 0.4), Vector2(0.77, -0.7)]
 
 var wreck: QuestWreck
 var cenote: QuestCenote
-var village: QuestVillage
 var lab: QuestLab
+var village: QuestVillage
 var places: Array[QuestPlace] = []
 var here: QuestPlace             # where the cat is
 var taxi: QuestFlight
-var airship: QuestFlight         # to the professor's
+var airship: QuestFlight         # to the monkeys'
 var flights: Array[QuestFlight] = []
 var seed_value := 0
 var deaths := 0
@@ -74,8 +75,8 @@ static func layout(seed_value: int, level: int) -> LevelPlan:
 	plan.seed_value = seed_value
 	plan.level = level
 	plan.quest = true
-	plan.coins.append_array(QuestWreck.COINS + QuestCenote.COINS + QuestVillage.coins_of(seed_value)
-		+ QuestLab.coins_of(seed_value))
+	plan.coins.append_array(QuestWreck.COINS + QuestCenote.COINS + QuestLab.coins_of(seed_value)
+		+ QuestVillage.coins_of(seed_value))
 	for coin in _taxi_coins():
 		plan.coins.append(coin / T)
 	return plan
@@ -100,19 +101,19 @@ func _ready() -> void:
 	_build_water()
 	wreck = QuestWreck.new(WRECK_AT, QuestWreck.WIDE, _on_coin)
 	cenote = QuestCenote.new(CENOTE_AT, QuestCenote.WIDE, _on_coin)
-	village = QuestVillage.new(VILLAGE_AT, QuestVillage.WIDE, _on_coin)
 	lab = QuestLab.new(LAB_AT, QuestLab.WIDE, _on_coin)
-	places = [wreck, cenote, village, lab]
+	village = QuestVillage.new(VILLAGE_AT, QuestVillage.WIDE, _on_coin)
+	places = [wreck, cenote, lab, village]
 	for place in places:
 		place.seed_value = seed_value
 		add_child(place)
 		place.told.connect(func(key: String) -> void: told.emit(key))
 		place.piece_found.connect(_show_pieces)
 	cenote.piece_found.connect(func() -> void: taxi.call_up())
-	village.piece_found.connect(func() -> void: airship.call_up())
 	here = wreck
 	taxi = _flight("taxi", TAXI)
 	airship = _flight("airship", AIRSHIP)
+	airship.moor()
 	for coin in _taxi_coins():
 		var picked := Coin.new()
 		picked.position = coin
@@ -133,12 +134,12 @@ func help_key() -> String:
 
 ## The treasure is had: nothing can be lost any more.
 func clock_stopped() -> bool:
-	return done or lab.carrying
+	return done or village.carrying
 
 
 ## Are the three pieces of the map had?
 func map_whole() -> bool:
-	return wreck.found and cenote.found and village.found
+	return wreck.found and cenote.found and lab.found
 
 
 ## In the air, in one of the rides.
@@ -173,9 +174,9 @@ func _place_at(x: float) -> QuestPlace:
 	var column := x / T
 	if column < CENOTE_AT + 1:
 		return wreck
-	if column < VILLAGE_AT - 8:
+	if column < LAB_AT - 8:
 		return cenote
-	return village if column < LAB_AT - 8 else lab
+	return lab if column < VILLAGE_AT - 8 else village
 
 
 func _come_to(place: QuestPlace) -> void:
@@ -185,23 +186,25 @@ func _come_to(place: QuestPlace) -> void:
 	here.arrive()
 	if here == wreck and not wreck.found:
 		told.emit("QUEST_ARRIVE_WRECK")
-	elif here == village and not village.found:
-		told.emit("QUEST_ARRIVE_VILLAGE")
-	elif here == lab and not lab.carrying:
+	elif here == lab and not lab.found:
 		told.emit("QUEST_ARRIVE_LAB")
+	elif here == village and not village.carrying:
+		told.emit("QUEST_ARRIVE_VILLAGE")
 
 
 func _use_rides() -> void:
 	if cat.state != Cat.Mood.PLAYING or not Input.is_action_just_pressed("use"):
 		return
 	for flight in flights:
-		if flight.within_reach(cat):
+		if flight.within_reach(cat) and (flight != airship or map_whole()):
 			flight.board(cat)
 			Sound.play("gate")
+			if flight == airship:    # its crew is shown the map
+				told.emit("QUEST_MAP_SHOWN")
 
 
 func _step_won(delta: float) -> void:
-	if done or not lab.carrying or cat.state != Cat.Mood.PLAYING:
+	if done or not village.carrying or cat.state != Cat.Mood.PLAYING:
 		return
 	_won_for += delta
 	if _won_for >= DONE_AFTER and cat.is_on_floor():
@@ -329,7 +332,7 @@ func _build_hud() -> void:
 	_bag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bag.draw.connect(func() -> void:
 		for i in 3:
-			QuestMap.draw_piece(_bag, i, Rect2(i * 56, 0, 46, 54), [wreck, cenote, village][i].found)
+			QuestMap.draw_piece(_bag, i, Rect2(i * 56, 0, 46, 54), [wreck, cenote, lab][i].found)
 		here.draw_bag(_bag, 176.0))
 	layer.add_child(_bag)
 	_message = IslesLevel._label("", 30)
@@ -355,7 +358,7 @@ func _show_texts() -> void:
 	elif taxi.within_reach(cat):
 		key = "QUEST_TAXI"
 	elif airship.within_reach(cat):
-		key = "QUEST_AIRSHIP"
+		key = "QUEST_AIRSHIP" if map_whole() else "QUEST_NEEDS_MAP"
 	elif not flying():
 		key = here.hint()
 	_message.text = "" if key.is_empty() else tr(key)

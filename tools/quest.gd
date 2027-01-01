@@ -1,11 +1,11 @@
 extends "res://tools/isles.gd"
 ## Plays level 12, the Captain's Treasure, in the game, by its keys, from the
-## beach of the wreck to the chest: on foot to the cenote, the boat through
-## its grottoes, the flying taxi to the village, the maze under the temple with its
-## mirrors and on to the chief, the airship to the professor's island, his notes, his buttons,
-## the two wings of his bunker and the travel pipes between them. Then what can go
-## wrong on each island, and that there is no other way round. The mazes change
-## with the map: `seed N` plays another.
+## beach of the wreck to the chest: on foot to the cenote, the boat through its
+## grottoes, the flying taxi to the professor's island, his notes, his buttons,
+## the two wings of his bunker and the travel pipes between them and back, the
+## airship to the monkeys' village, the maze under the temple with its mirrors
+## and on to the chief. Then what can go wrong on each island, and that there is
+## no other way round. The mazes change with the map: `seed N` plays another.
 ##
 ##   godot --headless --fixed-fps 60 --path . -s tools/quest.gd
 ##   godot --headless --fixed-fps 60 --path . -s tools/quest.gd -- seed 7
@@ -14,8 +14,8 @@ extends "res://tools/isles.gd"
 # The first column of each island (QuestLevel).
 const WRECK := 24.0
 const CENOTE := 81.0
-const VILLAGE := 183.0
-const LAB := 310.0
+const LAB := 183.0
+const VILLAGE := 350.0
 
 
 func _run() -> void:
@@ -97,13 +97,15 @@ func _the_quest() -> void:
 	await _walk_to_the_well()
 	await _through_the_cenote()
 	await _fly_the_taxi()
-	await _round_the_village()
-	await _through_the_temple()
-	_check("the map is whole", _room.map_whole())
-	await _fly("the airship", _room.airship, VILLAGE + _room.village.DOCK, "29_the_airship")
-	_check("on the professor's island", _room.here == _room.lab and _room.cat.is_on_floor())
+	await _without_the_whole_map()
 	await _the_professors_island()
 	await _into_the_bunker()
+	_check("the map is whole", _room.map_whole())
+	await _fly("the airship", _room.airship, LAB + _room.lab.MOORING, "29_the_airship")
+	_check("on the monkeys' island", _room.here == _room.village and _room.cat.is_on_floor())
+	await _round_the_village()
+	await _through_the_temple()
+	await _wait(2.0)
 	_check("the chest: done", _room.done and _main._finished)
 	_check("nothing drowned, nothing caught (%d)" % _room.deaths, _room.deaths == 0)
 	await _picture("40_done")
@@ -327,8 +329,21 @@ func _fly_the_taxi() -> void:
 	_release()
 	await _wait(1.0)
 	var got: int = _main._coins - coins
-	_check("set down at the village", _room.here == _room.village and _room.cat.is_on_floor())
+	_check("set down on the professor's island", _room.here == _room.lab and _room.cat.is_on_floor())
 	_check("%d coins on the way, of %d" % [got, _room.TAXI_COINS.size()], got >= _room.TAXI_COINS.size() - 1)
+
+
+# The airship waits by where the taxi sets one down, and takes no one without
+# the whole map.
+func _without_the_whole_map() -> void:
+	var airship: Node = _room.airship
+	await _run_to(LAB + _room.lab.MOORING)
+	await _wait(0.2)
+	await _picture("29_the_airship_refuses")
+	_check("at the airship, with two pieces", airship.within_reach(_room.cat) and not _room.map_whole())
+	await _tap("use")
+	await _wait(0.3)
+	_check("it does not take them", airship.state == airship.Run.WAITING and not _room.flying())
 
 
 # To the airship at `column`, aboard, and till it lands.
@@ -543,8 +558,8 @@ func _through_the_temple() -> void:
 	_check("up past the wall (%.1f)" % _height(), absf(_height()) < 0.1 and _column() > VILLAGE + village.MIDDLE.y)
 	await _picture("28_past_the_wall")
 	await _run_to(VILLAGE + village.CHIEF)
-	_check("the chief pays", village.found)
-	await _picture("28_the_chief")
+	_check("the chief gives the chest", village.carrying)
+	await _picture("39_the_chest")
 
 
 # On every map the light can be brought to the gate, is not there to begin with,
@@ -772,10 +787,12 @@ func _into_the_bunker() -> void:
 	await _picture("38_the_second_wing")
 	var room: int = second.data.rewards[0]
 	await _walk(second, room)
-	await _stand_at(second.point(room, second.far_side(room)).x / T)
-	_check("the chest", lab.carrying and _room.deaths == 0)
-	await _picture("39_the_chest")
-	await _wait(2.0)
+	await _stand_at(second.point(room, 3.0).x / T)
+	_check("the last piece of the map", lab.found and _room.deaths == 0)
+	await _picture("38_the_piece")
+	await _take_pipe("home", "38_the_way_back")
+	_check("back by the airship (at %.1f, %.1f up)" % [_column() - LAB, _height()], absf(_height()) < 0.1
+		and _column() > LAB + 1.0 and _column() < LAB + lab.MOORING)
 
 
 # The cat set down on an island, all there as at rest.
@@ -853,7 +870,9 @@ func _the_bananas() -> void:
 	_set_down(village, 93.8, 0.0)
 	await _wait(0.3)
 	await _run_to(VILLAGE + village.CHIEF)
-	_check("seven bananas buy nothing", not village.found)
+	await _wait(0.5)
+	await _picture("14_seven_bananas")
+	_check("seven bananas buy nothing", not village.carrying)
 	_set_down(village, 21.0, -1.5)    # into the water
 	await _wait(2.5)
 	_check("drowned, the bananas are kept", _room.deaths == 1 and village.count() == 7)
@@ -937,6 +956,16 @@ func _the_dangers_of_the_professor() -> void:
 	await _push(lab.code[0])
 	await _push(lab.code[2])
 	_check("a wrong button, and it all comes up again", lab.pushed == 0 and not lab.open)
+
+	# The pipe back takes no one without the piece.
+	await _start()
+	lab = _room.lab
+	var home: Vector2 = lab.pipes.mouth_of("home")
+	_release()
+	_room.here = lab
+	_room.cat.respawn(home, false)
+	await _wait(0.5)
+	_check("without the piece, the pipe back takes no one", not lab.found and not lab.pipes.riding())
 
 	# The lookouts are walled in.
 	for deck: Vector3 in lab.LOOKOUTS:
