@@ -1,9 +1,9 @@
 class_name OpeningCard
 extends CanvasLayer
-## The studio card that opens the intro, in the manner of the old films, made of
-## the game's own art: the pet meows twice in a round window wreathed with
-## bushes, where a studio would have its lion, and around it are places of the
-## adventure. Its first picture, the window still empty, is the splash screen.
+## The studio card that opens the intro, in the manner of the old films: the head
+## of the pet, in a golden wreath, roars once where a studio would have its lion,
+## and around it are places of the adventure. Its first picture, the wreath still
+## empty, is the splash screen.
 
 signal done
 
@@ -12,20 +12,16 @@ const MIDDLE := Vector2(640, 270)    # of the round window
 const RADIUS := 160.0
 const SKY := Color("7feaff")         # the splash screen's too (project.godot)
 const OUTLINE := Color("2a1638")
+const GOLD := Color("ffd35a")
+const GILDING := preload("res://scripts/gold.gdshader")
 
 const PET_AT := 0.3
 const SIGN_AT := 0.5
-const MEOWS := [[0.9, 1.35], [1.75, 2.45]]    # mouth open from, to
-const FADE_AT := 3.1
+const ROAR_AT := 1.0
+const ROAR_END := 1.95
+const FADE_AT := 2.9
 const FADE_SECONDS := 0.4
-
-# Mouth shut, then open: the picture, and where the paws are in it. Small enough
-# to stay sharp on a large screen.
-const CAT_POSES := [["sitting_000", Vector2(340, 522)], ["hang_000", Vector2(385, 520)]]
-const DOG_POSES := [["idle_000", Vector2(365, 507)], ["scratch_004", Vector2(365, 507)]]
-const CAT_SIZE := 0.48
-const DOG_SIZE := 0.44
-const FLOOR := 92.0    # under the paws, from the middle of the window
+const HEAD_SIZE := 0.9    # of the window: the ears stay inside when it roars
 
 ## Set before adding it: no pet, no subtitle and nothing moving.
 var still := false
@@ -36,11 +32,13 @@ var _pet := Sprite2D.new()
 var _sign := Node2D.new()
 var _floating: Array = []      # [node, where it rests, its phase]
 var _time := 0.0
-var _open := false
+var _roaring := false
+var _gilding := ShaderMaterial.new()
 
 
 func _ready() -> void:
 	layer = 5
+	_gilding.shader = GILDING
 	add_child(_card)
 	_build_sky()
 	_build_places()
@@ -57,20 +55,23 @@ func _process(delta: float) -> void:
 	for item: Array in _floating:
 		item[0].position = item[1] + Vector2(0, 7.0 * sin(_time * 2.2 + item[2]))
 
-	# The pet pops up in the window, and the sign with it.
+	# The head grows in the window, and the sign comes with it.
+	var roaring := _time >= ROAR_AT and _time < ROAR_END
+	if roaring != _roaring:
+		_roaring = roaring
+		_show_pose()
+		if roaring:
+			Sound.play("growl" if Settings.is_dog() else "roar")
 	_pet.visible = _time >= PET_AT
-	_pet.scale = Vector2.ONE * _pet_size() * _pop((_time - PET_AT) / 0.35)
+	var closer := 1.05 if roaring else 1.0
+	_pet.scale = Vector2.ONE * HEAD_SIZE * RADIUS * 2 / _pet.texture.get_width() \
+		* _pop((_time - PET_AT) / 0.35) * closer
+	# It shakes with its own voice.
+	var shake := Vector2(0.8 * sin(_time * 71.0), 0.6 * sin(_time * 53.0))
+	_pet.position = Vector2(0, 9) + (shake if roaring else Vector2.ZERO)
+	_emblem.scale = Vector2.ONE * move_toward(_emblem.scale.x, 1.07 if roaring else 1.0, delta * 0.8)
 	_sign.visible = _time >= SIGN_AT
 	_sign.scale = Vector2.ONE * _pop((_time - SIGN_AT) / 0.35)
-
-	var open := MEOWS.any(func(meow: Array) -> bool:
-		return _time >= meow[0] and _time < meow[1])
-	if open != _open:
-		_open = open
-		_show_pose()
-		if open:
-			Sound.cry(3.0)
-	_emblem.scale = Vector2.ONE * move_toward(_emblem.scale.x, 1.07 if open else 1.0, delta * 0.8)
 
 	_card.modulate.a = 1.0 - clampf((_time - FADE_AT) / FADE_SECONDS, 0.0, 1.0)
 	if _time >= FADE_AT + FADE_SECONDS:
@@ -116,6 +117,25 @@ func _build_sky() -> void:
 		_add_picture(_card, "sky/%s" % cloud[0], cloud[1], cloud[2])
 
 
+# A round light, from `heart` in the middle to `rim` at `radius`.
+func _add_glow(parent: Node, at: Vector2, radius: float, heart: Color, rim: Color) -> void:
+	var colors := Gradient.new()
+	colors.set_color(0, heart)
+	colors.set_color(1, rim)
+	var texture := GradientTexture2D.new()
+	texture.gradient = colors
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 512
+	texture.height = 512
+	var sprite := Sprite2D.new()
+	sprite.texture = texture
+	sprite.position = at
+	sprite.scale = Vector2.ONE * radius / 256.0
+	parent.add_child(sprite)
+
+
 # The adventure around the window: the jungle and the treasure on one floating
 # island, the caves and the mine on another, and the ships of the sky.
 func _build_places() -> void:
@@ -154,61 +174,48 @@ func _build_emblem() -> void:
 	_card.add_child(_emblem)
 
 	for side: float in [-1.0, 1.0]:    # curls of fern behind the foot of the wreath
-		var fern := _add_picture(_emblem, "env/fiddle_head_large_green_01",
+		var fern := _add_gold(_emblem, "env/fiddle_head_large_green_01",
 			Vector2(side * 190, 105), 0.3)
 		fern.rotation = side * 0.75
 		fern.flip_h = side < 0
 
-	# Bushes all round, their flat side to the middle.
-	for ring: Array in [[18, 0.0, "bush_01_dark_green", 0.15, 26.0],
-			[18, 0.5, "bush_03_light_green", 0.23, 12.0]]:
+	# Bushes all round, their flat side to the middle, the outer ones darker.
+	for ring: Array in [[18, 0.0, "bush_01_dark_green", 0.15, 26.0, 0.78],
+			[18, 0.5, "bush_03_light_green", 0.23, 12.0, 1.0]]:
 		for i in int(ring[0]):
 			var angle: float = TAU * (i + ring[1]) / ring[0]
-			var bush := _add_picture(_emblem, "env/%s" % ring[2],
+			var bush := _add_gold(_emblem, "env/%s" % ring[2],
 				Vector2.from_angle(angle) * (RADIUS + ring[4]), ring[3])
 			bush.rotation = angle + PI / 2
+			bush.self_modulate = Color(ring[5], ring[5], ring[5])
 
 	_build_window()
 
 	var rim := Node2D.new()
 	rim.draw.connect(func() -> void:
-		rim.draw_circle(Vector2.ZERO, RADIUS, OUTLINE, false, 9.0, true)
-		rim.draw_circle(Vector2.ZERO, RADIUS - 7, Color("ffd35a"), false, 6.0, true))
+		rim.draw_circle(Vector2.ZERO, RADIUS + 3, OUTLINE, false, 5.0, true)
+		rim.draw_circle(Vector2.ZERO, RADIUS - 5, Color("b9811c"), false, 13.0, true)
+		rim.draw_circle(Vector2.ZERO, RADIUS - 3, GOLD, false, 6.0, true)
+		rim.draw_circle(Vector2.ZERO, RADIUS - 12, OUTLINE, false, 3.0, true)
+		for i in 44:    # beads
+			rim.draw_circle(Vector2.from_angle(TAU * i / 44) * (RADIUS - 8), 2.2,
+				Color("fff0a8"), true, -1.0, true))
 	_emblem.add_child(rim)
 
-	# The heads of the tulips, and two other flowers, on the lower wreath.
-	var flowers := [["tulip_red", 62.0], ["tulip_white", 78.0], ["tulip_yellow", 102.0],
-		["tulip_red", 118.0]]
-	for flower: Array in flowers:
-		var angle := deg_to_rad(flower[1])
-		var head := _add_picture(_emblem, "env/%s" % flower[0],
-			Vector2.from_angle(angle) * (RADIUS + 22), 0.31)
-		head.region_enabled = true
-		head.region_rect = Rect2(0, 0, 118, 145)
-		head.rotation = (angle - PI / 2) * 0.6
-	_add_picture(_emblem, "env/snowdrop_pink", Vector2.from_angle(deg_to_rad(38)) * 190, 0.25)
-	var bell := _add_picture(_emblem, "env/snowdrop_pink",
-		Vector2.from_angle(deg_to_rad(142)) * 190, 0.25)
-	bell.flip_h = true
+	for degrees: float in [50.0, 70.0, 90.0, 110.0, 130.0]:    # coins on the lower wreath
+		_add_picture(_emblem, "props/gold_coin_01",
+			Vector2.from_angle(deg_to_rad(degrees)) * (RADIUS + 24), 0.17)
 
 
-# What is seen through the window: sky, a hill, grass, and the pet on it.
+# What is seen through the window: a warm dark, and the head of the pet.
 func _build_window() -> void:
 	var window := Node2D.new()
 	window.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	window.draw.connect(func() -> void:
-		window.draw_circle(Vector2.ZERO, RADIUS - 4, Color.WHITE))
+		window.draw_circle(Vector2.ZERO, RADIUS - 6, Color("2b0b16")))
 	_emblem.add_child(window)
+	_add_glow(window, Vector2.ZERO, RADIUS * 1.15, Color("b4552f"), Color("2b0b16"))
 
-	var sky := _add_picture(window, "bg/sky_stripe", Vector2.ZERO, 1.0)
-	sky.scale = Vector2.ONE * RADIUS * 2 / sky.texture.get_size()
-	_add_picture(window, "bg/foreground_hill_03_light_pink", Vector2(20, 210), 0.25)
-	for column in range(-2, 2):
-		_add_picture(window, "tiles/purple/block-top-with-platform-horizontal-repeating",
-			Vector2((column + 0.5) * Art.TILE, FLOOR - 4 + Art.TILE / 2), Art.TILE_SCALE)
-
-	_pet.centered = false
-	_pet.position = Vector2(0, FLOOR)
 	_pet.visible = false
 	_show_pose()
 	window.add_child(_pet)
@@ -216,7 +223,8 @@ func _build_window() -> void:
 
 # "Cat Quest", and under it a plank that says what the game is about.
 func _build_words() -> void:
-	var title := _add_text(_card, "Cat Quest", 100, Color("ffd35a"))    # not translated
+	var title := _add_text(_card, "Cat Quest", 100, GOLD)    # not translated
+	title.add_theme_color_override("font_outline_color", Color("7a4a0c"))
 	title.position = Vector2(0, 468)
 
 	_sign.position = Vector2(PICTURE.x / 2, 646)
@@ -230,14 +238,10 @@ func _build_words() -> void:
 	subtitle.position = Vector2(-PICTURE.x / 2, -subtitle.size.y / 2.0)
 
 
+# A picture of the head and neck, made by tools/make_portraits.py.
 func _show_pose() -> void:
-	var pose: Array = (DOG_POSES if Settings.is_dog() else CAT_POSES)[int(_open)]
-	_pet.texture = Art.tex("%s/%s" % [Settings.pet_folder(), pose[0]])
-	_pet.offset = -pose[1]    # so that it stands on its paws
-
-
-static func _pet_size() -> float:
-	return DOG_SIZE if Settings.is_dog() else CAT_SIZE
+	var pet := "alsatian" if Settings.is_dog() else Settings.cat_folder()
+	_pet.texture = Art.tex("portrait/%s_%s" % [pet, "roar" if _roaring else "shut"])
 
 
 func _add_picture(parent: Node, path: String, at: Vector2, size: float) -> Sprite2D:
@@ -246,6 +250,12 @@ func _add_picture(parent: Node, path: String, at: Vector2, size: float) -> Sprit
 	sprite.position = at
 	sprite.scale = Vector2(size, size)
 	parent.add_child(sprite)
+	return sprite
+
+
+func _add_gold(parent: Node, path: String, at: Vector2, size: float) -> Sprite2D:
+	var sprite := _add_picture(parent, path, at, size)
+	sprite.material = _gilding
 	return sprite
 
 

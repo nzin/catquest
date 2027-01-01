@@ -435,6 +435,63 @@ def bark():
     mix.save("bark", peak=0.65)
 
 
+def rawr(name, seconds, pitch, first, second, seed, peak=0.6):
+    """A friendly 'rrraow': a smooth voice that rolls its r, then opens and
+    closes its mouth, which two moving resonances do."""
+    total = round(seconds * RATE)
+    breathing = random.Random(seed)    # its own, so as not to change the other sounds
+
+    def path(points, x):
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            if x <= x1:
+                return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+        return points[-1][1]
+
+    def resonator(samples, points, q):
+        low = band = 0.0
+        out = []
+        for i, s in enumerate(samples):
+            f = 2 * math.sin(math.pi * path(points, i / total) / RATE)
+            low += f * band
+            high = s - low - band / q
+            band += f * high
+            out.append(band / q)
+        return out
+
+    saw = table("saw", max(f for _, f in pitch))
+    phase, breath, voice = 0.0, 0.0, []
+    for i in range(total):
+        x, t = i / total, i / RATE
+        phase = (phase + path(pitch, x) * (1 + 0.015 * math.sin(2 * math.pi * 7 * t)) / RATE) % 1.0
+        breath += 0.3 * (breathing.uniform(-1, 1) - breath)
+        roll = path([(0, 0.85), (0.22, 0.7), (0.4, 0), (1, 0)], x)
+        trill = 1 - roll * (0.5 + 0.5 * math.sin(2 * math.pi * 24 * t))
+        loud = path([(0, 0), (0.08, 0.6), (0.45, 1), (0.75, 0.75), (1, 0)], x)
+        voice.append((saw[int(phase * TABLE)] + 0.12 * breath) * trill * loud)
+
+    mix = Mix(seconds + 0.2)
+    mix.add(0, [a + 0.5 * b for a, b in zip(resonator(voice, first, 3.5),
+                                            resonator(voice, second, 5.0))], 1.0)
+    mix.echo(0.07, 0.12, 0.2)
+    mix.save(name, peak=peak)
+
+
+def roar():
+    """The cat where a lion would roar: one big meow."""
+    rawr("roar", 0.9,
+         [(0, 380), (0.4, 640), (0.7, 580), (1, 360)],
+         [(0, 450), (0.45, 1050), (1, 550)],
+         [(0, 2300), (0.45, 1800), (1, 1100)], seed=5)
+
+
+def growl():
+    """The dog's turn: a lower 'rrrouf'."""
+    rawr("growl", 0.75,
+         [(0, 180), (0.35, 300), (1, 150)],
+         [(0, 350), (0.4, 700), (1, 350)],
+         [(0, 900), (0.4, 1200), (1, 800)], seed=29)
+
+
 def splash():
     mix = Mix(0.7)
     mix.add(0, noise(0.6, 0.14, lowpass=0.35, highpass=0.4), 1.0)
@@ -533,5 +590,5 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     print("Synthesizing audio:")
     for make in (music, jump, land, coin, meow, splash, chest, victory, bite, life,
-                 lever, gate, key, crumble, shatter, bounce, boom, cave_music, bark):
+                 lever, gate, key, crumble, shatter, bounce, boom, cave_music, bark, roar, growl):
         make()

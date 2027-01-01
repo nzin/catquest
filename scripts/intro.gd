@@ -106,11 +106,10 @@ func _start_scene() -> void:
 	Sound.start_music()    # it goes on in the game
 
 
-# The pet sits down and says hello, and the title hops.
+# The pet sits down, and the title hops.
 func _arrive() -> void:
 	_sat_for = 0.0
-	_pet.play("sit_down")
-	Sound.cry()
+	_pet.play("sit_down")    # quietly: the card has done the roaring
 	var tween := create_tween()
 	tween.tween_property(_title, "scale", Vector2.ONE * 1.15, 0.12)
 	tween.tween_property(_title, "scale", Vector2.ONE, 0.45) \

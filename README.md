@@ -169,7 +169,7 @@ environment variables, so it always starts at level 1.
 In both, `J` on the start screen shows a hidden entry to choose the level: Left
 and Right pick it, then Start game.
 
-The game opens on a studio card where the pet meows like a film lion, among
+The game opens on a studio card where the pet roars like a film lion, among
 places of the adventure (`scripts/opening_card.gd`), then a short scene
 (`scripts/intro.gd`). Any key or click skips both; `START_LEVEL` and `SEED` leave
 them out. The card's first picture is also the splash screen, `art/splash.png`:

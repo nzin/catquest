@@ -135,6 +135,7 @@ audio:
 
 art:
 	tools/import_art.sh
+	$(PYTHON) tools/make_portraits.py    # needs Pillow
 
 # The first picture of the intro (scripts/intro.gd), shown while the game loads.
 splash: check-godot import
