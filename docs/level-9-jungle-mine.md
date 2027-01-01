@@ -189,14 +189,15 @@ add more once the level is fun.
 
 Where the build differs from the plan above:
 
-- The floor is about 270 tiles, not 120: the groves need the room.
+- The floor is about 215 tiles, not 120: the groves need the room.
 - The mine was under the grass by the hollow tree, entered by a hole, with the
   cart running to and fro under it, and a great cannon flew the cat from the key
   of the trees back to the hollow tree. It is now in the cliff west of the start.
 - The giant tree's springboard sits on a board above the floor, so that the cat
   can walk under it to the doors.
 - Each grove has two pieces (one that teaches, one that tests), each picked from
-  two.
+  two. The first grove has only its test, and the `spiders` piece of the second
+  has one spider: see `level-9-shorter.md`.
 - The mine was first a shaft with three branches of hand-drawn rooms; it is now a
   maze drawn from the map number. Its rooms are the verified ones of level 8.
 - The golden fish of the mine cannot be fetched once the cart has left: there is

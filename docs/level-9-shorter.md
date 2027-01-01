@@ -1,13 +1,14 @@
 # Level 9: a slightly shorter floor and jungle (plan)
 
-Status: planned, not built.
+Status: built, and `make check-jungle JUNGLES=12` finishes all 12 maps. Not yet
+played by a person.
 
 ## Aim
 
 The floor and the jungle are a bit too long. The mine and the cart ride are not
 to be changed.
 
-## Where the time goes
+## Where the time went
 
 Played by `tools/jungle.gd` on maps 1 to 6. The checker knows the way and never
 hesitates, so a person takes longer.
@@ -33,10 +34,11 @@ coins. So the floor is shortened by shortening the groves, not by itself.
 
 Nothing else: the clearing, the conveyors, grove 3, the key and the tube stay.
 
-| | Now | After |
+| | Before | After |
 | --- | --- | --- |
 | Floor from the start to the giant tree, average | about 239 tiles | about 216 (-9%) |
-| Floor and jungle, checker's time | about 130 s | about 113 s (estimate) |
+| Checker's time on the floor, maps 1 to 6 | 64 s | 57 s |
+| Checker's time in the jungle, maps 1 to 6 | 65 s | 52 s |
 
 ## The catch: the ride runs under the floor
 
@@ -60,18 +62,14 @@ against "teach a thing where it cannot kill" in `level-9-jungle-mine.md`. If it
 feels unfair when played, remove the thorns from `far_thorns` rather than put the
 teaching piece back.
 
-## Steps
+## Checked
 
-1. `scripts/jungle_pieces.gd`: remove the first slot of grove 1 in `GROVES`, and
-   `hop_up` and `two_up` from `PIECES`.
-2. Same file: redraw `spiders` at 21 tiles with one spider, and its `route`.
-3. `make check-jungle JUNGLES=12`: every map must still be finished. This also
-   plays the ride on the shorter floors.
-4. Check the shortest combination (`bridge` or `stairs`, then the new `spiders`),
-   which random maps may miss.
-5. `make run` with `START_LEVEL=9`: a person plays the floor and jungle and says
-   whether it is short enough.
-6. Update `docs/level-9-jungle-mine.md`: grove 1 has one piece.
+- The 12 maps include map 8, one of the shortest (`gate` 299): its ride fits.
+- None of maps 1 to 2000 is shorter than 299.
+- The `spiders` piece takes the checker 5 to 20 s, with no retries.
+
+Left to do: `make run` with `START_LEVEL=9`, and say whether the floor and the
+jungle are now short enough.
 
 A given seed will draw a different map afterwards, mine included.
 
