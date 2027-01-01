@@ -3,7 +3,8 @@ extends Node2D
 ## A monkey of the Pirate Isles. It hangs from a bough, out of the cat's reach,
 ## and when the cat comes by it throws: coconuts or exploding bananas (see
 ## IslesAmmo), one at a time. It aims where the cat will be when the thing goes
-## off, so it is running on blindly that gets one hit. The node is at the hand it
+## off, so it is running on blindly that gets one hit. On easy it does not aim at
+## the cat at all: its things come down right under it. The node is at the hand it
 ## hangs by.
 
 const T := Art.TILE
@@ -88,8 +89,10 @@ func step(delta: float, cat: Cat, catchable: bool) -> void:
 
 
 func _throw(cat: Cat) -> void:
-	var lead := IslesAmmo.FLIGHT + (IslesAmmo.FUSE if what == "banana" else 0.0)
-	var x := clampf(cat.position.x + cat.velocity.x * lead, _reach.x, _reach.y)
+	var x := position.x
+	if not Settings.is_easy():
+		var lead := IslesAmmo.FLIGHT + (IslesAmmo.FUSE if what == "banana" else 0.0)
+		x = clampf(cat.position.x + cat.velocity.x * lead, _reach.x, _reach.y)
 	ammo = IslesAmmo.new(what, position + Vector2(-_way * THROW_FROM.x, THROW_FROM.y),
 		x, _ground_at)
 	get_parent().add_child(ammo)

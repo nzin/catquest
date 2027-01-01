@@ -238,6 +238,22 @@ func _the_monkeys() -> void:
 		var monkey: Node2D = _room.monkeys[index]
 		var data: Array = _room.MONKEYS[index]
 
+		# On easy what it throws comes down under it, not on the cat.
+		_put(west.x, west.y)
+		await _wait(0.5)
+		await _run_to(data[2] - 0.3 if index != 0 else 52.6)
+		var aims := {}
+		for i in 360:
+			await physics_frame
+			monkey = _room.monkeys[index]
+			if is_instance_valid(monkey.ammo):
+				aims[monkey.ammo.target.x] = true
+		_check("monkey %d: on easy, thrown under it and not at the cat" % index,
+			aims.keys() == [monkey.position.x] and _room.deaths == 0)
+
+		# From medium on, it is aimed at the cat.
+		await _start(1)
+		monkey = _room.monkeys[index]
 		_put(west.x, west.y)
 		await _wait(0.5)
 		await _run_to(data[2] - 0.3 if index != 0 else 52.6)
@@ -258,7 +274,7 @@ func _the_monkeys() -> void:
 		_check("monkey %d: and back out of its reach (%.1f), left alone" % [index, back],
 			_room.cat.is_on_floor() and back < data[2] - 1.0 and _room.deaths == 1)
 
-		await _start()
+		await _start(1)
 		_put(west.x, west.y)
 		Input.action_press("move_right")
 		for i in 420:

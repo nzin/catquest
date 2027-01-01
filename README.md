@@ -172,7 +172,8 @@ and Right pick it, then Start game.
 
 Picked in the start menu.
 
-- **Easy** (default): no limit on lives or time.
+- **Easy** (default): no limit on lives or time. Monkeys do not aim at the pet:
+  what they throw comes down right under them.
 - **Medium**: 3 lives, and a time limit for each level (1:30, 2:00, 2:30, 3:00,
   4:00, 5:00, 8:00, 15:00, 15:00, 7:00). Water, a trap, an enemy or the clock reaching zero costs a life; after a time-out the
   clock is full again. Every 100 coins, counted over all the levels, give one more
