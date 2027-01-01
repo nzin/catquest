@@ -1,8 +1,8 @@
 extends "res://tools/isles.gd"
 ## Plays level 12, the Captain's Treasure, in the game, by its keys, from the
 ## beach of the wreck to the chest: on foot to the cenote, the boat through
-## its grottoes, the flying taxi to the village, the maze under the temple and on
-## to the chief, the airship to the professor's island, his notes, his buttons,
+## its grottoes, the flying taxi to the village, the maze under the temple with its
+## mirrors and on to the chief, the airship to the professor's island, his notes, his buttons,
 ## the two wings of his bunker and the travel pipes between them. Then what can go
 ## wrong on each island, and that there is no other way round. The mazes change
 ## with the map: `seed N` plays another.
@@ -29,9 +29,11 @@ func _run() -> void:
 			_map_seed = int(arguments[i + 1])
 
 	await _the_start()
+	_the_mirrors_of_many_maps()
 	await _the_quest()
 	await _the_dangers_of_the_cenote()
 	await _the_bananas()
+	await _the_mirrors()
 	await _the_dangers_of_the_temple()
 	await _the_dangers_of_the_professor()
 	await _the_lock()
@@ -483,10 +485,13 @@ func _walk(maze: Node2D, target: int) -> void:
 			return
 
 
-# Down into the maze, the lever and the three bananas, up again and to the chief.
+# Down into the maze, the three bananas, the mirrors set one after the other,
+# up again east of the wall and to the chief.
 func _through_the_temple() -> void:
 	var village: Node = _room.village
 	var maze: Node2D = village.maze
+	var mirrors: Node2D = village.mirrors
+	var puzzle: Dictionary = maze.data.puzzle
 	await _stand_at(VILLAGE + 61.5)
 	await _picture("27_the_temple")
 	await _stand_at(VILLAGE + 67.5)
@@ -494,19 +499,39 @@ func _through_the_temple() -> void:
 	await _to_the_floor(maze)
 	_check("fallen into the maze (%.1f)" % _height(), maze.room_of(_room.cat.position) == 0
 		and absf(_height() + 4.0) < 0.1)
+	_check("on easy, only the %d mirrors it needs" % puzzle.order.size(),
+		mirrors.turned.size() == puzzle.order.size())
+	_check("as they stand, the light does not get to the gate", not mirrors.done and not village.gate_open)
 	await _picture("27_the_maze")
-	var rewards: Array = maze.data.rewards
-	for i in [1, 2, 3, 0]:
-		await _walk(maze, rewards[i])
-		await _stand_at(maze.point(rewards[i], maze.far_side(rewards[i])).x / T)
-		if i > 0:
-			_took(4 + i)
-			await _picture("28_banana_%d" % i)
+	for i in village.TEMPLE_BANANAS:
+		var reward: int = maze.data.rewards[i]
+		await _walk(maze, reward)
+		await _stand_at(maze.point(reward, maze.far_side(reward)).x / T)
+		_took(5 + i)
+		await _picture("28_banana_%d" % (1 + i))
+	for i in puzzle.order.size():
+		var room: int = puzzle.order[i]
+		if mirrors.done:    # the light found another way: the mirrors hold
+			break
+		await _walk(maze, room)
+		await _stand_at(maze.point(room, mirrors.BEAM_X).x / T)
+		await _picture("28_mirror_%d_before" % (1 + i))
+		for again in 3:
+			if mirrors.turned[room] == puzzle.solution[room]:
+				break
+			await _tap("use")
+			await _wait(0.5)
+		_check("mirror %d, in room %d, turned right" % [1 + i, room], mirrors.turned[room] == puzzle.solution[room])
+		var through: bool = mirrors.arrives(puzzle, mirrors.turned, maze.data.columns, maze.data.rows)
+		_check("the gate %s" % ("is open, the light on it" if through else "is still shut"),
+			village.gate_open == through)
+		await _picture("28_mirror_%d" % (1 + i))
+	_check("the sunlight is on the crystal, and the gate open", mirrors.done and village.gate_open)
+	var held: Dictionary = mirrors.turned.duplicate()
 	await _tap("use")
-	await _wait(1.0)
-	_check("the lever lifts the stone gate", village.gate_open)
+	await _wait(0.2)
+	_check("lit, the mirrors hold", mirrors.turned == held)
 	_check("all eight", village.count() == 8)
-	await _picture("28_the_lever")
 	var last: int = maze.data.columns - 1
 	await _walk(maze, last)
 	var west: float = maze.point(last, 0.0).x / T
@@ -520,6 +545,64 @@ func _through_the_temple() -> void:
 	await _run_to(VILLAGE + village.CHIEF)
 	_check("the chief pays", village.found)
 	await _picture("28_the_chief")
+
+
+# On every map the light can be brought to the gate, is not there to begin with,
+# and no mirror is where a trap is.
+func _the_mirrors_of_many_maps() -> void:
+	var village: GDScript = load("res://scripts/quest_village.gd")
+	var mirrors: GDScript = load("res://scripts/quest_mirrors.gd")
+	var random := RandomNumberGenerator.new()
+	random.seed = 12
+	var across: int = village.MAZE.x
+	var down: int = village.MAZE.y
+	var wrong: Array[int] = []
+	var lengths := {}
+	var traps := {}
+	var more := {}
+	for i in 3000:
+		var map_seed := i if i < 1500 else int(random.randi())
+		var plan: Dictionary = village.maze_plan(map_seed)
+		var puzzle: Dictionary = plan.puzzle
+		var solved: Dictionary = puzzle.start.duplicate()
+		solved.merge(puzzle.solution, true)
+		var easy := {}
+		for room: int in puzzle.order:
+			easy[room] = puzzle.start[room]
+		var rooms: Array = puzzle.solution.keys() + puzzle.decoys.keys()
+		var askew: int = puzzle.order.filter(func(room: int) -> bool:
+			return puzzle.start[room] != puzzle.solution[room]).size()
+		if not (puzzle.order.size() >= mirrors.FEWEST and puzzle.order.size() <= mirrors.MOST
+				and askew >= mirrors.ASKEW and puzzle.decoys.size() > 0
+				and mirrors.arrives(puzzle, puzzle.solution, across, down)
+				and mirrors.arrives(puzzle, solved, across, down)
+				and not mirrors.arrives(puzzle, easy, across, down)
+				and not mirrors.arrives(puzzle, puzzle.start, across, down)
+				and not rooms.any(func(room: int) -> bool: return plan.traps.has(room))):
+			wrong.append(map_seed)
+		lengths[puzzle.order.size()] = lengths.get(puzzle.order.size(), 0) + 1
+		traps[plan.traps.size()] = traps.get(plan.traps.size(), 0) + 1
+		more[puzzle.decoys.size()] = more.get(puzzle.decoys.size(), 0) + 1
+	print("       3000 maps: mirrors needed %s, more on medium %s, traps in the maze %s" % [lengths, more, traps])
+	_check("on every map the light can be brought to the gate (%d wrong: %s)" % [wrong.size(), wrong.slice(0, 5)],
+		wrong.is_empty())
+
+
+# Medium has mirrors more, and a mirror stays as it was turned.
+func _the_mirrors() -> void:
+	await _start(1)
+	var village: Node = _room.village
+	var puzzle: Dictionary = village.maze.data.puzzle
+	_check("on medium, %d mirrors more than the %d it needs" % [puzzle.decoys.size(), puzzle.order.size()],
+		puzzle.decoys.size() > 0
+		and village.mirrors.turned.size() == puzzle.order.size() + puzzle.decoys.size())
+	var room: int = puzzle.order[0]
+	var before: int = village.mirrors.turned[room]
+	village.mirrors.turn(room)
+	_set_down(village, 21.0, -1.5)    # into the water
+	await _wait(2.5)
+	_check("drowned, the mirror is as it was turned",
+		_room.deaths == 1 and village.mirrors.turned[room] == (before + 1) % 4)
 
 
 # Waits till a leak blows no steam for `seconds`.
@@ -795,7 +878,7 @@ func _traps_of(maze: Node2D) -> void:
 		_check("%s of the %s get one" % [kind, theme], _room.deaths >= 1)
 
 
-# The traps of the maze, the wall, the gate that only the lever lifts.
+# The traps of the maze, the wall, the gate that only the sunlight lifts.
 func _the_dangers_of_the_temple() -> void:
 	await _start()
 	await _traps_of(_room.village.maze)
@@ -815,7 +898,8 @@ func _the_dangers_of_the_temple() -> void:
 	Input.action_press("jump")
 	await _wait(1.0)
 	_release()
-	_check("the stone gate is shut without its lever (at %.1f)" % (_column() - VILLAGE),
+	await _picture("13_gate_shut")
+	_check("the stone gate is shut without the sunlight (at %.1f)" % (_column() - VILLAGE),
 		_column() < VILLAGE + _room.village.TEMPLE.y)
 
 

@@ -111,8 +111,12 @@ of itself.
      out: steer it up and down for coins;
    - to the monkey village, deep in the jungle, where the chief wants eight
      bananas and lends you their airship. Some are on roofs, boughs and vines,
-     and three are in the maze under the Maya temple on the way, as is the lever
-     of its stone gate. Watch for spikes, bats, saws and steam;
+     and three are in the maze under the Maya temple on the way. Its stone gate
+     opens to the sun: a beam falls from the sky into the maze, and the mirrors
+     down there (Up gives one a quarter turn; only one side shines) must bring
+     it up again onto the crystal over the gate. Slits let the light through
+     walls and floors, and on medium some mirrors only lead it astray. Watch for
+     spikes, bats, saws and steam;
    - to the professor's island: jungle cliffs covered in machines that no longer
      work. His three notes (in a cave under the hill, in a hut up a tree, on a
      tower) give the order of the coloured buttons that open his bunker. It is a

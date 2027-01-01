@@ -81,6 +81,10 @@ for n in 1 2 3 4 5; do
   shrink 260 "$temple/items/torch/torch_lit_0$n.png" "torch_$n"
 done
 
+# The crystal over its gate, which the sunlight opens.
+cave="$(echo "$assets"/cavelevelcreationpack*)/crystals"
+shrink 220 "$cave/orange/crystal-1.png" sun_crystal
+
 # The professor's island: machines that no longer work, his buttons and notes.
 mine="$(echo "$assets"/Megamine*)/PNGS/props"
 buttons="$(echo "$assets"/animated2dpushbutton*)/PNGS/button_type_1"

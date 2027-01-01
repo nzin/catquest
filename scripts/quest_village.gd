@@ -6,8 +6,10 @@ extends QuestPlace
 ## boughs, up where a springboard throws, beyond two vines, past a swinging
 ## board) and three in dead ends of the maze under the temple (see QuestMaze).
 ## A wall cuts the hall of the temple in two, and a stone gate shuts it: one goes
-## down west of the wall, finds the lever somewhere in the maze, and comes up east
-## of it. Bananas taken stay taken. With the piece, the chief lends an airship.
+## down west of the wall and comes up east of it. The gate opens to the light of
+## the sun, brought down on its crystal by the mirrors of the maze (see
+## QuestMirrors). Bananas taken stay taken. With the piece, the chief lends an
+## airship.
 
 const WIDE := 104
 const PART := 2
@@ -25,6 +27,8 @@ const TEMPLE := Vector2(64.5, 92.3)
 const MIDDLE := Vector2(77.6, 79.4)
 const ROOF := 7.2
 const DOOR_TOP := 2.6
+const LINTEL := DOOR_TOP + 0.45    # its top, over the gate
+const EYE := 91.6                  # the column of the gate's crystal
 ## Its stepped front: from, to, top, foot. The hall is never seen outside it.
 const TIERS := [[64.0, 93.0, 7.4, 0.0], [68.0, 89.0, 9.2, 7.4], [73.0, 84.0, 10.8, 9.2]]
 ## Carved ledges across its front: from, to, height.
@@ -58,7 +62,7 @@ var _banana_art: Texture2D
 var _piece: Node2D
 var _chief_said := 0.0    # seconds till it speaks again
 var maze: QuestMaze
-var lever: CastleParts.Lever
+var mirrors: QuestMirrors
 var gate_open := false
 var _gate_body: StaticBody2D
 var _lifted := 0.0
@@ -98,7 +102,7 @@ func _ready() -> void:
 	for data: Array in CRABS:
 		_add_crab(data[0], data[1], data[2], data[3])
 	var spots: Array = BANANAS.duplicate()
-	for room: int in maze.data.rewards.slice(1):
+	for room: int in maze.data.rewards:
 		var spot := maze.spot(room, maze.far_side(room), 0.75)
 		spots.append(Vector2(MAZE_AT + spot.x, spot.y))
 	for spot: Vector2 in spots:
@@ -122,10 +126,16 @@ func _trunk(column: float, height: float) -> void:
 	add_child(trunk)
 
 
-## The maze of the temple of a map: the lever is in its furthest dead end.
+## The maze of the temple of a map, and the puzzle of its mirrors, "puzzle" (see
+## QuestMirrors.design), in rooms of it without a trap.
 static func maze_plan(map_seed: int) -> Dictionary:
-	return QuestMaze.design(map_seed * 31 + 1, MAZE.x, MAZE.y, [0, MAZE.x - 1], 1 + TEMPLE_BANANAS,
-		["spikes", "bat", "spikes", "bat"], MAZE_COINS)
+	var puzzle := {}
+	var plan := QuestMaze.design(map_seed * 31 + 1, MAZE.x, MAZE.y, [0, MAZE.x - 1], TEMPLE_BANANAS,
+		["spikes", "bat", "spikes", "bat"], MAZE_COINS, func(trapped: Array) -> Array:
+			puzzle.merge(QuestMirrors.design(map_seed * 31 + 2, MAZE.x, MAZE.y, trapped))
+			return puzzle.solution.keys() + puzzle.decoys.keys())
+	plan["puzzle"] = puzzle
+	return plan
 
 
 ## All the coins of the island for a map: columns of this place and heights.
@@ -176,7 +186,7 @@ func step(delta: float) -> void:
 			if count() == BANANA_COUNT:
 				told.emit("QUEST_BANANAS")
 	_deal(delta)
-	lever.step(cat)
+	mirrors.step(cat, delta)
 	maze.step(delta)
 
 
@@ -349,16 +359,13 @@ func _build_temple() -> void:
 	add_child(maze)
 	_layer(-2, _draw_stones)
 	_facade = _layer(6, _draw_facade)
-	var room: int = maze.data.rewards[0]
-	lever = CastleParts.Lever.new()
-	lever.position = maze.point(room, maze.far_side(room))
-	lever.z_index = -1
-	lever.pulled.connect(func() -> void:
+	mirrors = QuestMirrors.new(maze, maze.data.puzzle, Settings.is_medium(), at(EYE, LINTEL), ROOF)
+	mirrors.lit.connect(func() -> void:
 		gate_open = true
 		_gate_body.process_mode = Node.PROCESS_MODE_DISABLED
 		Sound.play("gate")
-		told.emit("QUEST_GATE_UP"))
-	add_child(lever)
+		told.emit("QUEST_GATE_LIT"))
+	add_child(mirrors)
 
 
 func _layer(z: int, painter: Callable) -> Node2D:
@@ -457,7 +464,7 @@ func _draw_inside(node: Node2D) -> void:
 			Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.45)])
 		# Jutting into the hall only; the gate goes up into it.
 		var lintel := _span(side[0] - (0.3 if side[2] < 0 else 0.0), side[1] + (0.3 if side[2] > 0 else 0.0),
-			DOOR_TOP + 0.45, DOOR_TOP - 0.3)
+			LINTEL, DOOR_TOP - 0.3)
 		_masonry(node, lintel, Color(0.78, 0.8, 0.6))
 		node.draw_rect(lintel, Color("1a1408"), false, 6.0)
 
@@ -497,6 +504,11 @@ func _draw_facade(node: Node2D) -> void:
 		while x < ledge.y - 1.6:
 			_hang(node, "temple_lintel_0%d" % (1 + int(x) % 3), x, ledge.z - 0.28, 0.55, Color(1, 1, 1, 0.95))
 			x += 4.3
+	# The hole the sunlight gets in at.
+	var hole := at(MAZE_AT + 1 + QuestMirrors.BEAM_X, QuestMirrors.SUN_HOLE)
+	node.draw_circle(hole, 40.0, Color("241f10"))
+	node.draw_circle(hole, 34.0, Color("d9a93a"))
+	node.draw_circle(hole, 23.0, Color("241f10"))
 	# The stair up to the shrine.
 	for i in 9:
 		var step := _span(76.4 - i * 0.2, 80.6 + i * 0.2, 7.4 - i * 0.56, 7.4 - i * 0.56 - 0.25)

@@ -158,7 +158,9 @@ QUEST_AIRSHIP,Up: board the airship,Haut : monter dans le dirigeable,上：登�
 QUEST_BOAT,Left / Right: row   Down: duck   Space: jump out,Gauche / Droite : ramer   Bas : se baisser   Espace : sauter,左右：划船   下：低头   空格：跳出,Izquierda / Derecha: remar   Abajo: agacharse   Espacio: saltar
 QUEST_GATE,The gate is shut: its lever is in the other grotto.,La grille est fermée : son levier est dans l'autre grotte.,闸门关着：拉杆在另一个洞穴里。,La reja está cerrada: la palanca está en la otra gruta.
 QUEST_NO_TAXI,No taxi without the piece of the map down there.,Pas de taxi sans le morceau de carte d'en bas.,没找到下面的地图碎片，出租车不会来。,Sin el trozo de mapa de abajo no hay taxi.
-QUEST_TEMPLE_GATE,"The gate is shut: its lever is down in the maze.","La grille est fermée : son levier est en bas, dans le dédale.",闸门关着：拉杆在下面的迷宫里。,"La reja está cerrada: la palanca está abajo, en el laberinto."
+QUEST_TEMPLE_GATE,"The gate opens to the sun: light its crystal with the mirrors below.","La grille s'ouvre au soleil : éclairez son cristal avec les miroirs d'en bas.",闸门要阳光才能开：用下面的镜子照亮水晶。,"La reja se abre al sol: ilumina su cristal con los espejos de abajo."
+QUEST_MIRROR,Up: turn the mirror,Haut : tourner le miroir,上：转动镜子,Arriba: girar el espejo
+QUEST_GATE_LIT,The sunlight opens the temple gate!,Le soleil ouvre la grille du temple !,阳光打开了神庙的闸门！,¡La luz del sol abre la reja del templo!
 QUEST_GATE_UP,The way is open!,Le passage est ouvert !,路开了！,¡El paso está abierto!
 QUEST_DUCK,Down: duck under the bats,Bas : passer sous les chauves-souris,下：低头躲过蝙蝠,Abajo: agáchate bajo los murciélagos
 QUEST_STALACTITE,A falling stalactite!,Une stalactite !,钟乳石掉下来了！,¡Una estalactita!

@@ -70,9 +70,10 @@ static func depth(rows: int) -> int:
 ## A maze of `columns` by `rows`, entered at its first room: {columns, rows,
 ## links: the ways out of every room, rewards: the rooms for what is to be found,
 ## dead ends first, the furthest before the others, traps: {room: kind}, coins: [column, height]}.
-## Rooms in `kept` get no reward and no trap.
+## Rooms in `kept` get no reward and no trap. `clear`, if given, is told the rooms
+## that got a trap and answers with those that must have none.
 static func design(seed_value: int, columns: int, rows: int, kept: Array, wanted: int,
-		kinds: Array, coins: int) -> Dictionary:
+		kinds: Array, coins: int, clear := Callable()) -> Dictionary:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed_value
 	var links: Array[int] = []
@@ -104,6 +105,9 @@ static func design(seed_value: int, columns: int, rows: int, kept: Array, wanted
 		if free.is_empty():
 			break
 		traps[free.pop_at(random.randi_range(0, free.size() - 1))] = kind
+	if clear.is_valid():
+		for index: int in clear.call(traps.keys()):
+			traps.erase(index)
 
 	var spots: Array[Vector2] = []
 	var rooms := range(1, links.size()).filter(func(index: int) -> bool:
