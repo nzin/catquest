@@ -1,25 +1,26 @@
 extends Node2D
-## The short scene before the game: the pet runs in, picks up the coins and sits
-## down under the title. Any key, click or tap skips it. Its first picture, with
-## nothing moving yet, is also the splash screen (tools/make_splash.gd).
+## The short scene before the game: after the studio card (opening_card.gd), the
+## pet runs in, picks up the coins and sits down under the title. Any key, click
+## or tap skips it all. Its first picture, with nothing moving yet, is also the
+## splash screen (tools/make_splash.gd).
 
 const GAME := "res://scenes/Main.tscn"
 const CENTER := Vector2(640, 360)    # of the 1280 x 720 picture
-const WAIT := 0.5                    # before the pet comes in
+const WAIT := 0.2                    # after the card, before the pet comes in
 const SPEED := 430.0
 const SIT_AT := 640.0
-const SITTING_SECONDS := 2.0         # then the game starts
+const SITTING_SECONDS := 1.5         # then the game starts
 const FADE_SECONDS := 0.4
 const COINS_AT := [190.0, 290.0, 390.0, 490.0]
 const OUTLINE := Color("2a1638")
 
-## Set before adding the scene: only the scenery, the coins and the title.
+## Set before adding the scene: nothing moves, and there is no pet.
 var still := false
 
 var _cat: Cat
 var _pet: AnimatedSprite2D
 var _title: Label
-var _hint: Label
+var _card: OpeningCard    # null once it has gone
 var _time := 0.0
 var _sat_for := -1.0    # since the pet stopped, -1 while it is on its way
 var _leaving := false
@@ -41,7 +42,7 @@ func _ready() -> void:
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	add_child(camera)
 
-	_title = _add_label("Cat Quest", 130, 110)    # the name is not translated
+	_title = _add_label(self, "Cat Quest", 130, 110)    # the name is not translated
 	_title.add_theme_color_override("font_color", Color("ffd35a"))
 
 	for x in COINS_AT:
@@ -52,13 +53,15 @@ func _ready() -> void:
 			var spin: AnimatedSprite2D = coin.get_child(0)
 			spin.stop()
 
+	_card = OpeningCard.new()
+	_card.still = still
+	add_child(_card)
 	if still:
 		set_physics_process(false)
 		set_process_input(false)
 		return
-
-	_hint = _add_label(tr("SKIP_INTRO"), 22, 664)
-	_hint.visible = false
+	_card.done.connect(_start_scene)
+	_add_hint()
 
 	# The pet of the settings, moved from here instead of by the keys.
 	_cat = load("res://scenes/Cat.tscn").instantiate()
@@ -68,10 +71,11 @@ func _ready() -> void:
 	_cat.set_physics_process(false)
 	_pet = _cat.get_node("Sprite")
 	_pet.play("idle")
-	Sound.start_music()    # it goes on in the game
 
 
 func _physics_process(delta: float) -> void:
+	if _card != null:
+		return
 	if _sat_for >= 0:
 		_sat_for += delta
 		if _sat_for >= SITTING_SECONDS:
@@ -81,7 +85,6 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if _time < WAIT:
 		return
-	_hint.visible = true
 	_pet.play("run")
 	_cat.position.x = minf(_cat.position.x + SPEED * delta, SIT_AT)
 	if _cat.position.x >= SIT_AT:
@@ -96,6 +99,11 @@ func _input(event: InputEvent) -> void:
 	if button and event.is_pressed():
 		get_viewport().set_input_as_handled()
 		_leave()
+
+
+func _start_scene() -> void:
+	_card = null
+	Sound.start_music()    # it goes on in the game
 
 
 # The pet sits down and says hello, and the title hops.
@@ -161,8 +169,18 @@ func _decorate() -> void:
 		add_child(Art.standing("env/%s" % plant[0], Vector2(plant[1], ground), plant[2], -3))
 
 
-# A line of text across the middle of the picture, in front of everything.
-func _add_label(text: String, size: int, top: float) -> Label:
+# How to skip, at the bottom of any screen, over the card too.
+func _add_hint() -> void:
+	var front := CanvasLayer.new()
+	front.layer = 8
+	add_child(front)
+	var hint := _add_label(front, tr("SKIP_INTRO"), 20, 0)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.offset_top = -34
+
+
+# A line of text across the middle of the picture, in front of the scenery.
+func _add_label(parent: Node, text: String, size: int, top: float) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -173,6 +191,6 @@ func _add_label(text: String, size: int, top: float) -> Label:
 	label.position = Vector2(0, top)
 	label.size = Vector2(CENTER.x * 2, 0)
 	label.z_index = 5
-	add_child(label)
+	parent.add_child(label)
 	label.pivot_offset = label.size / 2.0    # it grows from its middle
 	return label

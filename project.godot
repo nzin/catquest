@@ -6,8 +6,8 @@ config/name="Cat Quest"
 run/main_scene="res://scenes/Intro.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/image="res://art/splash.png"
-boot_splash/bg_color=Color(0.275, 0.953, 1, 1)
-boot_splash/stretch_mode=4
+boot_splash/bg_color=Color(0.498, 0.918, 1, 1)
+boot_splash/stretch_mode=1
 
 [autoload]
 

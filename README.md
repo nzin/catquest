@@ -169,9 +169,11 @@ environment variables, so it always starts at level 1.
 In both, `J` on the start screen shows a hidden entry to choose the level: Left
 and Right pick it, then Start game.
 
-The game opens on a short scene (`scripts/intro.gd`), which any key or click
-skips; `START_LEVEL` and `SEED` leave it out. Its first picture is also the splash
-screen, `art/splash.png`: run `make splash` after changing the scenery.
+The game opens on a studio card where the pet meows like a film lion, among
+places of the adventure (`scripts/opening_card.gd`), then a short scene
+(`scripts/intro.gd`). Any key or click skips both; `START_LEVEL` and `SEED` leave
+them out. The card's first picture is also the splash screen, `art/splash.png`:
+run `make splash` after changing it.
 
 ## Difficulty
 
