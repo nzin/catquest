@@ -286,7 +286,7 @@ static func _rooms(grid: Array, data: Dictionary) -> void:
 	_put(grid, 52, UPPER - 3, "bbbb")
 	# C: a spider, and a ledge over it.
 	_put(grid, 69, UPPER - 1, "sssss")
-	_put(grid, 70, UPPER - 3, "==")
+	_put(grid, 70, UPPER - 2, "==")
 	# B: the lever of the key's gate, past spikes.
 	_put(grid, 30, LOWER - 1, "^^")
 	_lever(grid, data, 33, LOWER - 1, KEY_WIRE)
@@ -298,8 +298,8 @@ static func _rooms(grid: Array, data: Dictionary) -> void:
 	_put(grid, 72, LOWER - 2, "==")
 	_put(grid, 75, LOWER - 1, "^^")
 
-	for coin: Array in [[5, 42], [27, 42], [31, 42], [36, 42], [49, 41], [52, 42], [55, 42],
-			[70, 39], [71, 39], [73, 42], [25, 67], [30, 65], [31, 65], [51, 65], [70, 67],
+	for coin: Array in [[9, 42], [27, 42], [31, 42], [36, 42], [49, 41], [52, 42], [55, 42],
+			[70, 40], [71, 40], [73, 42], [25, 67], [30, 65], [31, 65], [51, 65], [70, 67],
 			[73, 65], [75, 65], [76, 65]]:
 		_put(grid, coin[0], coin[1], "o")
 
