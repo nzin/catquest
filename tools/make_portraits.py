@@ -297,6 +297,9 @@ class FrontHead:
         # The pack's drawing shows nothing behind its two edges.
         unwrapped = between(unwrapped, -90 - TURNED, 90 - TURNED)
         if not both_sides:
+            # The patch by the left eye ends where the pack's drawing does, with a
+            # bite out of it: its other side, mirrored, rounds it off.
+            unwrapped.paste(ImageOps.mirror(unwrapped.crop((280, 0, 380, high))), (180, 0))
             return unwrapped
         # Those of the sides a little further back, to leave the face clear.
         side = ImageChops.offset(between(unwrapped, 45, 165), 30, 0)    # 15 degrees
@@ -329,6 +332,17 @@ def roaring_mouth(file, units):
         fangs.polygon([(x - 0.08 * w, y), (x + 0.08 * w, y), (x, y + 0.34 * h)],
                       fill="white", outline="#1a1012", width=3 * SMOOTH)
     return both.resize((w // SMOOTH, h // SMOOTH), Image.Resampling.LANCZOS)
+
+
+def glossy_pupil(file):
+    """The pack's pupil with a larger black middle, from its all black one: the
+    small one gives a startled look, seen this close."""
+    eye = Image.open(CAT_PARTS / file).convert("RGBA")
+    black = Image.open(CAT_PARTS / "pupils/large_black.png").convert("RGBA")
+    black = black.resize((round(black.width * 0.66), round(black.height * 0.66)),
+                         Image.Resampling.LANCZOS)
+    eye.alpha_composite(black, ((eye.width - black.width) // 2, (eye.height - black.height) // 2))
+    return eye
 
 
 def export_cat(cats, cat):
@@ -377,13 +391,13 @@ def export_cat(cats, cat):
         half = image.crop((image.width // 2, 0, image.width, image.height))
         return half.crop(half.getbbox())
 
-    # The white of one eye. The pack outlines its left side only, which is
-    # mirrored so that the line goes all round.
-    white = right_one(part("eyes_open"))
+    # The white of one eye, without the pack's outline, which looked like glasses.
+    white = right_one(Image.open(CAT_PARTS / files["eyes_open"].replace("_bordered", ""))
+                      .convert("RGBA"))
     left = white.crop((0, 0, white.width // 2, white.height))
     white = mirrored(ImageOps.mirror(left))
     sized(white, (white.width * EYE, white.height * EYE)).save(folder / "eye.png")
-    sized(part("blue"), (190, 204)).save(folder / "pupil.png")    # "blue": any colour
+    sized(glossy_pupil(files["blue"]), (224, 240)).save(folder / "pupil.png")    # "blue": any colour
 
     # The eye shut: a curved line, light on a fur too dark to show a black one,
     # and grey where black patches on white pass under it (head_06).

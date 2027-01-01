@@ -30,8 +30,8 @@ const NEAR := [[0.0, 0.94], [0.8, 0.97], [1.5, 1.0], [2.2, 0.9], [2.55, 1.09],
 	[3.05, 1.07], [3.5, 0.95], [4.05, 1.0], [4.9, 1.0]]
 # How open the mouth is.
 const MOUTH := [[ROAR_AT, 0.0], [2.55, 1.0], [2.8, 0.85], [3.05, 0.97], [3.45, 0.0]]
-const BLINKS := [1.72, 3.75]
-const BLINK_SECONDS := 0.13
+# When it blinks, and how long for: the second is slow, as cats do to friends.
+const BLINKS := [[1.68, 0.24], [3.66, 0.55]]
 
 const UNIT := 0.48          # pixels of a cat's pictures to a unit of its pack
 const TURN := 30.0          # degrees a cat's head turns each way
@@ -73,17 +73,16 @@ func pose(time: float, at := Vector2.ZERO, size := 1.0) -> void:
 	position = at
 	scale = Vector2.ONE * size
 	var mouth := _mouth_at(time)
-	var blinking := BLINKS.any(func(blink: float) -> bool:
-		return time >= blink and time < blink + BLINK_SECONDS)
+	var blink := _blink_at(time)
 	# It shakes a little with its own voice.
 	var shake := Vector2(sin(time * 67.0), sin(time * 49.0)) * maxf(0.0, mouth - 0.6) * 2.0
 	var move := (Vector2(_curve(SIDE, time), _curve(DROP, time)) + shake) / size
 	var near := _curve(NEAR, time)
 	var floor_y := (FLOOR - at.y) / size
 	if _maw == null:
-		_pose_cat(time, move, near, mouth, blinking, floor_y)
+		_pose_cat(time, move, near, mouth, blink, floor_y)
 	else:
-		_pose_dog(time, move, near, mouth, blinking, floor_y)
+		_pose_dog(time, move, near, mouth, blink > 0.5, floor_y)
 
 
 func _build_cat() -> void:
@@ -132,7 +131,7 @@ func _add_pair(part: String, picture: String) -> void:
 	_parts[part] = pair
 
 
-func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blinking: bool,
+func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blink: float,
 		floor_y: float) -> void:
 	var yaw := _yaw_at(time)
 	var late := _yaw_at(time - 0.1)    # what dangles and sticks out follows behind
@@ -148,8 +147,9 @@ func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blinking: 
 		Vector2(0, maxf(floor_y, foot.y)), NECK_WIDTH * lerpf(1.0, near, 0.6)) \
 		* Transform2D(0.0, Vector2(_rig.neck[0], _rig.neck[1] - 24.0))    # under the chin
 
-	# It squeezes its eyes shut to meow.
+	# It squeezes its eyes shut to meow. An eye flattens on its way to a blink.
 	var squeezed := mouth > 0.45
+	var open := (1.0 - 0.2 * mouth) * (1.0 - blink)
 	# Both look the same way, where the head is going.
 	var gaze := clampf(0.55 * _curve(YAW, time) \
 		+ 1.2 * (_curve(YAW, time + 0.12) - _curve(YAW, time)), -1.0, 1.0)
@@ -171,13 +171,13 @@ func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blinking: 
 
 		var wide := _narrow(24.0 * side, yaw, 0.8)
 		var socket := _seen(24.0 * side, 540, -130, yaw, pitch)
-		_parts.eye[i].transform = Transform2D(0.0, Vector2(wide, 1.0 - 0.2 * mouth), 0.0, socket)
-		_parts.pupil[i].transform = Transform2D(0.0, Vector2(wide, 1.0), 0.0,
-			socket + Vector2(gaze * slack * wide, 5))
+		_parts.eye[i].transform = Transform2D(0.0, Vector2(wide, open), 0.0, socket)
+		_parts.pupil[i].transform = Transform2D(0.0, Vector2(wide, open), 0.0,
+			socket + Vector2(gaze * slack * wide, 5 * open))
 		# The line curves up to blink, and down in a squeeze.
 		_parts.shut[i].transform = Transform2D(0.0,
 			Vector2(side * wide, -1.0 if squeezed else 1.0), 0.0, socket)
-		_parts.shut[i].visible = blinking or squeezed
+		_parts.shut[i].visible = squeezed or open < 0.3
 		_parts.eye[i].visible = not _parts.shut[i].visible
 		_parts.pupil[i].visible = not _parts.shut[i].visible
 
@@ -324,6 +324,15 @@ static func _stretch(top: Vector2, foot: Vector2, top_now: Vector2, foot_now: Ve
 	var across := Vector2(wide, 0)
 	var along := (top_now - foot_now - across * (top.x - foot.x)) / (top.y - foot.y)
 	return Transform2D(across, along, foot_now - across * foot.x - along * foot.y)
+
+
+# How far the lids are down for a blink: down quickly, up a little slower.
+static func _blink_at(time: float) -> float:
+	for blink: Array in BLINKS:
+		var along: float = (time - blink[0]) / blink[1]
+		if along > 0.0 and along < 1.0:
+			return smoothstep(0.0, 0.35, along) * (1.0 - smoothstep(0.55, 1.0, along))
+	return 0.0
 
 
 static func _mouth_at(time: float) -> float:
