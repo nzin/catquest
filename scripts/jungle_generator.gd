@@ -22,6 +22,14 @@ const BUD_H := 1.5        # the little boards the springboards of the floor sit 
 const GIANT_SPRING := 0.5
 const DOOR_1 := 12.0
 const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
+# The floor under the trees, west to east: vines over thorns, then monkeys, then
+# the temple, which ends just short of the giant tree.
+const UNITS := ["briar", "vine", "vines", "monkey", "monkey", "monkey"]
+const WIDE := {"briar": 8, "vine": 13, "vines": 17, "monkey": 14}    # tiles each
+const TEMPLE_BACK := 33    # from where it starts to `gate`
+const TEMPLE_WIDE := 27
+const LEDGE_H := 1.35      # of the temple's button: a jump from it stays under the stakes
+const CLEAR_OF_BUDS := 3   # tiles around the springboards that appear on the floor
 const DOOR_2 := 17.0
 const CHEST := 21.5
 const END := 23.5
@@ -47,7 +55,8 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 
 	var jungle := {"decks": [], "crumbles": [], "thorns": [], "springs": [], "cannons": [],
 		"spiders": [], "coins": [], "ferries": [], "buds": [], "entries": [], "groves": [],
-		"fish": [], "islands": [], "signs": [], "route": {}, "west": WEST}
+		"fish": [], "islands": [], "signs": [], "route": {}, "west": WEST,
+		"briars": [], "vines": [], "monkeys": [], "temple": {}, "blocked": []}
 	var picks: Array = []
 	var length := 0.0
 	for slots: Array in JunglePieces.GROVES:
@@ -163,7 +172,8 @@ static func _signs(plan: LevelPlan, jungle: Dictionary, gate: int) -> void:
 				return plan.ground[i] == 0 and not plan.crates.has(Vector2i(i, 0))) \
 			and not jungle.coins.any(func(at: Vector2) -> bool:
 				return at.y < 1.7 and absf(at.x - c - 0.5) < 1.0) \
-			and not jungle.buds.any(func(b: Dictionary) -> bool: return absf(b.x - c) < 3.0)
+			and not jungle.buds.any(func(b: Dictionary) -> bool: return absf(b.x - c) < 3.0) \
+			and not jungle.blocked.any(func(b: Array) -> bool: return c > b[0] and c < b[1])
 	var wanted: Array = range(WEST + 8, gate - 10, SIGN_EVERY)
 	wanted.append(gate - 2)
 	for i in wanted.size():
@@ -229,39 +239,107 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 	for i in 4:
 		jungle.coins.append(Vector2(WEST + 28.5 + i * 1.5, 1.8))
 
-	# Under the trees: steps and crates, and nothing that can hurt.
-	var buds: Array = jungle.buds.map(func(b: Dictionary) -> float: return b.x)
-	var x := WEST + CLEARING + 4
-	while x < gate - 14:
-		var width := random.randi_range(3, 5)
-		var clear := buds.all(func(b: float) -> bool: return b < x - 5 or b > x + width + 5)
-		if clear:
-			match random.randi_range(0, 2):
-				0:
-					for i in width:
-						plan.ground[x + i] = 1
-						jungle.coins.append(Vector2(x + i + 0.5, 1.5))
-				1:
-					plan.crates.append(Vector2i(x + 1, 0))
-					jungle.coins.append(Vector2(x + 1.5, 1.6))
-					jungle.coins.append(Vector2(x + 2.5, 1.6))
-				_:
-					for i in 3:
-						jungle.coins.append(Vector2(x + i + 0.5, 0.5))
-		x += width + random.randi_range(5, 9)
+	# Under the trees: nothing that can kill, as the cat lands here when it falls.
+	var temple := gate - TEMPLE_BACK
+	jungle.route.floor = _stretches(jungle, random, temple)
+	jungle.route.floor.append(_temple(plan, jungle, temple))
 
-	# A golden fish over the trees' floor, up a step and a board.
-	var spot := WEST + CLEARING + 8
-	while not range(spot - 2, spot + 8).all(func(c: int) -> bool:
-			return plan.ground[c] == 0 and not plan.crates.has(Vector2i(c, 0)) \
-				and buds.all(func(b: float) -> bool: return absf(b - c) > 5.0)):
-		spot += 1
-	for i in 3:
-		plan.ground[spot + i] = 1
-	jungle.decks.append([spot + 3.5, 2.4, 1.5])
-	jungle.fish.append(Vector2(spot + 4.3, 3.0))
-	jungle.route.floor_fish = [["travel", spot - 2.0], ["hop", spot - 0.9, spot + 1.3],
-		["hop", spot + 2.6, spot + 4.3], ["run", spot + 6.5]]
+
+# The vines and the monkeys, one after the other up to the temple, as far apart
+# as there is room for, and clear of the springboards that appear on the floor.
+static func _stretches(jungle: Dictionary, random: RandomNumberGenerator, end: int) -> Array:
+	var buds: Array = jungle.buds.map(func(b: Dictionary) -> float: return b.x)
+	buds.sort()
+	var spots: Array = []
+	for gap in range(8, -1, -1):
+		spots = _fit(WEST + CLEARING + 3, gap, buds)
+		if spots[-1] + WIDE[UNITS[-1]] <= end:
+			break
+	assert(spots[-1] + WIDE[UNITS[-1]] <= end, "no room for the floor")
+
+	var route: Array = []
+	for i in UNITS.size():
+		var x: int = spots[i]
+		var ops: Array = [["travel", x + 1.0]]
+		match UNITS[i]:
+			"briar":    # thorns narrow enough to jump: they show what thorns do
+				_briar(jungle, x + 3.0, 2.0)
+				for dx: Array in [[3.0, 1.5], [4.0, 1.9], [5.0, 1.5]]:
+					jungle.coins.append(Vector2(x + dx[0], dx[1]))
+				ops.append(["hop", x + 2.4, x + 5.8])
+			"vine":    # the first: too wide to jump, but little more, to learn on
+				_briar(jungle, x + 4.75, 3.0)
+				ops.append(["catch", jungle.vines.size(), x + 3.0])
+				_vine(jungle, x + 6.25, random.randf() * TAU)
+				ops.append(["swing", -1])
+			"vines":
+				_briar(jungle, x + 3.5, 9.0)
+				var first: int = jungle.vines.size()
+				# Swinging against each other: they come close, to pass from one on.
+				var phase := random.randf() * TAU
+				_vine(jungle, x + 6.25, phase)
+				_vine(jungle, x + 9.75, phase + PI)
+				ops.append_array([["catch", first, x + 3.0], ["swing", first + 1], ["swing", -1]])
+			"monkey":
+				jungle.monkeys.append([x + 7.0, x + 3.0, x + 11.0])
+				for dx: Array in [[4.5, 0.5], [5.5, 0.5], [6.5, 1.6], [7.5, 1.6], [8.5, 0.5],
+						[9.5, 0.5]]:
+					jungle.coins.append(Vector2(x + dx[0], dx[1]))
+				ops.append(["travel", x + 13.0])
+		route.append({"name": "%s %d" % [UNITS[i], i], "ops": ops})
+	return route
+
+
+static func _fit(from: int, gap: int, buds: Array) -> Array:
+	var spots: Array = []
+	var x := from
+	for unit: String in UNITS:
+		for bud: float in buds:
+			if bud > x - CLEAR_OF_BUDS and bud < x + WIDE[unit] + CLEAR_OF_BUDS:
+				x = ceili(bud) + CLEAR_OF_BUDS
+		spots.append(x)
+		x += WIDE[unit] + gap
+	return spots
+
+
+static func _briar(jungle: Dictionary, x: float, width: float) -> void:
+	jungle.briars.append([x, width])
+	jungle.blocked.append([x - 1.0, x + width + 1.0])
+
+
+# A vine over the thorns, and coins at the two ends of its swing. (None in the
+# middle: it cannot be touched while hanging.)
+static func _vine(jungle: Dictionary, x: float, phase: float) -> void:
+	jungle.vines.append([x, phase])
+	for dx: float in [-0.9, 0.9]:
+		jungle.coins.append(Vector2(x + dx, 2.5))
+
+
+# The ruin, from `x`: a broken wall, a button up on a ledge, the gate, near enough
+# to be seen to open, and past it a golden fish high over a second broken wall.
+# No floor here is higher than 1.5: the first grove is overhead, with its stakes,
+# and no jump from the ruin may end on top of them. The gate stands between the
+# two places where they can be, whichever piece the grove has.
+static func _temple(plan: LevelPlan, jungle: Dictionary, x: int) -> Dictionary:
+	var door := x + 17.5
+	var button := door - 5.5
+	var spot := x + 24
+	jungle.temple = {"from": x, "button": button, "gate": door, "stones": [[x + 6, 2], [spot, 2]],
+		"ledge": LEDGE_H}
+	jungle.blocked.append([x - 1.0, x + TEMPLE_WIDE + 1.0])
+	jungle.decks.append([button - 1.0, LEDGE_H, 2.0])    # up: walking by does not press it
+	for i in 2:
+		jungle.coins.append(Vector2(button - 0.5 + i, 2.3))
+	for stone: Array in jungle.temple.stones:
+		for i in stone[1]:
+			plan.ground[stone[0] + i] = 1
+			jungle.coins.append(Vector2(stone[0] + i + 0.5, 1.5))
+	jungle.fish.append(Vector2(spot + 1.0, 3.4))    # only from the top of the wall
+	return {"name": "temple", "ops": [["travel", x + 2.0], ["gate_shut", door],
+		["travel", button - 4.0], ["hop", button - 2.6, button], ["gate_open"],
+		["travel", door + 2.0],
+		["travel", spot - 1.0], ["hop", spot - 0.8, spot + 0.6], ["jump_up"],
+		["travel", x + TEMPLE_WIDE + 3.5]]}
 
 
 # The tube from the last floor of the trees into the mine, as TreeSlide wants it:
@@ -281,7 +359,5 @@ static func _gate(jungle: Dictionary, gate: int) -> void:
 	jungle.decks.append([gate + GIANT_SPRING - 0.8, BUD_H, 1.6])
 	var spring: float = gate + GIANT_SPRING
 
-	jungle.route.floor = {"name": "floor",
-		"ops": jungle.route.floor_fish + [["travel", gate - 2.5]]}
 	jungle.route.giant = {"name": "giant tree", "ops": [["travel", spring + 2.0],
 		["bounce", spring + 1.8, spring, gate - 1.0]]}

@@ -39,6 +39,7 @@ var _springs: Array[CastleParts.Spring] = []
 var _buds: Array = []          # the springboards of the floor not there yet
 var _boards: Array = []        # every floor of boards, as [x, h, width]
 var _trees: Node2D             # what is drawn under them
+var _floor: JungleFloor        # the vines, monkeys and temple under them
 var _cannons: Array[CastleParts.Cannon] = []
 var _ferries: Array[JungleParts.Ferry] = []
 var _crumbles: Array[JungleParts.Crumble] = []
@@ -134,6 +135,7 @@ func _enter(now: String) -> void:
 func give(player: Cat) -> void:
 	cat = player
 	_mine.cat = player
+	_floor.cat = player
 
 func spiders() -> Array[Spider]:
 	return _all_spiders
@@ -180,6 +182,7 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 ## After a death: the traps are back. Keys, levers and doors stay as they are.
 func reset() -> void:
 	_tube.reset()
+	_floor.reset()
 	for cannon in _cannons:
 		cannon.reset()
 	for crumble in _crumbles:
@@ -261,6 +264,7 @@ func _within(y: float) -> float:
 # ---------------------------------------------------------------------- above
 
 func _step_above(delta: float) -> void:
+	_floor.step(delta)
 	for spring in _springs:
 		spring.step(cat, delta)
 	for cannon in _cannons:
@@ -656,6 +660,10 @@ func _build_above(on_chest: Callable) -> void:
 	_tube.post_foot = Art.GROUND_Y
 	_tube.post_from = _east
 	_above.add_child(_tube)
+	_floor = JungleFloor.new(_data)
+	_floor.spilled.connect(func(count: int) -> void: coins_lost.emit(count))
+	_floor.told.connect(func(key: String) -> void: told.emit(key))
+	_above.add_child(_floor)
 	_build_gate(on_chest)
 	_build_signs()
 
@@ -909,6 +917,10 @@ func _draw_ground(node: Node2D) -> void:
 		var h := _plan.elevation_at(column)
 		if h == LevelPlan.GAP:
 			continue
+		# The temple's broken walls have their own stones: plain ground below.
+		if _data.temple.stones.any(func(s: Array) -> bool:
+				return column >= s[0] and column < s[0] + s[1]):
+			h = 0
 		var x := column * T
 		var y := Art.surface_y(h)
 		var half := Rect2((column % 2) * 256.0, 0, 256, 256)
@@ -918,13 +930,13 @@ func _draw_ground(node: Node2D) -> void:
 
 
 # Under the trees: a trunk and leaves below each floor where a piece begins,
-# and vines and leaves here and there.
+# and leaves here and there. No hanging vines for show: they would look like
+# those to catch.
 func _draw_trees(node: Node2D) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = _plan.seed_value ^ 0x7ee
 	var trunks: Array[Texture2D] = [_tex("jungle/trunk_1"), _tex("jungle/trunk_2")]
 	var leaves: Array[Texture2D] = [_tex("jungle/leaves_dark"), _tex("jungle/leaves_light")]
-	var vine := _tex("jungle/vine_straight")
 	for entry: Dictionary in _data.entries:
 		var top := Art.surface_y(entry.h)
 		var trunk := trunks[random.randi_range(0, 1)]
@@ -946,10 +958,6 @@ func _draw_trees(node: Node2D) -> void:
 		var size := cluster.get_size() * random.randf_range(0.45, 0.7)
 		node.draw_texture_rect(cluster, Rect2(at + Vector2(-size.x / 2, -20), size), false,
 			Color(0.85, 0.9, 0.85))
-		if random.randi_range(0, 1):
-			var hang := vine.get_size() * random.randf_range(0.3, 0.55)
-			node.draw_texture_rect(vine, Rect2(at + Vector2(random.randf_range(-d[2], d[2]) * T / 3,
-				18), hang), false, Color(1, 1, 1, 0.9))
 
 
 func _draw_ropes(node: Node2D) -> void:
@@ -998,7 +1006,8 @@ func _decorate() -> void:
 			continue
 		var crate := _plan.crates.any(func(k: Vector2i) -> bool:
 			return absi(k.x - column) <= 1)
-		var bare := absf(column - way_out) > 2
+		var bare: bool = absf(column - way_out) > 2 and not _data.blocked.any(
+			func(b: Array) -> bool: return column > b[0] and column < b[1])
 		if random.randf() < 0.5 and bare and not crate:
 			var plant: Array = plants[random.randi_range(0, plants.size() - 1)]
 			_above.add_child(Art.standing(plant[0], Vector2((column + random.randf()) * T,

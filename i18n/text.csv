@@ -130,6 +130,8 @@ Il manque : {0}.","船还不能起航。
 还要找到：{0}。","El barco aún no puede zarpar.
 Falta: {0}."
 ISLES_SAILING,Anchors aweigh!,Levez l'ancre !,起锚！,¡Levad anclas!
+FLOOR_THORNS,"Ouch, thorns!","Aïe, des épines !",哎哟，有刺！,"¡Ay, espinas!"
+GATE_HINT,"Step on it, then run!","Marche dessus, puis cours !",踩下去，然后快跑！,"¡Písalo y corre!"
 ISLES_COCONUT,Bonk! A coconut got you!,Paf ! Une noix de coco !,砰！被椰子砸中了！,¡Toc! ¡Te ha dado un coco!
 ISLES_BANANA,Boom! An exploding banana!,Boum ! Une banane explosive !,轰！是爆炸香蕉！,¡Bum! ¡Un plátano explosivo!
 ISLES_CRAB,Snap! A crab pinched you!,Clac ! Un crabe vous a pincé !,咔嚓！被螃蟹夹到了！,¡Zas! ¡Te ha pellizcado un cangrejo!

@@ -16,25 +16,16 @@ class_name JunglePieces
 ##   ["cannon", degrees]     walk into the cannon and fire at that angle
 ##   ["wait_spider", i, u]   until spider i of the piece is at u or further
 
-## The pieces of each grove: one that teaches, then one that tests.
+## The pieces of each grove: one that teaches, then one that tests. The first
+## grove only tests: the giant tree has just taught the springboard.
 const GROVES := [
-	[["hop_up", "two_up"], ["far_thorns", "far_high"]],
+	[["far_thorns", "far_high"]],
 	[["stairs", "bridge"], ["spiders", "rotten"]],
 	[["first_shot", "high_shot"], ["spring_cannon", "double_shot"]],
 ]
 
 const PIECES := {
 	# Grove 1: springboards.
-	"hop_up": {"w": 16.0,
-		"decks": [[0, 0, 4], [5, 3, 5], [11, 1.5, 2], [13, 0, 3]],
-		"springs": [[2.5, 0, "up"]],
-		"coins": [[3.4, 3.2], [4.4, 4.2], [5.8, 3.6], [7.5, 3.5], [9, 3.5], [11.8, 2.2]],
-		"route": [["run", 16]]},
-	"two_up": {"w": 20.0,
-		"decks": [[0, 0, 4], [5, 3, 5], [11, 6, 4], [15.5, 3, 2], [17, 0, 3]],
-		"springs": [[2.5, 0, "up"], [8.5, 3, "up"]],
-		"coins": [[4.4, 4.2], [6.8, 3.5], [10, 7.2], [12, 6.5], [13, 6.5], [14, 6.5]],
-		"route": [["run", 20]]},
 	"far_thorns": {"w": 17.0,
 		"decks": [[0, 0, 4], [5, -1.5, 4], [9.5, 0, 7.5]],
 		"thorns": [[5, -1.5, 4]],
@@ -62,12 +53,11 @@ const PIECES := {
 		"coins": [[3.4, 1.5], [6.8, 2.6], [10.2, 2.0], [13.6, 2.6], [16.6, 2.0]],
 		"route": [["hop", 2.6, 5.0], ["hop", 5.5, 8.4], ["hop", 9.0, 12.0], ["hop", 12.6, 15.4],
 			["hop", 16.0, 18.2], ["run", 20]]},
-	"spiders": {"w": 30.0,
-		"decks": [[0, 0, 3], [4, 0, 10], [15.5, 1.5, 10], [26, 0, 4]],
-		"spiders": [[4, 0, 8], [15.5, 1.5, 8]],
-		"coins": [[6, 1.8], [8, 1.8], [10, 1.8], [17.5, 3.3], [19.5, 3.3], [21.5, 3.3]],
-		"route": [["wait_spider", 0, 9.0], ["hop", 2.6, 5.0], ["run", 13.4],
-			["wait_spider", 1, 20.0], ["hop", 13.6, 16.1], ["run", 30]]},
+	"spiders": {"w": 21.0,
+		"decks": [[0, 0, 3], [4.5, 1.5, 10], [15, 0, 6]],
+		"spiders": [[4.5, 1.5, 8]],
+		"coins": [[6.5, 3.3], [8.5, 3.3], [10.5, 3.3], [17.5, 0.5]],
+		"route": [["wait_spider", 0, 9.5], ["hop", 2.6, 5.4], ["run", 21]]},
 	"rotten": {"w": 24.0,
 		"decks": [[0, 0, 3], [7.5, 1.5, 9], [21, 0, 3]],
 		"crumbles": [[4, 1.5, 2], [18, 0, 2]],

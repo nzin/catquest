@@ -326,6 +326,11 @@ class PushButton extends Node2D:
 			if on:
 				pressed.emit()
 
+	## Down for good: it is not stepped on any more.
+	func stick() -> void:
+		_down = true
+		_show()
+
 	func _show() -> void:
 		_sprite.texture = Art.tex("castle/button_down" if _down else "castle/button_up")
 		_sprite.position.y = -_sprite.texture.get_height() * _sprite.scale.y / 2

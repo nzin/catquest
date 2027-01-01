@@ -5,6 +5,7 @@ extends Node2D
 
 signal told(key: String)       # something to say on screen
 signal coins_changed
+signal coins_lost(count: int)
 signal extra_life
 
 var cat: Cat

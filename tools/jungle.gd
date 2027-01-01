@@ -116,7 +116,9 @@ func _play_map(seed_value: int) -> bool:
 func _route() -> Array:
 	var gate: float = data.gate
 	var generator: Script = load("res://scripts/jungle_generator.gd")
-	var route: Array = [data.route.islands, data.route.floor, data.route.giant]
+	var route: Array = [data.route.islands]
+	route.append_array(data.route.floor)
+	route.append(data.route.giant)
 	for grove in 3:
 		route.append_array(data.route["grove_%d" % grove])
 	route.append_array(_mine_route())
@@ -176,7 +178,36 @@ func _do(op: Array) -> bool:
 
 
 func _try_op(op: Array) -> bool:
+	# Left hanging by a try that failed: let go first.
+	if level._floor.rig.hanging != null and op[0] != "swing":
+		await _press_once("move_down")
+		await _frames(90)
 	match op[0]:
+		"catch":    # from the floor at op[2], onto vine op[1]
+			return await _catch(level._floor.rig.lianas[op[1]], op[2] * TILE)
+		"swing":    # off the vine held, on to vine op[1] or down
+			return await _swing(level._floor.rig.lianas[op[1]] if op[1] >= 0 else null)
+		"jump_up":    # straight up, for what hangs overhead
+			_release()
+			await _frames(2)    # let go of Space first, or the jump is cut short
+			Input.action_press("jump")
+			return await _land(cat.position.x, true)
+		"gate_open":    # the button has raised it
+			_release()
+			return await _wait(func() -> bool: return level._floor.gate.lowered > 0.9, 90)
+		"gate_shut":    # no jumping over the temple's gate
+			if level._floor.gate.stays:    # been through already
+				return true
+			for i in 3:
+				if not await _stroll((op[1] - 1.0) * TILE, true):
+					return false
+				Input.action_press("jump")
+				if not await _land(op[1] * TILE + 300.0, true):
+					return false
+				if cat.position.x > op[1] * TILE:
+					_why = "the gate was jumped"
+					return false
+			return true
 		"run":
 			return await _stroll(op[1] * TILE, false)
 		"travel":
@@ -316,7 +347,7 @@ func _stroll(x: float, over: bool) -> bool:
 		jumping -= 1
 		if jumping == 0:
 			Input.action_release("jump")
-		if cat.is_on_floor() and jumping < -1 and (_spider_ahead(way) \
+		if cat.is_on_floor() and jumping < -1 and (_spider_ahead(way) or _coconut_ahead(way) \
 				or (over and _obstacle_ahead(way))):
 			Input.action_press("jump")
 			jumping = 24
@@ -332,6 +363,72 @@ func _spider_ahead(way: float) -> bool:
 	return level.spiders().any(func(s: Node) -> bool:
 		var ahead: float = (s.position.x - cat.position.x) * way
 		return absf(s.position.y - cat.position.y) < 30 and ahead > 0 and ahead < 165)
+
+
+func _coconut_ahead(way: float) -> bool:
+	return level._floor.monkeys.any(func(m: Node) -> bool:
+		if not is_instance_valid(m.ammo) or m.ammo.spent:
+			return false
+		var ahead: float = (m.ammo.position.x - cat.position.x) * way
+		return absf(m.ammo.position.y - cat.position.y) < 90 and ahead > 0 and ahead < 150)
+
+
+# Would a jump now, going `speed`, take the hands within reach of the vine?
+func _would_catch(vine: Node2D, speed: Vector2) -> bool:
+	var from: Vector2 = cat.position + Vector2(0, -level._floor.rig.HANG)
+	for i in range(4, 60):
+		var t := i / 60.0
+		var hands := from + speed * t + Vector2(0, 1200.0 * t * t)
+		var angle: float = vine.SWING * sin((vine._time + t) * vine.PACE + vine._phase)
+		var rope: Vector2 = Vector2(sin(angle), cos(angle)) * vine.length
+		var near := Geometry2D.get_closest_point_to_segment(hands,
+			vine.position + rope * vine.END_PART, vine.position + rope)
+		if near.distance_to(hands) < vine.GRIP - 12.0:
+			return true
+	return false
+
+
+func _catch(vine: Node2D, from: float) -> bool:
+	var rig: RefCounted = level._floor.rig
+	if not await _stroll(from, false):
+		return false
+	_release()
+	if not await _wait(func() -> bool:
+			return cat.is_on_floor() and _would_catch(vine, Vector2(380, -950))):
+		return false
+	Input.action_press("jump")
+	Input.action_press("move_right")
+	for i in 90:
+		if not await _tick():
+			return false
+		if rig.hanging == vine or (i > 10 and cat.is_on_floor()):
+			break
+	_release()
+	await _frames(24)
+	return rig.hanging == vine
+
+
+func _swing(next: Node2D) -> bool:
+	var rig: RefCounted = level._floor.rig
+	var vine: Node2D = rig.hanging
+	if vine == null:
+		return false
+	if not await _wait(func() -> bool:
+			var swing: Vector2 = vine.velocity()
+			var off := Vector2(rig.LEAP.x + swing.x * 0.6, rig.LEAP.y + minf(swing.y, 0.0) * 0.3)
+			return vine.angle() > 0.12 and swing.x > 0 \
+				and (next == null or _would_catch(next, off))):
+		return false
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	for i in 150:
+		if not await _tick():
+			return false
+		if (next != null and rig.hanging == next) or (i > 10 and cat.is_on_floor()):
+			break
+	_release()
+	await _frames(20)
+	return rig.hanging == next
 
 
 func _obstacle_ahead(way: float) -> bool:
