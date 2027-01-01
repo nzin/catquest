@@ -930,13 +930,13 @@ func _draw_ground(node: Node2D) -> void:
 
 
 # Under the trees: a trunk and leaves below each floor where a piece begins,
-# and vines and leaves here and there.
+# and leaves here and there. No hanging vines for show: they would look like
+# those to catch.
 func _draw_trees(node: Node2D) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = _plan.seed_value ^ 0x7ee
 	var trunks: Array[Texture2D] = [_tex("jungle/trunk_1"), _tex("jungle/trunk_2")]
 	var leaves: Array[Texture2D] = [_tex("jungle/leaves_dark"), _tex("jungle/leaves_light")]
-	var vine := _tex("jungle/vine_straight")
 	for entry: Dictionary in _data.entries:
 		var top := Art.surface_y(entry.h)
 		var trunk := trunks[random.randi_range(0, 1)]
@@ -958,10 +958,6 @@ func _draw_trees(node: Node2D) -> void:
 		var size := cluster.get_size() * random.randf_range(0.45, 0.7)
 		node.draw_texture_rect(cluster, Rect2(at + Vector2(-size.x / 2, -20), size), false,
 			Color(0.85, 0.9, 0.85))
-		if random.randi_range(0, 1):
-			var hang := vine.get_size() * random.randf_range(0.3, 0.55)
-			node.draw_texture_rect(vine, Rect2(at + Vector2(random.randf_range(-d[2], d[2]) * T / 3,
-				18), hang), false, Color(1, 1, 1, 0.9))
 
 
 func _draw_ropes(node: Node2D) -> void:
