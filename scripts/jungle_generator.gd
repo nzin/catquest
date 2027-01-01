@@ -307,11 +307,12 @@ static func _briar(jungle: Dictionary, x: float, width: float) -> void:
 	jungle.blocked.append([x - 1.0, x + width + 1.0])
 
 
-# A vine over the thorns, and coins where a good swing takes the cat.
+# A vine over the thorns, and coins at the two ends of its swing. (None in the
+# middle: it cannot be touched while hanging.)
 static func _vine(jungle: Dictionary, x: float, phase: float) -> void:
 	jungle.vines.append([x, phase])
-	for dx: Array in [[-0.9, 2.5], [0.0, 2.8], [0.9, 2.5]]:
-		jungle.coins.append(Vector2(x + dx[0], dx[1]))
+	for dx: float in [-0.9, 0.9]:
+		jungle.coins.append(Vector2(x + dx, 2.5))
 
 
 # The ruin, from `x`: a broken wall, a button up on a ledge, the gate, near enough
