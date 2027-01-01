@@ -39,6 +39,7 @@ var _springs: Array[CastleParts.Spring] = []
 var _buds: Array = []          # the springboards of the floor not there yet
 var _boards: Array = []        # every floor of boards, as [x, h, width]
 var _trees: Node2D             # what is drawn under them
+var _floor: JungleFloor        # the vines, monkeys and temple under them
 var _cannons: Array[CastleParts.Cannon] = []
 var _ferries: Array[JungleParts.Ferry] = []
 var _crumbles: Array[JungleParts.Crumble] = []
@@ -134,6 +135,7 @@ func _enter(now: String) -> void:
 func give(player: Cat) -> void:
 	cat = player
 	_mine.cat = player
+	_floor.cat = player
 
 func spiders() -> Array[Spider]:
 	return _all_spiders
@@ -180,6 +182,7 @@ func checkpoint(at: Vector2, current: Vector2) -> Vector2:
 ## After a death: the traps are back. Keys, levers and doors stay as they are.
 func reset() -> void:
 	_tube.reset()
+	_floor.reset()
 	for cannon in _cannons:
 		cannon.reset()
 	for crumble in _crumbles:
@@ -261,6 +264,7 @@ func _within(y: float) -> float:
 # ---------------------------------------------------------------------- above
 
 func _step_above(delta: float) -> void:
+	_floor.step(delta)
 	for spring in _springs:
 		spring.step(cat, delta)
 	for cannon in _cannons:
@@ -656,6 +660,10 @@ func _build_above(on_chest: Callable) -> void:
 	_tube.post_foot = Art.GROUND_Y
 	_tube.post_from = _east
 	_above.add_child(_tube)
+	_floor = JungleFloor.new(_data)
+	_floor.spilled.connect(func(count: int) -> void: coins_lost.emit(count))
+	_floor.told.connect(func(key: String) -> void: told.emit(key))
+	_above.add_child(_floor)
 	_build_gate(on_chest)
 	_build_signs()
 
@@ -909,6 +917,10 @@ func _draw_ground(node: Node2D) -> void:
 		var h := _plan.elevation_at(column)
 		if h == LevelPlan.GAP:
 			continue
+		# The temple's broken walls have their own stones: plain ground below.
+		if _data.temple.stones.any(func(s: Array) -> bool:
+				return column >= s[0] and column < s[0] + s[1]):
+			h = 0
 		var x := column * T
 		var y := Art.surface_y(h)
 		var half := Rect2((column % 2) * 256.0, 0, 256, 256)
@@ -998,7 +1010,8 @@ func _decorate() -> void:
 			continue
 		var crate := _plan.crates.any(func(k: Vector2i) -> bool:
 			return absi(k.x - column) <= 1)
-		var bare := absf(column - way_out) > 2
+		var bare: bool = absf(column - way_out) > 2 and not _data.blocked.any(
+			func(b: Array) -> bool: return column > b[0] and column < b[1])
 		if random.randf() < 0.5 and bare and not crate:
 			var plant: Array = plants[random.randi_range(0, plants.size() - 1)]
 			_above.add_child(Art.standing(plant[0], Vector2((column + random.randf()) * T,

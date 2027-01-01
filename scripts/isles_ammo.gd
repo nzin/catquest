@@ -141,6 +141,17 @@ static func past(kind: String) -> float:
 	return far + 28.0    # half a cat
 
 
+## The way it is going: 1 east, -1 west.
+func way() -> float:
+	return 1.0 if _speed.x >= 0 else -1.0
+
+
+## Breaks at once, such as on the cat.
+func smash() -> void:
+	if not spent:
+		_burst()
+
+
 func hits(body: Rect2) -> bool:
 	if what == "coconut":
 		return (run == Run.FLYING or run == Run.ROLLING) and _near(body, position, NUT - 4.0)

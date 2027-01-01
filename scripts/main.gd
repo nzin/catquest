@@ -76,6 +76,7 @@ func _ready() -> void:
 		add_child(_story)
 		_story.told.connect(_tell)
 		_story.coins_changed.connect(_update_coin_label)
+		_story.coins_lost.connect(_on_coins_lost)
 		_story.extra_life.connect(_on_extra_life)
 	elif _plan.cave.is_empty():
 		Background.build(self, not _plan.sky_islands.is_empty())
@@ -322,6 +323,15 @@ func _on_coin() -> void:
 			_lives += 1
 			Sound.play("life")
 	_update_medium_hud()
+
+
+# Knocked out of the cat, such as by a coconut.
+func _on_coins_lost(count: int) -> void:
+	_coins = maxi(0, _coins - count)
+	_life_coins = maxi(0, _life_coins - count)
+	_update_coin_label()
+	if Settings.is_medium():
+		_update_medium_hud()
 
 
 # A key of the jungle and mine level, or all its golden fish.

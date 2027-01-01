@@ -24,7 +24,9 @@ mine="$(echo "$assets"/Megaminecreationpack*)/PNGS"
 castle="$(echo "$assets"/Castlecreatorgameassetmegapack*)/PNGS"
 blocks="$(echo "$assets"/Junglelevelbuildingblocks*)/pngs"
 
-mkdir -p art/mine art/jungle
+temple="$(echo "$assets"/2dtemplelevelinterior*)/PNGS"
+
+mkdir -p art/mine art/jungle art/temple
 
 # shrink <largest side in pixels> <file> <name in art>
 shrink() {
@@ -101,6 +103,20 @@ for t in center_01 center_04 top_edge bottom_edge left_edge right_edge top_left 
 done
 for i in 2 3 4; do
   keep "$mine/props/rock_0$i.png" "mine/boulder_$i"
+done
+
+# The ruined temple on the floor.
+shrink 1024 "$temple/background/tiling_background.png" temple/wall
+shrink 480 "$temple/foreground/blocks_along_bottom_01.png" temple/blocks
+shrink 480 "$temple/foreground/broken_pillar.png" temple/broken_pillar
+shrink 640 "$temple/foreground/complete_pillar.png" temple/complete_pillar
+keep "$temple/doors_and_windows/animatable_door_pieces/door_frame.png" temple/door_frame
+keep "$temple/doors_and_windows/animatable_door_pieces/door.png" temple/door
+for c in brown green blue; do
+  shrink 200 "$temple/items/pots/pot_01_$c.png" "temple/pot_$c"
+done
+for i in 1 2 3 4 5; do
+  shrink 256 "$temple/items/torch/torch_lit_0$i.png" "temple/torch_00$((i - 1))"
 done
 
 echo "Jungle art imported."

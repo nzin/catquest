@@ -85,7 +85,8 @@ class Crumble extends CastleParts.Stone:
 		add_child(_picture)
 
 
-## Wooden stakes on a floor: landing on them is deadly.
+## Wooden stakes on a floor: landing on them is deadly. From below they are not:
+## a jump from a ledge of the temple passes under the floor they stand on.
 class Thorns extends Node2D:
 	var width: float
 
@@ -101,7 +102,7 @@ class Thorns extends Node2D:
 			add_child(stake)
 
 	func hurts(body: Rect2) -> bool:
-		return body.intersects(Rect2(position + Vector2(8, -36), Vector2(width - 16, 34)))
+		return body.end.y <= position.y + 4.0 and body.intersects(Rect2(position + Vector2(8, -36), Vector2(width - 16, 34)))
 
 
 ## A key, bobbing in the air until the cat touches it.

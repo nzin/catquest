@@ -52,14 +52,25 @@ third grove crosses the start and goes into the cliff, in sight from the beginni
 
 ### 1. The floor (about 1.5 min)
 
-A normal platform level, about 120 tiles.
+A platform level, about 215 tiles. The clearing, then three stretches under the
+trees.
 
 - **Clearing** (first 30 tiles, open sky): water gaps, crates, one spider. It
   warms up the player and is the only deadly part of the floor.
-- **Under the trees:** terraces, crates and coins, **no water and no spiders**, so
-  that a fall from any grove is harmless. Ledges above are out of jumping reach.
+- **Vines:** a narrow patch of thorns to jump, a wide one to cross on a vine,
+  and a wider one on two vines that swing against each other.
+- **Monkey alley:** three monkeys hang from boughs and throw coconuts.
+- **Temple ruin:** a button up on a ledge raises a stone gate for 6 seconds,
+  past a broken wall. Once through, it stays up. A golden fish hangs high over
+  the wall beyond.
 - **By the hollow tree:** the giant tree with its springboard and the two doors,
   close together. A short look at the doors says what to do.
+
+**Nothing under the trees kills,** as the cat lands there when it falls from a
+grove: thorns and coconuts knock it back and spill 3 coins.
+
+**No floor of the ruin is higher than 1.5 tiles,** as the first grove's stakes
+are overhead. Stakes only hurt a cat that lands on them.
 
 The trees are in sight from the start but cannot be reached from there: **arrow
 signs** on the floor lead right to the giant tree by the hollow tree, the last one
@@ -177,6 +188,7 @@ add more once the level is fun.
 | Part | Where |
 | --- | --- |
 | Pieces of the groves, each with its route | `scripts/jungle_pieces.gd` |
+| Vines, monkeys and temple of the floor | `scripts/jungle_floor.gd` |
 | The maze of the mine | `scripts/mine_maze.gd`, after `cave_big_maze.gd` |
 | Layout from the seed | `scripts/jungle_generator.gd` |
 | The level: above, underground and the ride; doors, keys, camera | `scripts/jungle_level.gd` |
