@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhg2fl1rl8bn6"
-path="res://.godot/imported/lid.png-882258baedb335d4e6eb3b62ffd1b312.ctex"
+uid="uid://cvukt2hdpfnaw"
+path="res://.godot/imported/shut.png-dddf7c6d5463fa7f0400dfcfc4bc078e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/portrait/tan_cat/lid.png"
-dest_files=["res://.godot/imported/lid.png-882258baedb335d4e6eb3b62ffd1b312.ctex"]
+source_file="res://art/portrait/black_and_white_cat/shut.png"
+dest_files=["res://.godot/imported/shut.png-dddf7c6d5463fa7f0400dfcfc4bc078e.ctex"]
 
 [params]
 

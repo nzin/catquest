@@ -34,6 +34,7 @@ UNIT = 0.48      # pixels of the cat's pictures to a unit of the pack
 TURNED = -30     # degrees: how far to the left the pack draws the cat looking
 OUTLINE = 40     # units: the dark line round the head
 ROWS = 40        # of the head, to wrap its markings on
+EYE = 0.84       # the cat's eyes, smaller than the pack's: both are seen from the front
 
 
 def multiply(a, b):
@@ -146,6 +147,20 @@ DOG_GROUPS = [("ear_000", "ear_back"), ("ear", "ear_top"), ("neck", "neck"), ("j
               ("nose", "muzzle")]
 
 
+def shut_lines(dog, eyes, zoom, shift):
+    """The dog's eyes shut: a curved line where each is. The pack only has a
+    disc of fur, which looks like a pair of goggles."""
+    square = Image.new("RGBA", (SIZE * SMOOTH, SIZE * SMOOTH))
+    pen = ImageDraw.Draw(square)
+    for eye in eyes:
+        left, top, right, bottom = opaque(render(dog, [eye], zoom, shift)).getbbox()
+        x, y = (left + right) / 2, (top + bottom) / 2
+        half = (right - left) * 0.36
+        box = [(x - half) * SMOOTH, (y - half) * SMOOTH, (x + half) * SMOOTH, (y + half / 2) * SMOOTH]
+        pen.arc(box, 20, 160, fill="#1a1209", width=7 * SMOOTH)
+    return square.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+
+
 def export_dog(zoom, shift):
     """Writes the dog's layers, back to front, and its rig.json. Parts that
     follow each other and move together share a layer."""
@@ -166,10 +181,10 @@ def export_dog(zoom, shift):
             runs.append([group, [part]])
     layers = [[group, render(dog, run, zoom, shift)] for group, run in runs]
 
-    # The eyes shut, over the pupils. The pack names them the other way round.
-    shut = [(name, "eye_open.png", m, a) for name, _, m, a in parts if group_of(name) == "eyes"]
+    # The eyes shut, over the pupils.
+    eyes = [part for part in parts if group_of(part[0]) == "eyes"]
     after = max(i for i, (group, _) in enumerate(layers) if group == "pupils")
-    layers.insert(after + 1, ["lids", render(dog, shut, zoom, shift)])
+    layers.insert(after + 1, ["lids", shut_lines(dog, eyes, zoom, shift)])
 
     folder = OUT / "alsatian"
     folder.mkdir()
@@ -357,18 +372,30 @@ def export_cat(cats, cat):
     if rig["hair"]:
         sized(part("hair")).save(folder / "hair.png")
 
-    # One eye, the right one, which the card mirrors for the left.
-    eyes = part("eyes_open")
-    right = (eyes.width // 2, 0, eyes.width, eyes.height)
-    box = eyes.crop(right).getbbox()
-    shut = files["eyes_open"].replace("open", "closed")
-    if not (CAT_PARTS / shut).exists():
-        shut = files["eyes_open"].split("/")[0] + "/eyes_closed.png"
-    sized(eyes.crop(right).crop(box)).save(folder / "eye.png")
-    lids = Image.open(CAT_PARTS / shut).convert("RGBA")
-    sized(lids.crop(right).crop(box)).save(folder / "lid.png")
+    def right_one(image):
+        """The right eye of a picture of both."""
+        half = image.crop((image.width // 2, 0, image.width, image.height))
+        return half.crop(half.getbbox())
 
-    sized(part("blue"), (203, 218)).save(folder / "pupil.png")    # "blue": any colour
+    # The white of one eye. The pack outlines its left side only, which is
+    # mirrored so that the line goes all round.
+    white = right_one(part("eyes_open"))
+    left = white.crop((0, 0, white.width // 2, white.height))
+    white = mirrored(ImageOps.mirror(left))
+    sized(white, (white.width * EYE, white.height * EYE)).save(folder / "eye.png")
+    sized(part("blue"), (190, 204)).save(folder / "pupil.png")    # "blue": any colour
+
+    # The eye shut: a curved line, light on a fur too dark to show a black one,
+    # and grey where black patches on white pass under it (head_06).
+    colour = files["eyes_open"].split("/")[0]
+    shut = right_one(Image.open(CAT_PARTS / colour / "eyes_sleeping.png").convert("RGBA"))
+    fur = front.picture.convert("L").getpixel((front.picture.width // 2, round(front.middle)))
+    tint = "#c8dce6" if fur < 60 else "#6f8a96" if number == 6 else None
+    if tint:
+        line = Image.new("RGBA", shut.size, tint)
+        line.putalpha(shut.getchannel("A"))
+        shut = line
+    sized(shut).save(folder / "shut.png")
     sized(part("eye_brow")).save(folder / "brow.png")
     sized(part("nose")).save(folder / "muzzle.png")
     sized(part("whisker_black")).save(folder / "whisker.png")

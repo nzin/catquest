@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpf7lwhkano56"
-path="res://.godot/imported/lid.png-dbaa90fa75ed967cf5adc320a44320e3.ctex"
+uid="uid://16ebd7g05yij"
+path="res://.godot/imported/shut.png-1048af918bbbd35f3e2542df8182420a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/portrait/orange_patch/lid.png"
-dest_files=["res://.godot/imported/lid.png-dbaa90fa75ed967cf5adc320a44320e3.ctex"]
+source_file="res://art/portrait/sandy_cat/shut.png"
+dest_files=["res://.godot/imported/shut.png-1048af918bbbd35f3e2542df8182420a.ctex"]
 
 [params]
 

@@ -103,7 +103,7 @@ func _build_cat() -> void:
 	_add_pair("ear", "ear")
 	_add_pair("eye", "eye")
 	_add_pair("pupil", "pupil")
-	_add_pair("lid", "lid")
+	_add_pair("shut", "shut")
 	_add_pair("brow", "brow")
 	_add_part("mouth", "mouth")
 	_parts.mouth.centered = false    # it opens downwards
@@ -148,7 +148,14 @@ func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blinking: 
 		Vector2(0, maxf(floor_y, foot.y)), NECK_WIDTH * lerpf(1.0, near, 0.6)) \
 		* Transform2D(0.0, Vector2(_rig.neck[0], _rig.neck[1] - 24.0))    # under the chin
 
-	var squint := 1.0 - 0.38 * mouth
+	# It squeezes its eyes shut to meow.
+	var squeezed := mouth > 0.45
+	# Both look the same way, where the head is going.
+	var gaze := clampf(0.55 * _curve(YAW, time) \
+		+ 1.2 * (_curve(YAW, time + 0.12) - _curve(YAW, time)), -1.0, 1.0)
+	# How far a pupil can go and stay inside the white.
+	var slack: float = (_parts.eye[0].texture.get_width()
+		- _parts.pupil[0].texture.get_width()) / 2.0 * 0.8
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 
@@ -162,20 +169,21 @@ func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blinking: 
 		_parts.ear[i].transform = Transform2D(side * 0.16 * mouth - swing * 0.6,
 			Vector2(side * width, 1), 0.0, _seen(97.0 * side, 415, -400, late, pitch))
 
-		var eye := Vector2(_narrow(26.0 * side, yaw), squint)
-		var socket := Transform2D(0.0, Vector2(side * eye.x, eye.y), 0.0,
-			_seen(26.0 * side, 550, -140, yaw, pitch))
-		_parts.eye[i].transform = socket
-		_parts.lid[i].transform = socket
-		_parts.lid[i].visible = blinking
-		# The eyes get there before the head does.
-		var ahead := _yaw_at(time + 0.12) * 1.1
-		_parts.pupil[i].transform = Transform2D(0.0, eye, 0.0,
-			_seen(26.0 * side, 575, -120, ahead, pitch))
+		var wide := _narrow(24.0 * side, yaw, 0.8)
+		var socket := _seen(24.0 * side, 540, -130, yaw, pitch)
+		_parts.eye[i].transform = Transform2D(0.0, Vector2(wide, 1.0 - 0.2 * mouth), 0.0, socket)
+		_parts.pupil[i].transform = Transform2D(0.0, Vector2(wide, 1.0), 0.0,
+			socket + Vector2(gaze * slack * wide, 5))
+		# The line curves up to blink, and down in a squeeze.
+		_parts.shut[i].transform = Transform2D(0.0,
+			Vector2(side * wide, -1.0 if squeezed else 1.0), 0.0, socket)
+		_parts.shut[i].visible = blinking or squeezed
+		_parts.eye[i].visible = not _parts.shut[i].visible
+		_parts.pupil[i].visible = not _parts.shut[i].visible
 
-		_parts.brow[i].transform = Transform2D(side * (0.22 - 0.45 * mouth),
+		_parts.brow[i].transform = Transform2D(side * (0.2 - 0.2 * mouth),
 			Vector2(_narrow(33.0 * side, yaw), 1), 0.0,
-			_seen(33.0 * side, 500, -350.0 - 12.0 * mouth, yaw, pitch))
+			_seen(33.0 * side, 500, -335.0 - 15.0 * mouth, yaw, pitch))
 
 		var round_cheek := deg_to_rad(33.0 * side) + yaw
 		_parts.whisker[i].transform = Transform2D(-side * 0.14 * mouth + swing * 0.5,
@@ -205,9 +213,9 @@ static func _seen(around: float, out: float, down: float, yaw: float, pitch: flo
 
 
 # How much narrower or wider than from the front a feature there looks.
-static func _narrow(around: float, yaw: float) -> float:
+static func _narrow(around: float, yaw: float, much := 0.6) -> float:
 	var from := deg_to_rad(around)
-	return lerpf(1.0, clampf(cos(from + yaw) / cos(from), 0.4, 1.3), 0.6)
+	return lerpf(1.0, clampf(cos(from + yaw) / cos(from), 0.4, 1.15), much)
 
 
 static func _yaw_at(time: float) -> float:
@@ -284,8 +292,10 @@ func _pose_dog(time: float, move: Vector2, near: float, mouth: float, blinking: 
 			"ear_top":
 				moved = head * _about("ear_top", 0.1 * mouth - swing * 0.4, Vector2.ONE)
 			"eyes":
+				sprite.visible = not blinking
 				moved = head * eyes
 			"pupils":
+				sprite.visible = not blinking
 				moved = head * Transform2D(0.0, Vector2(8.0 * _curve(YAW, time + 0.12), 0)) * eyes
 			"lids":
 				sprite.visible = blinking
