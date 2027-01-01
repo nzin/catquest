@@ -16,6 +16,14 @@ const TALL := 2          # rooms two cells high
 const LEVERS := 3        # numbered, each for a gate somewhere else
 const PLATES := 2        # rooms with a plate, at most
 const DANGEROUS := 9     # rooms, at most, plate rooms among them
+# On medium only, in the rooms with no danger of their own: these on the floor,
+# in turn, and the bats.
+const FLOOR_GUARDS := ["mole", "rat", "mole", "rat"]
+const BAT_GUARDS := 3
+# The columns of a room a guard keeps to: clear of its two sides, where the
+# cat comes back after a death and where the levers are.
+const GUARD_FROM := 4
+const GUARD_TO := 14
 # No ice down a mine.
 const KINDS := ["maze pits", "maze bridge", "maze bats", "maze spiders", "maze spikes"]
 const ENTRANCE := Vector2i(COLUMNS - 1, 0)
@@ -40,7 +48,7 @@ static func floor_of(row: int) -> int:
 
 ## {cave: the grid, maze: the design, as CaveBigMaze._design, with `lamps` and
 ## `fish_room`, coins: how many, lamps, key, fish: in tiles, cart: its column and
-## floor row}
+## floor row, guards: see _guards}
 static func generate(random: RandomNumberGenerator) -> Dictionary:
 	var design := _design(random)
 	var grid: Array = []    # strings, one for each row
@@ -77,6 +85,7 @@ static func generate(random: RandomNumberGenerator) -> Dictionary:
 		"lamps": [Vector2(VAULT.x * WIDE - 2, lamp_row), Vector2(VAULT.x * WIDE + 1.5, lamp_row)],
 		"key": Vector2(VAULT.x * WIDE + KEY + 0.5, bottom - 0.55),
 		"cart": Vector2(VAULT.x * WIDE + CART + 0.5, bottom),
+		"guards": _guards(cave, design),
 		"fish": Vector2(hoard.x * WIDE + far + 0.5, floor_of(hoard.y) - 2.7)}
 
 
@@ -86,6 +95,68 @@ static func _cell(index: int) -> Vector2i:
 
 static func _index(cell: Vector2i) -> int:
 	return CaveMaze.index_of(cell, COLUMNS)
+
+
+# ------------------------------------------------------------------ the guards
+
+# The guards of the medium difficulty, as {kind: "mole", "rat" or "bat",
+# from, to: columns it goes between, floor: row, start: 0 to 1, way: 1 or -1}.
+# Those on the floor go to the rooms of the levers first. They have dice of their own, so that the mine of a
+# map number does not change with them.
+static func _guards(cave: PackedStringArray, design: Dictionary) -> Array:
+	var random := RandomNumberGenerator.new()
+	random.seed = hash("".join(cave))
+	var held: Array = design.levers + design.lamps
+	var first: Array = []    # rooms with a lever
+	var others: Array = []
+	for room in _rooms(design):
+		if design.dangers.has(room) or _cell(room) in [ENTRANCE, VAULT]:
+			continue
+		if room in held or (design.tall.has(room) and room + COLUMNS in held):
+			first.append(room)
+		else:
+			others.append(room)
+	var rooms: Array = CaveGenerator._shuffled(first, random) \
+		+ CaveGenerator._shuffled(others, random)
+
+	var guards: Array = []
+	var bare: Array = []    # rooms still with no guard
+	for room: int in rooms:
+		var cell := _cell(room) + (Vector2i.DOWN if design.tall.has(room) else Vector2i.ZERO)
+		var run := _longest_floor(cave, cell)
+		if guards.size() < FLOOR_GUARDS.size() and run.y - run.x >= 3:
+			guards.append(_guard(FLOOR_GUARDS[guards.size()], run.x, run.y, cell, random))
+		else:
+			bare.append(cell)
+	for cell: Vector2i in CaveGenerator._shuffled(bare, random).slice(0, BAT_GUARDS):
+		guards.append(_guard("bat", cell.x * WIDE + GUARD_FROM, cell.x * WIDE + GUARD_TO,
+			cell, random))
+	return guards
+
+
+static func _guard(kind: String, from: int, to: int, cell: Vector2i,
+		random: RandomNumberGenerator) -> Dictionary:
+	return {"kind": kind, "from": from, "to": to, "floor": floor_of(cell.y),
+		"start": random.randf(), "way": 1.0 if random.randi_range(0, 1) else -1.0}
+
+
+# The longest stretch of rock floor of a room for a beast to walk: not a hatch,
+# which a cat jumps up through, and away from any lever. As columns, from and to.
+static func _longest_floor(cave: PackedStringArray, cell: Vector2i) -> Vector2i:
+	var row := floor_of(cell.y)
+	var best := Vector2i.ZERO
+	var start := -1
+	for column in range(cell.x * WIDE + GUARD_FROM, cell.x * WIDE + GUARD_TO + 1):
+		var walks: bool = column < cell.x * WIDE + GUARD_TO and cave[row][column] == "#" \
+			and cave[row - 1][column] in [".", "o"] \
+			and not "L" in cave[row - 1].substr(column - 1, 3)
+		if walks and start < 0:
+			start = column
+		elif not walks and start >= 0:
+			if column - start > best.y - best.x:
+				best = Vector2i(start, column)
+			start = -1
+	return best
 
 
 # ------------------------------------------------------------------- the maze

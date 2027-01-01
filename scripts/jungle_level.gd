@@ -57,6 +57,7 @@ var _blue_key: JungleParts.Key
 
 var _map: MineMap
 var _all_spiders: Array[Spider] = []    # of the floor, the trees and the mine
+var _guarded_spiders: Array[Spider] = []    # those, and the guards of medium
 var _hop := -1.0               # seconds into the hop out of the cart, or -1
 var _hop_from: Vector2
 var _hop_to: Vector2
@@ -90,6 +91,7 @@ static func create(plan: LevelPlan, on_coin: Callable, on_chest: Callable) -> Ju
 	level._build_cliff()
 	level._build_hud()
 	level._all_spiders.assign(level._spiders + level._mine.spiders)
+	level._guarded_spiders.assign(level._all_spiders + level._mine.guard_beasts)
 	return level
 
 
@@ -138,7 +140,7 @@ func give(player: Cat) -> void:
 	_floor.cat = player
 
 func spiders() -> Array[Spider]:
-	return _all_spiders
+	return _guarded_spiders if Settings.is_medium() else _all_spiders
 
 
 # Nothing on the cart ride can.
@@ -407,6 +409,7 @@ func _leave_ride() -> void:
 
 func _step_mine() -> void:
 	var feet := cat.position - _mine.position
+	_mine.set_guarded(Settings.is_medium())    # the menu may change it at any time
 	if area == "mine":
 		_mine.follow(feet)
 
@@ -528,6 +531,7 @@ func _build_mine() -> void:
 	_mine = MineCave.create_mine(plan, _on_coin, true)
 	_mine.position = Vector2(0, Art.surface_y(JungleGenerator.MOUTH_H)
 		- MineMaze.floor_of(MineMaze.ENTRANCE.y) * T)
+	_mine.post_guards(mine.guards)
 	_beyond = _mine.build_beyond(Art.GROUND_Y - _mine.position.y, 14 * T)
 	_beyond.visible = false
 	add_child(_mine)

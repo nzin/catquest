@@ -118,6 +118,8 @@ two rooms high, with ways up and down and dead ends.
 | Two lamp levers | At dead ends far from the way in and from each other; both lamps open the vault |
 | Vault | The bottom right room, the end of the maze: the key, and the cart on its rails |
 | Golden fish | In another dead end, or the farthest room left |
+| Guards (medium only) | Two moles that throw mud and two rats, rooms of the levers first, and 3 more bats that swoop: in rooms with no danger of their own |
+| Rats | Down the mine they have the place of the spiders, on both difficulties |
 
 A small map, top right, only in the mine, shows it as in level 8, rooms once
 visited and stubs for the ways not taken, with the lamp levers (white diamonds),

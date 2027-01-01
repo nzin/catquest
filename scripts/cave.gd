@@ -402,7 +402,7 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 		_add_piece(Bat.new(column * T, (column + length) * T, (row + 0.5) * T, _random.randf()),
 			Vector2(column * T, (row + 0.5) * T), column))
 	_each_run("s", func(column: int, row: int, length: int) -> void:
-		var spider := Spider.create(column * T, (column + length) * T, (row + 1) * T,
+		var spider := _new_spider(column * T, (column + length) * T, (row + 1) * T,
 			_random.randf(), 1.0 if _random.randi_range(0, 1) else -1.0)
 		add_child(spider)
 		spiders.append(spider))
@@ -457,6 +457,12 @@ func _build_things(on_coin: Callable, on_chest: Callable) -> void:
 					else:
 						_add_piece(Door.new(self, rows * T, DOORS[letter]),
 							Vector2((column + 0.5) * T, (row + rows) * T), column)
+
+
+# What walks where the grid has "s".
+func _new_spider(left: float, right: float, surface: float, start: float,
+		direction: float) -> Spider:
+	return Spider.create(left, right, surface, start, direction)
 
 
 # The number that ties this tile's lever or plate to a gate, in the maze of level
@@ -693,6 +699,9 @@ class Bat extends Piece:
 	const HALF_WIDTH := 44.0
 	const BODY := Rect2(-24, -22, 48, 44)    # smaller than the drawing, to be fair
 	const CENTRE := Vector2(16, 14)          # from the body to the middle of the picture
+	const SWOOP_PACE := 2.2                  # radians per second
+
+	var swoop := 0.0    # pixels it also dips and rises, slowly
 
 	var _left: float
 	var _right: float
@@ -730,10 +739,10 @@ class Bat extends Piece:
 			position.x = clampf(position.x, _left, _right)
 			_direction = -_direction
 			_face()
-		position.y = _height + sin(_time * 5.0) * 8.0
+		position.y = _height + sin(_time * SWOOP_PACE) * swoop + sin(_time * 5.0) * 8.0
 
 	func kills(body: Rect2) -> bool:
-		return Rect2(position + BODY.position, BODY.size).intersects(body)
+		return visible and Rect2(position + BODY.position, BODY.size).intersects(body)
 
 
 class Crumble extends Piece:

@@ -14,6 +14,12 @@ const BOUNCE := 800.0        # how hard the cat is thrown up off its back
 const STOMP := 16.0          # the paws at least this high above its feet
 const STARS := Vector2(6, -70)    # from its feet, as it faces right
 
+# What another creature that walks the same way changes, before `_place`.
+var speed := SPEED
+var half_width := HALF_WIDTH
+var body_box := BODY
+var stars_at := STARS
+
 var _left := 0.0
 var _right := 0.0
 var _direction := 1.0
@@ -27,22 +33,22 @@ var _stars := AnimatedSprite2D.new()
 static func create(left: float, right: float, surface: float, start: float,
 		direction: float) -> Spider:
 	var spider := Spider.new()
-	spider._left = left + HALF_WIDTH
-	spider._right = right - HALF_WIDTH
-	spider._direction = direction
-	spider.position = Vector2(lerpf(spider._left, spider._right, start), surface)
+	spider._place(left, right, surface, start, direction)
 	return spider
+
+
+func _place(left: float, right: float, surface: float, start: float, direction: float) -> void:
+	_left = left + half_width
+	_right = right - half_width
+	_direction = direction
+	position = Vector2(lerpf(_left, _right, start), surface)
 
 
 func _ready() -> void:
 	var frames := SpriteFrames.new()
-	Art.add_animation(frames, "move", "spider/move_", 8, 13, true)    # in step with SPEED
-	Art.add_animation(frames, "idle", "spider/idle_", 20, 12, true)
-	Art.add_animation(frames, "bite", "spider/bite_", 7, 12, false)
-	Art.add_animation(frames, "stunned", "spider/hurt_", 5, 14, false)    # then stays down
+	_load_frames(frames)
 	Art.add_animation(frames, "stars", "spider/stars_", 16, 16, true)
 	_sprite.sprite_frames = frames
-	_sprite.scale = Vector2(0.42, 0.42)
 	add_child(_sprite)
 	_stars.sprite_frames = frames
 	_stars.scale = Vector2(0.4, 0.4)
@@ -52,6 +58,15 @@ func _ready() -> void:
 	_face(_direction)
 	_sprite.play("move")
 	reset_physics_interpolation()
+
+
+# Its "move", "idle", "bite" and "stunned", and how large it is drawn.
+func _load_frames(frames: SpriteFrames) -> void:
+	Art.add_animation(frames, "move", "spider/move_", 8, 13, true)    # in step with SPEED
+	Art.add_animation(frames, "idle", "spider/idle_", 20, 12, true)
+	Art.add_animation(frames, "bite", "spider/bite_", 7, 12, false)
+	Art.add_animation(frames, "stunned", "spider/hurt_", 5, 14, false)    # then stays down
+	_sprite.scale = Vector2(0.42, 0.42)
 
 
 func _physics_process(delta: float) -> void:
@@ -70,7 +85,7 @@ func _physics_process(delta: float) -> void:
 			_sprite.play("move")
 		return
 
-	position.x += _direction * SPEED * delta
+	position.x += _direction * speed * delta
 	if position.x <= _left or position.x >= _right:
 		position.x = clampf(position.x, _left, _right)
 		_direction = -_direction
@@ -94,7 +109,7 @@ func stomp(cat: Cat, body: Rect2) -> void:
 		return
 	_stunned = STUN
 	_sprite.play("stunned")
-	_stars.position = Vector2(STARS.x * (-1.0 if _sprite.flip_h else 1.0), STARS.y)
+	_stars.position = Vector2(stars_at.x * (-1.0 if _sprite.flip_h else 1.0), stars_at.y)
 	_stars.visible = true
 	_stars.play("stars")
 	cat.launch(Vector2(cat.velocity.x, -BOUNCE), false)
@@ -107,7 +122,7 @@ func stunned() -> bool:
 
 func _overlaps(body: Rect2) -> bool:
 	body.position -= _origin()
-	return Rect2(position + BODY.position, BODY.size).intersects(body)
+	return Rect2(position + body_box.position, body_box.size).intersects(body)
 
 
 ## Turns to the cat and bites, even while the game is frozen.

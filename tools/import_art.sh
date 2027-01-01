@@ -93,6 +93,9 @@ tools/import_castle_art.sh
 # The mine cart ride.
 tools/import_mine_art.sh
 
+# The guards of the mine.
+tools/import_guard_art.sh
+
 # Level 9, the jungle and the mine.
 tools/import_jungle_art.sh
 

@@ -9,6 +9,9 @@ const WOOD_TOP := 14.0     # pixels of the plank art above where the paws go
 var backdrop: Node2D    # all that is behind, to fade away as the cart leaves
 var back: Vector2       # where the cat comes back to after a death, from here
 var cliff := false      # its top stands over the grass: nothing shows past its face
+var guard_beasts: Array[Spider] = []    # of the medium difficulty, as the bats
+var _guard_bats: Array[Bat] = []
+var _moles: Array[MineMole] = []
 
 
 static func create_mine(plan: LevelPlan, on_coin: Callable, in_cliff := false) -> MineCave:
@@ -23,6 +26,61 @@ static func create_mine(plan: LevelPlan, on_coin: Callable, in_cliff := false) -
 	mine._build_things(on_coin, Callable())
 	mine.back = CaveMaze.safe_spot(MineMaze.ENTRANCE, false)
 	return mine
+
+
+## Puts the guards of MineMaze._guards in their rooms, away until `set_guarded`.
+func post_guards(guards: Array) -> void:
+	for guard: Dictionary in guards:
+		var left: float = guard.from * T
+		var right: float = guard.to * T
+		var ground: float = guard.floor * T
+		if guard.kind == "bat":
+			var bat := Bat.new(left, right, ground - 1.5 * T, guard.start)
+			bat.swoop = T    # low enough to jump over, then high enough to walk under
+			_add_piece(bat, Vector2(left, ground - 1.5 * T), guard.from)
+			_guard_bats.append(bat)
+			continue
+		var beast: Spider
+		match guard.kind:
+			"rat":
+				beast = MineRat.create_rat(left, right, ground, guard.start, guard.way)
+			"mole":    # it stays put, and its mud goes as far as its room
+				var room := floori(guard.from / float(MineMaze.WIDE)) * MineMaze.WIDE
+				var mole := MineMole.create_mole(lerpf(left + T, right - T, guard.start), ground,
+					Vector2(room + MineMaze.GUARD_FROM, room + MineMaze.GUARD_TO) * T)
+				_moles.append(mole)
+				beast = mole
+		add_child(beast)
+		guard_beasts.append(beast)
+	set_guarded(false)
+
+
+## On duty or not. A bat that is not seen does not kill: Main does not ask after
+## beasts that JungleLevel does not give it.
+func set_guarded(on: bool) -> void:
+	for guard: Node2D in guard_beasts:
+		guard.visible = on
+	for bat: Bat in _guard_bats:
+		bat.visible = on
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if cat != null:
+		for mole in _moles:
+			mole.cat_at = cat.position - position
+
+
+func reset() -> void:
+	super()
+	for mole in _moles:
+		mole.reset()
+
+
+# Down the mine the rats have the place of the spiders.
+func _new_spider(left: float, right: float, surface: float, start: float,
+		direction: float) -> Spider:
+	return MineRat.create_rat(left, right, surface, start, direction)
 
 
 ## Notes the room the cat is in, its feet at `at` from here, and the side it came
