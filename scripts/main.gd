@@ -133,6 +133,7 @@ func _physics_process(delta: float) -> void:
 
 	var body := Rect2(_cat.position - Vector2(28, 72), Vector2(56, 72))    # as in Cat.tscn
 	for spider in _spiders if _story == null else _story.spiders():
+		spider.stomp(_cat, body)
 		if spider.touches(body):
 			Sound.play("bite")
 			spider.bite(_cat.position.x)

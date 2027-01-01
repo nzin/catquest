@@ -71,9 +71,14 @@ shrink 453 premade_islands/premade_island_far_off_2 far_island_2
 # The spider of level 4, shrunk too.
 spider="assets/Enemyblackwidowspidergameasset_zkxnremZrP/keyframes"
 mkdir -p art/spider
-for file in "$spider"/__black_black_widow_{move,idle,bite}_[0-9][0-9][0-9].png; do
+for file in "$spider"/__black_black_widow_{move,idle,bite,hurt}_[0-9][0-9][0-9].png; do
   name="${file##*__black_black_widow_}"
   sips -Z 384 "$file" --out "art/spider/$name" >/dev/null
+done
+# The stars over a stomped spider: those of the crabs, in the pirate pack.
+stars="$(echo assets/Piratecrab*)/spriter_file_png_parts/confused"
+for file in "$stars"/__status_effect_01__KO_[0-9][0-9][0-9].png; do
+  sips -Z 200 "$file" --out "art/spider/stars_${file##*_}" >/dev/null
 done
 
 # The dog, the other pet of the start menu.

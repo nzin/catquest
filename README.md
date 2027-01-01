@@ -41,7 +41,8 @@ of itself.
    water, if there is some below).
 4. Like level 3, with stacks of floors up to three high. Black widows walk slowly
    on the ground underneath some of them: take the floors to get over them.
-   Touching one is deadly. The coins are all up on the floors.
+   Touching one is deadly, but jump on one, here or in any level, and it sees
+   stars for a moment. The coins are all up on the floors.
 5. The Ice Caverns, with their own music, up to level 8: rooms to cross in an
    order that changes with the map. Pull levers and step on pressure plates to
    open gates, find the key, open the door, reach the chest. Watch for spikes,
