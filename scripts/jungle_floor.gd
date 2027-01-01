@@ -97,12 +97,14 @@ func step(delta: float) -> void:
 
 
 func _step_temple(delta: float) -> void:
-	_button.step(cat)
+	if not gate.stays:
+		_button.step(cat)
 	gate.step(cat, delta)
 	# Once through, it stays up: the way back is free.
 	if not gate.stays and cat.is_on_floor() and cat.position.x > gate.position.x + T \
 			and cat.position.x < gate.position.x + 3 * T:
 		gate.stays = true
+		_button.stick()    # nothing more for it to do
 	_hint.visible = not gate.stays and absf(cat.position.x - _button.position.x) < 2.5 * T
 
 
@@ -203,7 +205,7 @@ func _build_temple(temple: Dictionary) -> void:
 		torch.play("burn")
 
 	_button = CastleParts.PushButton.new()
-	_button.position = CastleParts.px(temple.button, 1.5)    # on its ledge
+	_button.position = CastleParts.px(temple.button, temple.ledge)
 	add_child(_button)
 	gate = Gate.new()
 	gate.position = CastleParts.px(temple.gate, 0.0)

@@ -28,6 +28,7 @@ const UNITS := ["briar", "vine", "vines", "monkey", "monkey", "monkey"]
 const WIDE := {"briar": 8, "vine": 13, "vines": 17, "monkey": 14}    # tiles each
 const TEMPLE_BACK := 33    # from where it starts to `gate`
 const TEMPLE_WIDE := 27
+const LEDGE_H := 1.35      # of the temple's button: a jump from it stays under the stakes
 const CLEAR_OF_BUDS := 3   # tiles around the springboards that appear on the floor
 const DOOR_2 := 17.0
 const CHEST := 21.5
@@ -313,18 +314,19 @@ static func _vine(jungle: Dictionary, x: float, phase: float) -> void:
 		jungle.coins.append(Vector2(x + dx[0], dx[1]))
 
 
-# The ruin, from `x`: a button up on a ledge, a broken wall, the gate, and past
-# it a golden fish high over a second broken wall.
+# The ruin, from `x`: a broken wall, a button up on a ledge, the gate, near enough
+# to be seen to open, and past it a golden fish high over a second broken wall.
 # No floor here is higher than 1.5: the first grove is overhead, with its stakes,
 # and no jump from the ruin may end on top of them. The gate stands between the
 # two places where they can be, whichever piece the grove has.
 static func _temple(plan: LevelPlan, jungle: Dictionary, x: int) -> Dictionary:
-	var button := x + 4.5
 	var door := x + 17.5
+	var button := door - 5.5
 	var spot := x + 24
-	jungle.temple = {"from": x, "button": button, "gate": door, "stones": [[x + 10, 2], [spot, 2]]}
+	jungle.temple = {"from": x, "button": button, "gate": door, "stones": [[x + 6, 2], [spot, 2]],
+		"ledge": LEDGE_H}
 	jungle.blocked.append([x - 1.0, x + TEMPLE_WIDE + 1.0])
-	jungle.decks.append([button - 1.0, 1.5, 2.0])    # up: walking by does not press it
+	jungle.decks.append([button - 1.0, LEDGE_H, 2.0])    # up: walking by does not press it
 	for i in 2:
 		jungle.coins.append(Vector2(button - 0.5 + i, 2.3))
 	for stone: Array in jungle.temple.stones:
@@ -333,7 +335,8 @@ static func _temple(plan: LevelPlan, jungle: Dictionary, x: int) -> Dictionary:
 			jungle.coins.append(Vector2(stone[0] + i + 0.5, 1.5))
 	jungle.fish.append(Vector2(spot + 1.0, 3.4))    # only from the top of the wall
 	return {"name": "temple", "ops": [["travel", x + 2.0], ["gate_shut", door],
-		["travel", x + 2.0], ["hop", x + 2.4, button], ["travel", door + 2.0],
+		["travel", button - 4.0], ["hop", button - 2.6, button], ["gate_open"],
+		["travel", door + 2.0],
 		["travel", spot - 1.0], ["hop", spot - 0.8, spot + 0.6], ["jump_up"],
 		["travel", x + TEMPLE_WIDE + 3.5]]}
 

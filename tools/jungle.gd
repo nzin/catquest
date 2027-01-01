@@ -192,6 +192,9 @@ func _try_op(op: Array) -> bool:
 			await _frames(2)    # let go of Space first, or the jump is cut short
 			Input.action_press("jump")
 			return await _land(cat.position.x, true)
+		"gate_open":    # the button has raised it
+			_release()
+			return await _wait(func() -> bool: return level._floor.gate.lifted > 0.9, 90)
 		"gate_shut":    # no jumping over the temple's gate
 			if level._floor.gate.stays:    # been through already
 				return true

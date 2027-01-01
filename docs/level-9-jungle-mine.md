@@ -60,9 +60,10 @@ trees.
 - **Vines:** a narrow patch of thorns to jump, a wide one to cross on a vine,
   and a wider one on two vines that swing against each other.
 - **Monkey alley:** three monkeys hang from boughs and throw coconuts.
-- **Temple ruin:** a button up on a ledge raises a stone gate for 6 seconds,
-  past a broken wall. Once through, it stays up. A golden fish hangs high over
-  the wall beyond.
+- **Temple ruin:** past a broken wall, a button up on a ledge raises a stone gate
+  for 6 seconds. The ledge is 5.5 tiles from the gate, so the gate is seen to
+  open. Once through, it stays up and the button stays down. A golden fish hangs
+  high over the wall beyond.
 - **By the hollow tree:** the giant tree with its springboard and the two doors,
   close together. A short look at the doors says what to do.
 
