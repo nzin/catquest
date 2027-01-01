@@ -115,6 +115,7 @@ func _build_cat() -> void:
 	_add_pair("ear", "ear")
 	_add_pair("eye", "eye")
 	_add_pair("pupil", "pupil")
+	_add_pair("lid", "lid")
 	_add_pair("shut", "shut")
 	_add_pair("brow", "brow")
 	_add_part("mouth", "mouth")
@@ -187,12 +188,14 @@ func _pose_cat(time: float, move: Vector2, near: float, mouth: float, blink: flo
 		_parts.eye[i].transform = Transform2D(0.0, Vector2(wide, open), 0.0, socket)
 		_parts.pupil[i].transform = Transform2D(0.0, Vector2(wide, open), 0.0,
 			socket + Vector2(gaze * slack * wide, 5 * open))
+		_parts.lid[i].transform = _parts.eye[i].transform    # half closed at rest
 		# The line curves up to blink, and down in a squeeze.
 		_parts.shut[i].transform = Transform2D(0.0,
 			Vector2(side * wide, -1.0 if squeezed else 1.0), 0.0, socket)
 		_parts.shut[i].visible = squeezed or open < 0.3
 		_parts.eye[i].visible = not _parts.shut[i].visible
 		_parts.pupil[i].visible = not _parts.shut[i].visible
+		_parts.lid[i].visible = not _parts.shut[i].visible
 
 		_parts.brow[i].transform = Transform2D(side * (0.2 - 0.2 * mouth),
 			Vector2(_narrow(33.0 * side, yaw), 1), 0.0,

@@ -31,6 +31,10 @@ CATS = ["white_cat", "orange_cat", "orange_patch", "black_cat", "black_cat_yello
 SIZE = 720       # the square pictures
 SMOOTH = 2       # drawn this much larger first, for clean edges
 UNIT = 0.48      # pixels of the cat's pictures to a unit of the pack
+LID = 0.25       # how much of a cat's eye its lid covers
+ARCH = 13        # how much higher the edge of the lid is in the middle, pixels
+LID_WIDTH = 10
+LINE = "#07191a"    # of the pack's outlines
 TURNED = -30     # degrees: how far to the left the pack draws the cat looking
 OUTLINE = 40     # units: the dark line round the head
 ROWS = 40        # of the head, to wrap its markings on
@@ -345,6 +349,48 @@ def glossy_pupil(file):
     return eye
 
 
+def lidded(white, pupil):
+    """Cuts the tops off the white of an eye and off its pupil, along a low arch,
+    and draws the edge of the lid there: a relaxed look, not eyes wide open.
+    Returns the two, and the lid, which is drawn over both."""
+    k = 4    # drawn this much larger first
+    half = white.width / 2
+    cut = white.height * LID    # from the top of the white, at the corners
+
+    def arch(left, top, spread=half):
+        """The edge of the lid, in a picture whose socket is at `left`, `top`."""
+        return [((left + x) * k, (top - ARCH * (1 - (x / half) ** 2)) * k)
+                for x in (spread * (i / 20 - 1) for i in range(41))]
+
+    def below(image, left, top):
+        edge = arch(left, top, 2 * half)
+        mask = Image.new("L", (image.width * k, image.height * k))
+        ImageDraw.Draw(mask).polygon(
+            edge + [(image.width * k, image.height * k), (0, image.height * k)], fill=255)
+        image = image.copy()
+        image.putalpha(ImageChops.multiply(image.getchannel("A"),
+                                           mask.resize(image.size, Image.Resampling.LANCZOS)))
+        return image
+
+    # The pupil sits 5 pixels under the middle of the white (lion_head.gd).
+    trimmed = below(white, half, cut)
+    pupil = below(pupil, pupil.width / 2, pupil.height / 2 - 5 - white.height / 2 + cut)
+
+    solid = trimmed.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    row = solid.crop((0, round(cut), white.width, round(cut) + 1)).getbbox()
+    margin = 12
+    lid = Image.new("RGBA", ((white.width + 2 * margin) * k, (white.height + 2 * margin) * k))
+    pen = ImageDraw.Draw(lid)
+    edge = arch(margin + half, margin + cut, (row[2] - row[0]) / 2)
+    pen.line(edge, fill=LINE, width=LID_WIDTH * k, joint="curve")
+    for x, y in (edge[0], edge[-1]):    # round ends
+        r = LID_WIDTH * k / 2
+        pen.ellipse((x - r, y - r, x + r, y + r), fill=LINE)
+    lid = lid.resize((white.width + 2 * margin, white.height + 2 * margin),
+                     Image.Resampling.LANCZOS)
+    return trimmed, pupil, lid
+
+
 def export_cat(cats, cat):
     parts = cats.pose(cat, "sitting", 0)
     cats.whole = parts
@@ -396,8 +442,11 @@ def export_cat(cats, cat):
                       .convert("RGBA"))
     left = white.crop((0, 0, white.width // 2, white.height))
     white = mirrored(ImageOps.mirror(left))
-    sized(white, (white.width * EYE, white.height * EYE)).save(folder / "eye.png")
-    sized(glossy_pupil(files["blue"]), (224, 240)).save(folder / "pupil.png")    # "blue": any colour
+    eye, pupil, lid = lidded(sized(white, (white.width * EYE, white.height * EYE)),
+                             sized(glossy_pupil(files["blue"]), (224, 240)))    # "blue": any colour
+    eye.save(folder / "eye.png")
+    pupil.save(folder / "pupil.png")
+    lid.save(folder / "lid.png")
 
     # The eye shut: a curved line, light on a fur too dark to show a black one,
     # and grey where black patches on white pass under it (head_06).
