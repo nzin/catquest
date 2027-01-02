@@ -77,3 +77,29 @@ A given seed will draw a different map afterwards, mine included.
 
 Start each grove with 5 tiles of floor instead of 7 (`ENTRY`), 6 tiles in all.
 This goes under 299, so one `plunge` has to come out of `CartTrack.RUN`.
+
+## Second cut (branch `level-9-rework`)
+
+Still too long, so:
+
+- One piece in each grove (grove 2 and grove 3 had two).
+- One monkey under the trees, not two.
+- No floating islands at the start, and a clearing 6 tiles shorter.
+- The ride lost `gap`, `beam`, a `plunge` and `two_gaps` from `CartTrack.RUN`.
+
+The mine is not changed.
+
+Average of 12 maps played by the checker, on the way that must be taken. The
+mine differs a little only because a seed now draws another maze.
+
+| Part | Before (s) | After (s) |
+| --- | --- | --- |
+| Floor | 69 | 56 |
+| Trees | 51 | 36 |
+| Mine | 239 | 229 |
+| Ride and end | 46 | 36 |
+| Total | 404 | 357 |
+
+Over 3000 maps the floor is 146 to 174 tiles (was 204 to 228), and the ride 159
+to 187 (was 217 to 241). `make check-jungle JUNGLES=24` finishes all 24 maps and
+`make check-cart` has no failure. Not yet played by a person.

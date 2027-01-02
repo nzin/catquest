@@ -75,8 +75,7 @@ of itself.
    There are the other key and a mine cart: it leaves the mine, runs east under
    the whole level and bursts up out of the grass by the hollow tree (Space hops
    it, Down ducks; nothing on the ride can kill, a miss costs coins). Three golden
-   fish are hidden on the way. Floating islands over the floor at the start make
-   an optional way. Falling from the trees is safe. The map number picks the
+   fish are hidden on the way. Falling from the trees is safe. The map number picks the
    pieces of the groves and draws the mine.
 10. The Last Cart: it begins where level 9 ended, at home in the hollow tree.
    A lift in the trunk goes down to an old mine, whose only way out is a cart.

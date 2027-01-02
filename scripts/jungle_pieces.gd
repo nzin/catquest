@@ -16,12 +16,12 @@ class_name JunglePieces
 ##   ["cannon", degrees]     walk into the cannon and fire at that angle
 ##   ["wait_spider", i, u]   until spider i of the piece is at u or further
 
-## The pieces of each grove: one that teaches, then one that tests. The first
-## grove only tests: the giant tree has just taught the springboard.
+## The pieces of each grove: one for each, picked from these. The first grove
+## has springboards, which the giant tree has just taught.
 const GROVES := [
 	[["far_thorns", "far_high"]],
-	[["stairs", "bridge"], ["spiders", "rotten"]],
-	[["first_shot", "high_shot"], ["spring_cannon", "double_shot"]],
+	[["stairs", "bridge", "spiders", "rotten"]],
+	[["first_shot", "high_shot", "spring_cannon", "double_shot"]],
 ]
 
 const PIECES := {

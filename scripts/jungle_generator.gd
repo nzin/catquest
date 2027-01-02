@@ -14,7 +14,7 @@ const GAP := 8.0          # between two groves, crossed by the rope conveyor
 const FERRY_WIDE := 2.5
 const ENTRY := 7.0        # of wooden floor where a grove begins
 const EXIT := 4.0         # and where the conveyor leaves it
-const CLEARING := 36      # the floor before the trees: the only deadly part of it
+const CLEARING := 30      # the floor before the trees: the only deadly part of it
 const BUD_H := 1.5        # the little boards the springboards of the floor sit on;
 # those of the second and third groves ("buds") appear once the grove is reached
 
@@ -22,9 +22,9 @@ const BUD_H := 1.5        # the little boards the springboards of the floor sit 
 const GIANT_SPRING := 0.5
 const DOOR_1 := 12.0
 const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
-# The floor under the trees, west to east: vines over thorns, then monkeys, then
+# The floor under the trees, west to east: vines over thorns, then a monkey, then
 # the temple, which ends just short of the giant tree.
-const UNITS := ["briar", "vine", "vines", "monkey", "monkey"]
+const UNITS := ["briar", "vine", "vines", "monkey"]
 const WIDE := {"briar": 8, "vine": 13, "vines": 17, "monkey": 14}    # tiles each
 const TEMPLE_BACK := 33    # from where it starts to `gate`
 const TEMPLE_WIDE := 27
@@ -55,7 +55,7 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 
 	var jungle := {"decks": [], "crumbles": [], "thorns": [], "springs": [], "cannons": [],
 		"spiders": [], "coins": [], "ferries": [], "buds": [], "entries": [], "groves": [],
-		"fish": [], "islands": [], "signs": [], "route": {}, "west": WEST,
+		"fish": [], "signs": [], "route": {}, "west": WEST,
 		"briars": [], "vines": [], "monkeys": [], "temple": {}, "blocked": []}
 	var picks: Array = []
 	var length := 0.0
@@ -74,7 +74,6 @@ static func generate(seed_value: int, level: int) -> LevelPlan:
 	_floor(plan, jungle, random, gate)
 	_pipe(jungle)
 	_gate(jungle, gate)
-	_clearing_islands(jungle, random)
 	_signs(plan, jungle, gate)
 	jungle.mine = MineMaze.generate(random)
 	jungle.spring_at = gate + WAY_OUT - jungle.mine.cart.x    # of the ride, from the cart
@@ -145,24 +144,6 @@ static func _groves(jungle: Dictionary, picks: Array, start: float) -> void:
 		"ops": [["hop", leave + 3.5, leave + 1.3], ["hop", leave + 1.7, leave + 3.2], ["drop"]]})
 
 
-# Little rocks up to two islands over the clearing, like the sky routes of levels
-# 3 and 4. They stop well short of the trees: no way to the key from there.
-static func _clearing_islands(jungle: Dictionary, random: RandomNumberGenerator) -> void:
-	for island: Array in [[10, 1.5, 2], [14, 3.0, 2], [18, 4.5, 2], [22, 6.0, 5], [29, 6.0, 5]]:
-		var column: int = WEST + island[0]
-		jungle.islands.append({"column": column, "elevation": island[1], "width": island[2],
-			"art": random.randi_range(1, 3)})
-		if island[2] > 2:
-			for i in island[2]:
-				jungle.coins.append(Vector2(column + i + 0.5, island[1] + 0.5))
-	var ops: Array = []
-	for hop: Array in [[9.6, 11.2], [11.8, 14.8], [15.8, 18.8], [19.8, 22.8], [27.2, 30.2],
-			[33.8, 37.5]]:
-		ops.append(["hop", WEST + hop[0], WEST + hop[1]])
-	ops.append(["warp", WEST + 9.5, 0.0])
-	jungle.route.islands = {"name": "islands", "ops": ops}
-
-
 # The trees are seen from the start, but the way up is the giant tree by the
 # tree: arrow signs lead along the floor to it, the last one pointing up. They
 # stand on flat ground, clear of crates, low coins and boards.
@@ -226,18 +207,17 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 	# The clearing: water, a step, a crate and a spider.
 	for i in 3:
 		jungle.coins.append(Vector2(WEST + 10.5 + i, 0.5))
-	for start: int in [WEST + 13, WEST + 24]:
-		for i in 2:
-			plan.ground[start + i] = LevelPlan.GAP
-		for dx in [-0.2, 1.0, 2.2]:
-			jungle.coins.append(Vector2(start + dx, 1.6 if dx == 1.0 else 1.1))
+	for i in 2:
+		plan.ground[WEST + 13 + i] = LevelPlan.GAP
+	for dx in [-0.2, 1.0, 2.2]:
+		jungle.coins.append(Vector2(WEST + 13 + dx, 1.6 if dx == 1.0 else 1.1))
 	for i in 3:
 		plan.ground[WEST + 18 + i] = 1
 		jungle.coins.append(Vector2(WEST + 18.5 + i, 1.5))
 	plan.crates.append(Vector2i(WEST + 16, 0))
-	jungle.spiders.append([WEST + 27.0, 0.0, 8.0])
+	jungle.spiders.append([WEST + 23.0, 0.0, 7.0])
 	for i in 4:
-		jungle.coins.append(Vector2(WEST + 28.5 + i * 1.5, 1.8))
+		jungle.coins.append(Vector2(WEST + 23.5 + i * 1.5, 1.8))
 
 	# Under the trees, where the cat lands when it falls: only coconuts kill.
 	var temple := gate - TEMPLE_BACK

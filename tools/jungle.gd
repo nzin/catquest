@@ -116,8 +116,7 @@ func _play_map(seed_value: int) -> bool:
 func _route() -> Array:
 	var gate: float = data.gate
 	var generator: Script = load("res://scripts/jungle_generator.gd")
-	var route: Array = [data.route.islands]
-	route.append_array(data.route.floor)
+	var route: Array = data.route.floor.duplicate()
 	route.append(data.route.giant)
 	for grove in 3:
 		route.append_array(data.route["grove_%d" % grove])
@@ -322,10 +321,6 @@ func _try_op(op: Array) -> bool:
 			return true
 		"ride":
 			return await _ride()
-		"warp":    # back to where the way through goes on from, after a side route
-			_release()
-			cat.respawn(Vector2(op[1], 6.5 - op[2]) * TILE, false)
-			return await _wait(func() -> bool: return cat.is_on_floor())
 	return false
 
 

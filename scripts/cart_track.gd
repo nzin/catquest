@@ -46,14 +46,13 @@ const PIECES := {
 ## The ropes come first: they teach the duck for free. How long the run is depends
 ## on the map: what is missing is made up with the pieces of EXTRA, then plain
 ## rail.
-const RUN := ["dive", "hop", "gap", "ropes", "beam", "beams", "plunge", "two_gaps",
-	"hop_duck", "plunge", "chasm", "duck_hop"]
+const RUN := ["dive", "hop", "ropes", "beams", "plunge", "hop_duck", "chasm", "duck_hop"]
 const EXTRA := ["gap", "beams", "hop", "two_gaps", "ropes", "beam"]
 const LAST := "boost"
 ## The spring is this far short of the end of the rail, in tiles.
 const PAST_SPRING := 0.7
 ## To the spring, when the ride is on its own (`make cart`).
-const TRIAL := 250.0
+const TRIAL := 170.0
 
 var cells := ""
 var end := 0.0       # where the rail stops

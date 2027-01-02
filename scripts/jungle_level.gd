@@ -623,7 +623,6 @@ func _build_above(on_chest: Callable) -> void:
 	_layer(-10, _draw_ground)
 	_trees = _layer(-14, _draw_trees)
 	_decorate()
-	_build_islands()
 	for crate in _plan.crates:
 		LevelBuilder._build_crate(_above, crate.x, crate.y)
 
@@ -697,17 +696,6 @@ func _build_signs() -> void:
 			arrow.rotation = -PI / 2.0
 			arrow.scale = Vector2(0.9, 0.9)
 		post.add_child(arrow)
-
-
-# Floating islands like those of levels 3 and 4, over the clearing.
-func _build_islands() -> void:
-	var plan := LevelPlan.new()
-	plan.seed_value = _plan.seed_value
-	for island: Dictionary in _data.islands:
-		plan.sky_islands.append(island)
-		LevelBuilder._build_sky_island(_above, island.column, island.elevation, island.width,
-			island.art)
-	LevelBuilder._decorate_islands(_above, plan)
 
 
 func _add_board(d: Array) -> void:
