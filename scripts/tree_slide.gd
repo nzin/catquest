@@ -27,6 +27,7 @@ var speed := PIPE_SPEED       # in a pipe
 var walled := true            # is the way past the mouth shut? Not for the net of pipes
 var post_foot: float = EscapeGenerator.GROUND * T    # where its posts stand
 var post_from := -INF                                # none to the left of this
+var wet: Array[Vector2] = []                         # x from, to: no post stands there
 
 var _parts: Array[Dictionary] = []    # {pipe, points, at, start, long}
 var _long := 0.0
@@ -278,11 +279,21 @@ func _draw_posts(node: Node2D) -> void:
 	for part in _parts:
 		var along := 1.5 * T
 		while along < part.long:
-			var at: Vector2 = _sample(part, along)[0]
+			var at := _dry(part, along)
 			if at.y < ground - 2 * T and at.x >= post_from:
 				node.draw_line(at, Vector2(at.x, ground), EDGE, 30.0)
 				node.draw_line(at, Vector2(at.x, ground), GROOVE, 20.0)
 			along += 5.0 * T
+
+
+# The point of the part nearest to `along` whose post would stand clear of water.
+func _dry(part: Dictionary, along: float) -> Vector2:
+	for step in 40:
+		for way: float in [1.0, -1.0]:
+			var at: Vector2 = _sample(part, clampf(along + way * step * 8.0, 0.0, part.long))[0]
+			if not wet.any(func(w: Vector2) -> bool: return at.x > w.x and at.x < w.y):
+				return at
+	return _sample(part, along)[0]
 
 
 func _draw_chutes(node: Node2D) -> void:

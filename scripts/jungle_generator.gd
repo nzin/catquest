@@ -14,7 +14,7 @@ const GAP := 8.0          # between two groves, crossed by the rope conveyor
 const FERRY_WIDE := 2.5
 const ENTRY := 7.0        # of wooden floor where a grove begins
 const EXIT := 4.0         # and where the conveyor leaves it
-const CLEARING := 30      # the floor before the trees: the only deadly part of it
+const CLEARING := 22      # the floor before the trees: the only deadly part of it
 const BUD_H := 1.5        # the little boards the springboards of the floor sit on;
 # those of the second and third groves ("buds") appear once the grove is reached
 
@@ -22,10 +22,10 @@ const BUD_H := 1.5        # the little boards the springboards of the floor sit 
 const GIANT_SPRING := 0.5
 const DOOR_1 := 12.0
 const SIGN_EVERY := 18    # tiles between two arrow signs on the floor
-# The floor under the trees, west to east: vines over thorns, then a monkey, then
-# the temple, which ends just short of the giant tree.
-const UNITS := ["briar", "vine", "vines", "monkey"]
-const WIDE := {"briar": 8, "vine": 13, "vines": 17, "monkey": 14}    # tiles each
+# The floor under the trees, west to east: a monkey, thorns, two vines over
+# thorns, another monkey, then the temple, which ends just short of the giant tree.
+const UNITS := ["monkey", "briar", "vines", "monkey"]
+const WIDE := {"briar": 8, "vines": 17, "monkey": 14}    # tiles each
 const TEMPLE_BACK := 33    # from where it starts to `gate`
 const TEMPLE_WIDE := 27
 const LEDGE_H := 1.35      # of the temple's button: a jump from it stays under the stakes
@@ -42,8 +42,8 @@ const MOUTH_H := BASE_H
 const START := 5          # of the cat, from the cliff
 # The tube from the trees to the mine: [tiles from the cliff, h], after its mouth,
 # over the clearing and into the rock.
-const PIPE := [[29.0, 9.4], [20.0, 8.2], [12.0, 9.4], [5.0, 7.4], [1.5, 5.4],
-	[-1.0, 5.0], [-4.5, 5.0]]
+const PIPE := [[21.0, 9.4], [13.0, 8.2], [5.0, 7.4], [1.5, 5.4], [-1.0, 5.0],
+	[-4.5, 5.0]]
 
 
 static func generate(seed_value: int, level: int) -> LevelPlan:
@@ -204,24 +204,23 @@ static func _floor(plan: LevelPlan, jungle: Dictionary, random: RandomNumberGene
 	plan.spawn_column = WEST + START
 	plan.right_wall_column = gate + int(END)
 
-	# The clearing: water, a step, a crate and a spider.
-	for i in 3:
-		jungle.coins.append(Vector2(WEST + 10.5 + i, 0.5))
+	# The clearing: a vine over thorns, to learn on, then water to jump, which
+	# kills, and a spider.
 	for i in 2:
-		plan.ground[WEST + 13 + i] = LevelPlan.GAP
+		jungle.coins.append(Vector2(WEST + 5.8 + i * 0.8, 0.5))
+	_briar(jungle, WEST + 7.5, 3.0)
+	var opening: Array = [_swing_over(jungle, random, "the first vine", WEST + 9.0)]
+	for i in 2:
+		plan.ground[WEST + 15 + i] = LevelPlan.GAP
 	for dx in [-0.2, 1.0, 2.2]:
-		jungle.coins.append(Vector2(WEST + 13 + dx, 1.6 if dx == 1.0 else 1.1))
+		jungle.coins.append(Vector2(WEST + 15 + dx, 1.6 if dx == 1.0 else 1.1))
+	jungle.spiders.append([WEST + 20.0, 0.0, 5.0])
 	for i in 3:
-		plan.ground[WEST + 18 + i] = 1
-		jungle.coins.append(Vector2(WEST + 18.5 + i, 1.5))
-	plan.crates.append(Vector2i(WEST + 16, 0))
-	jungle.spiders.append([WEST + 23.0, 0.0, 7.0])
-	for i in 4:
-		jungle.coins.append(Vector2(WEST + 23.5 + i * 1.5, 1.8))
+		jungle.coins.append(Vector2(WEST + 20.5 + i * 1.5, 1.8))
 
 	# Under the trees, where the cat lands when it falls: only coconuts kill.
 	var temple := gate - TEMPLE_BACK
-	jungle.route.floor = _stretches(jungle, random, temple)
+	jungle.route.floor = opening + _stretches(jungle, random, temple)
 	jungle.route.floor.append(_temple(plan, jungle, temple))
 
 
@@ -247,11 +246,6 @@ static func _stretches(jungle: Dictionary, random: RandomNumberGenerator, end: i
 				for dx: Array in [[3.0, 1.5], [4.0, 1.9], [5.0, 1.5]]:
 					jungle.coins.append(Vector2(x + dx[0], dx[1]))
 				ops.append(["hop", x + 2.4, x + 5.8])
-			"vine":    # the first: too wide to jump, but little more, to learn on
-				_briar(jungle, x + 4.75, 3.0)
-				ops.append(["catch", jungle.vines.size(), x + 3.0])
-				_vine(jungle, x + 6.25, random.randf() * TAU)
-				ops.append(["swing", -1])
 			"vines":
 				_briar(jungle, x + 3.5, 9.0)
 				var first: int = jungle.vines.size()
@@ -280,6 +274,14 @@ static func _fit(from: int, gap: int, buds: Array) -> Array:
 		spots.append(x)
 		x += WIDE[unit] + gap
 	return spots
+
+
+# A lone vine tied over `x`, and how the checker crosses by it.
+static func _swing_over(jungle: Dictionary, random: RandomNumberGenerator, part: String,
+		x: float) -> Dictionary:
+	var ops: Array = [["catch", jungle.vines.size(), x - 3.25], ["swing", -1]]
+	_vine(jungle, x, random.randf() * TAU)
+	return {"name": part, "ops": ops}
 
 
 static func _briar(jungle: Dictionary, x: float, width: float) -> void:

@@ -664,7 +664,19 @@ func _build_above(on_chest: Callable) -> void:
 	_tube = TreeSlide.new(_data.pipe, _on_coin)
 	_tube.post_foot = Art.GROUND_Y
 	_tube.post_from = _east
+	for column in range(_data.west, _data.gate):
+		if _plan.elevation_at(column) == LevelPlan.GAP:
+			_tube.wet.append(Vector2(column - 0.4, column + 1.4) * T)
 	_above.add_child(_tube)
+	_layer(-14, _draw_opening)
+	# Faded as one picture, or their trunks would show through their leaves.
+	var far := CanvasGroup.new()
+	far.z_index = -15
+	far.self_modulate.a = 0.65
+	_above.add_child(far)
+	var trees := Node2D.new()
+	trees.draw.connect(_draw_far_trees.bind(trees))
+	far.add_child(trees)
 	_floor = JungleFloor.new(_data)
 	_floor.spilled.connect(func(count: int) -> void: coins_lost.emit(count))
 	_floor.told.connect(func(key: String) -> void: told.emit(key))
@@ -952,6 +964,35 @@ func _draw_trees(node: Node2D) -> void:
 		var size := cluster.get_size() * random.randf_range(0.45, 0.7)
 		node.draw_texture_rect(cluster, Rect2(at + Vector2(-size.x / 2, -20), size), false,
 			Color(0.85, 0.9, 0.85))
+
+
+# The trees of the opening: scenery between the tube's posts, clear of the water,
+# and short of the tube. Others, behind and paler, fill the sky.
+func _draw_opening(node: Node2D) -> void:
+	var leaves: Array[Texture2D] = [_tex("jungle/leaves_dark"), _tex("jungle/leaves_light")]
+	# tiles from the cliff, tiles high, which trunk and leaves
+	for tree: Array in [[1.4, 3.6, 0], [11.7, 4.8, 1], [22.5, 4.5, 0]]:
+		_draw_tree(node, (_data.west + tree[0]) * T, Art.surface_y(tree[1]),
+			_tex("jungle/trunk_%d" % (tree[2] + 1)), leaves[tree[2]], 0.7,
+			Color(0.85, 0.88, 0.85))
+
+
+func _draw_far_trees(node: Node2D) -> void:
+	# tiles from the cliff, tiles high
+	for tree: Array in [[5.8, 3.6], [18.3, 4.2], [29.0, 4.0]]:
+		_draw_tree(node, (_data.west + tree[0]) * T, Art.surface_y(tree[1]),
+			_tex("jungle/trunk_1"), _tex("jungle/leaves_dark"), 0.55, Color(0.75, 0.85, 0.85))
+
+
+# A trunk from the floor up to `top`, thinnest at `x`, and leaves around its head.
+func _draw_tree(node: Node2D, x: float, top: float, trunk: Texture2D, leaves: Texture2D,
+		scale_of_leaves: float, tint: Color) -> void:
+	var wide := 1.6 * T * scale_of_leaves + 0.3 * T
+	node.draw_texture_rect(trunk, Rect2(x - wide * 0.3, top, wide, Art.GROUND_Y + 20 - top),
+		false, tint)
+	var size := leaves.get_size() * scale_of_leaves
+	node.draw_texture_rect(leaves, Rect2(Vector2(x - size.x * 0.55, top - size.y * 0.4), size),
+		false, tint)
 
 
 func _draw_ropes(node: Node2D) -> void:

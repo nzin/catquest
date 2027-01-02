@@ -83,7 +83,8 @@ This goes under 299, so one `plunge` has to come out of `CartTrack.RUN`.
 Still too long, so:
 
 - One piece in each grove (grove 2 and grove 3 had two).
-- One monkey under the trees, not two.
+- One monkey under the trees, not two. (A second was put back afterwards, at the
+  west end of the floor; the times below are from before that.)
 - No floating islands at the start, and a clearing 6 tiles shorter.
 - The ride lost `gap`, `beam`, a `plunge` and `two_gaps` from `CartTrack.RUN`.
 
@@ -103,3 +104,29 @@ mine differs a little only because a seed now draws another maze.
 Over 3000 maps the floor is 146 to 174 tiles (was 204 to 228), and the ride 159
 to 187 (was 217 to 241). `make check-jungle JUNGLES=24` finishes all 24 maps and
 `make check-cart` has no failure. Not yet played by a person.
+
+## Third cut: the opening
+
+The start was slow up to the first spider, and the tube above it long.
+
+- The first spider is 10 tiles from where the cat starts, not 18.
+- The step before it, and its coins, are gone. The water and the crate stay.
+- The clearing is 22 tiles, not 30, so the tube to the mine is 31 tiles, not 39.
+- To keep room for the ride on the shortest maps, `beams` lost 2 tiles of plain
+  rail.
+
+With this and the second monkey, 12 maps played by the checker are 3 s shorter
+than after the second cut. Over 3000 maps the floor is 138 to 166 tiles.
+`make check-jungle JUNGLES=24` finishes all 24 maps with no death, and
+`make check-cart` has no failure.
+
+## A vine in the opening
+
+The opening now asks for something. This replaces the step, water and crate
+above.
+
+- A vine over thorns, which do not kill, to learn on. It is the one that was the
+  first under the trees, moved to the start.
+- Then 2 tiles of water to jump, which does, and the spider.
+- The clearing stays 22 tiles, so the tube stays 31.
+- Trees stand between the tube's posts. No post or tree stands in the water.
